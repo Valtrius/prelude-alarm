@@ -1,0 +1,84 @@
+package com.preludealarm.android.model
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+
+@Serializable
+data class Alarm(
+    val id: Long,
+    val hour: Int,
+    val minute: Int,
+    val label: String = "",
+    /** ISO day numbers, Monday = 1. Empty for an alarm that rings once. */
+    val days: Set<Int> = emptySet(),
+    val enabled: Boolean = true,
+    val silent: Boolean = false,
+    /** Ringtone or local audio file; null plays the system default alarm sound. */
+    val soundUri: String? = null,
+    val soundTitle: String? = null,
+    val vibrate: Boolean = true,
+    val fadeInSeconds: Int = 0,
+    val snoozeMinutes: Int = 10,
+    val ringMinutes: Int = 10,
+    /** Occurrences dated before this day are skipped. */
+    @Serializable(with = LocalDateSerializer::class)
+    val resumeOn: LocalDate? = null,
+    val cues: List<Cue> = emptyList(),
+) {
+    val time: LocalTime get() = LocalTime.of(hour, minute)
+    val repeats: Boolean get() = days.isNotEmpty()
+
+    fun ringsOn(day: DayOfWeek): Boolean = days.isEmpty() || day.value in days
+}
+
+@Serializable
+data class Cue(
+    val id: Long,
+    val name: String,
+    val anchor: Anchor,
+    val offsetMinutes: Int,
+    val retryWindowMinutes: Int = DEFAULT_RETRY_WINDOW_MINUTES,
+) {
+    companion object {
+        const val DEFAULT_RETRY_WINDOW_MINUTES = 15
+
+        /**
+         * Keeps every alarm-time cue of an occurrence after the previous occurrence's alarm time,
+         * so planning the next occurrence when the current one's alarm time comes is always early enough.
+         */
+        const val MAX_OFFSET_MINUTES = 12 * 60
+
+        private val NAME = Regex("[a-z0-9_-]+")
+
+        fun isValidName(name: String): Boolean = NAME.matches(name)
+    }
+}
+
+@Serializable
+enum class Anchor { ALARM_TIME, DISMISSAL }
+
+enum class CueProblem { INVALID_NAME, DUPLICATE_NAME, NEGATIVE_DISMISSAL_OFFSET, DISMISSAL_ON_SILENT, OFFSET_TOO_LARGE, INVALID_RETRY_WINDOW }
+
+fun Alarm.cueProblems(cue: Cue): List<CueProblem> = buildList {
+    if (!Cue.isValidName(cue.name)) add(CueProblem.INVALID_NAME)
+    if (cues.any { it.id != cue.id && it.name == cue.name }) add(CueProblem.DUPLICATE_NAME)
+    if (cue.anchor == Anchor.DISMISSAL && cue.offsetMinutes < 0) add(CueProblem.NEGATIVE_DISMISSAL_OFFSET)
+    if (cue.anchor == Anchor.DISMISSAL && silent) add(CueProblem.DISMISSAL_ON_SILENT)
+    if (kotlin.math.abs(cue.offsetMinutes) > Cue.MAX_OFFSET_MINUTES) add(CueProblem.OFFSET_TOO_LARGE)
+    if (cue.retryWindowMinutes < 1) add(CueProblem.INVALID_RETRY_WINDOW)
+}
+
+fun Alarm.isValid(): Boolean = cues.all { cueProblems(it).isEmpty() }
+
+object LocalDateSerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}

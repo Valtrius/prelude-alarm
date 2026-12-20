@@ -1,0 +1,133 @@
+package com.preludealarm.android
+
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import androidx.activity.ComponentActivity
+import androidx.core.os.bundleOf
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.Cue
+import com.preludealarm.android.ringing.RingingContent
+import com.preludealarm.android.ui.MainActivity
+import com.preludealarm.android.ui.formatTime
+import com.preludealarm.android.ui.theme.PreludeTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Shows the screens of the README screenshots. Run through scripts/screenshots.sh, which prepares
+ * the device and captures each screen.
+ */
+@RunWith(AndroidJUnit4::class)
+class ReadmeScreenshots {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as PreludeApp
+
+    @Test
+    fun capture() {
+        runBlocking { seed() }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity(::hideSystemBars)
+            compose.onNodeWithText("Work", substring = true).assertExists()
+            screenshot("alarms")
+
+            compose.onNodeWithText("Work", substring = true).performClick()
+            compose.onNodeWithText("coffee").performScrollTo()
+            screenshot("alarm")
+
+            compose.onNodeWithText("heating").performClick()
+            screenshot("cue")
+        }
+
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { activity -> showRinging(activity) }
+            screenshot("ringing")
+
+            // Turning the screen recreates the activity, so its content is set again.
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity -> showRinging(activity) }
+            screenshot("ringing-landscape")
+        }
+    }
+
+    private suspend fun seed() {
+        app.settings.update { it.copy(host = "homeassistant.local", username = "prelude", password = "prelude", device = "pixel") }
+        val weekdays = setOf(1, 2, 3, 4, 5)
+        app.scheduler.save(
+            Alarm(
+                id = 0, hour = 6, minute = 30, label = "Work", days = weekdays,
+                cues = listOf(
+                    Cue(1, "heating", Anchor.ALARM_TIME, -45),
+                    Cue(2, "lights", Anchor.ALARM_TIME, 0),
+                    Cue(3, "coffee", Anchor.DISMISSAL, 0),
+                ),
+            ),
+        )
+        app.scheduler.save(Alarm(id = 0, hour = 7, minute = 15, label = "Gym", days = setOf(2, 4), enabled = false))
+        app.scheduler.save(
+            Alarm(id = 0, hour = 9, minute = 0, label = "Weekend", days = setOf(6, 7), cues = listOf(Cue(1, "coffee", Anchor.DISMISSAL, 0))),
+        )
+        app.scheduler.save(
+            Alarm(
+                id = 0, hour = 22, minute = 30, label = "Night", days = (1..7).toSet(), silent = true,
+                cues = listOf(Cue(1, "night-mode", Anchor.ALARM_TIME, 0)),
+            ),
+        )
+    }
+
+    private fun showRinging(activity: ComponentActivity) {
+        activity.enableEdgeToEdge()
+        hideSystemBars(activity)
+        activity.setContent {
+            PreludeTheme { RingingContent(formatTime(activity, 6, 30), "Work", onSnooze = {}, onDismiss = {}) }
+        }
+    }
+
+    /** Keeps the device's own status and notifications out of the screenshots. */
+    private fun hideSystemBars(activity: Activity) {
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /**
+     * Asks the script, through the instrumentation output, to capture the screen, dialogs included,
+     * and waits until it has.
+     */
+    private fun screenshot(name: String) {
+        compose.waitForIdle()
+        Thread.sleep(SETTLE_MILLIS)
+        val taken = File(app.filesDir, TAKEN_FILE).apply { delete() }
+        instrumentation.sendStatus(0, bundleOf("screenshot" to name))
+        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
+        while (!taken.exists()) {
+            check(System.currentTimeMillis() < deadline) { "No screenshot of $name: run scripts/screenshots.sh" }
+            Thread.sleep(100)
+        }
+        taken.delete()
+    }
+
+    private companion object {
+        /** Created by the script once it has captured the screen. */
+        const val TAKEN_FILE = "screenshot-taken"
+        const val SETTLE_MILLIS = 500L
+        const val TIMEOUT_MILLIS = 30_000L
+    }
+}

@@ -1,0 +1,270 @@
+package com.preludealarm.android.schedule
+
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.CueJob
+import com.preludealarm.android.model.Occurrence
+import com.preludealarm.android.model.Ring
+import com.preludealarm.android.model.RingState
+import com.preludealarm.android.model.SchedulerState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+sealed interface SchedulerEvent {
+    data class Missed(val alarmId: Long, val label: String) : SchedulerEvent
+    data class Published(val job: CueJob, val at: Long) : SchedulerEvent
+    data class Dropped(val job: CueJob, val at: Long) : SchedulerEvent
+}
+
+data class Transition(val state: SchedulerState, val events: List<SchedulerEvent> = emptyList()) {
+    fun then(next: (SchedulerState) -> Transition): Transition {
+        val result = next(state)
+        return Transition(result.state, events + result.events)
+    }
+}
+
+/** Pure scheduling rules: every function returns the new state for a given moment and time zone. */
+class Planner(
+    private val zone: ZoneId,
+    private val newJobId: () -> String = { UUID.randomUUID().toString() },
+) {
+    fun alarmTimeOn(alarm: Alarm, date: LocalDate): Long =
+        date.atTime(alarm.time).atZone(zone).toInstant().toEpochMilli()
+
+    fun localDate(epochMillis: Long): LocalDate = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
+
+    fun occurrenceStart(alarm: Alarm, alarmTime: Long): Long {
+        val earliestOffset = alarm.cues.filter { it.anchor == Anchor.ALARM_TIME }.minOfOrNull { it.offsetMinutes } ?: 0
+        return alarmTime + minOf(0, earliestOffset) * MINUTE
+    }
+
+    /** The first occurrence date whose alarm time is after [after] and that is dated after [afterDate]. */
+    fun nextDate(alarm: Alarm, after: Long, afterDate: LocalDate? = null, honorPause: Boolean = true): LocalDate? {
+        var start = localDate(after)
+        if (afterDate != null && afterDate >= start) start = afterDate.plusDays(1)
+        val resumeOn = alarm.resumeOn
+        if (honorPause && resumeOn != null && resumeOn > start) start = resumeOn
+        return (0L..7L).map { start.plusDays(it) }
+            .firstOrNull { alarm.ringsOn(it.dayOfWeek) && alarmTimeOn(alarm, it) > after }
+    }
+
+    /** The next [count] occurrence dates, ignoring any pause. */
+    fun nextDates(alarm: Alarm, now: Long, count: Int): List<LocalDate> {
+        val dates = mutableListOf<LocalDate>()
+        var after = now
+        repeat(count) {
+            val date = nextDate(alarm, after, dates.lastOrNull(), honorPause = false) ?: return dates
+            dates += date
+            after = alarmTimeOn(alarm, date)
+        }
+        return dates
+    }
+
+    /** The occurrence the alarm would get if scheduled now, applying the occurrence start rule. */
+    fun preview(alarm: Alarm, now: Long): Occurrence? =
+        nextDate(alarm, now)?.let { occurrence(alarm, it, now) }
+
+    fun save(state: SchedulerState, alarm: Alarm, now: Long): SchedulerState {
+        val exists = state.alarm(alarm.id) != null
+        val alarms = if (exists) state.alarms.map { if (it.id == alarm.id) alarm else it } else state.alarms + alarm
+        return replan(state.copy(alarms = alarms), alarm.id, now)
+    }
+
+    fun setEnabled(state: SchedulerState, alarmId: Long, enabled: Boolean, now: Long): SchedulerState {
+        val alarm = state.alarm(alarmId) ?: return state
+        val updated = state.copy(
+            alarms = state.alarms.map { if (it.id == alarmId) alarm.copy(enabled = enabled) else it },
+            rings = if (enabled) state.rings else state.rings.filterNot { it.alarmId == alarmId },
+        )
+        return replan(updated, alarmId, now)
+    }
+
+    fun setPause(state: SchedulerState, alarmId: Long, resumeOn: LocalDate?, now: Long): SchedulerState {
+        val alarm = state.alarm(alarmId) ?: return state
+        return save(state, alarm.copy(resumeOn = resumeOn), now)
+    }
+
+    /** The resume date that skips the next [count] occurrences. */
+    fun resumeAfterSkipping(alarm: Alarm, count: Int, now: Long): LocalDate? =
+        nextDates(alarm, now, count).lastOrNull()?.plusDays(1)
+
+    fun delete(state: SchedulerState, alarmId: Long): SchedulerState = state.copy(
+        alarms = state.alarms.filterNot { it.id == alarmId },
+        occurrences = state.occurrences.filterNot { it.alarmId == alarmId },
+        rings = state.rings.filterNot { it.alarmId == alarmId },
+        jobs = state.jobs.filterNot { it.alarmId == alarmId },
+    )
+
+    /**
+     * Recomputes the next occurrence of an alarm. Cues of occurrences whose alarm time has passed stay,
+     * since only the next occurrence is affected.
+     */
+    fun replan(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        val cleared = state.copy(
+            occurrences = state.occurrences.filterNot { it.alarmId == alarmId },
+            jobs = state.jobs.filterNot { it.alarmId == alarmId && it.occurrenceAlarmTime > now },
+        )
+        val alarm = cleared.alarm(alarmId)?.takeIf { it.enabled } ?: return cleared
+        val date = nextDate(alarm, now) ?: return cleared
+        return cleared.withOccurrence(alarm, occurrence(alarm, date, now))
+    }
+
+    /** The alarm time of an alarm's next occurrence has come. */
+    fun tick(state: SchedulerState, alarmId: Long, now: Long): Transition {
+        val occurrence = state.occurrence(alarmId)?.takeIf { it.alarmTime <= now + TOLERANCE } ?: return Transition(state)
+        val alarm = state.alarm(alarmId)
+            ?: return Transition(state.copy(occurrences = state.occurrences - occurrence))
+
+        var transition = Transition(state.copy(occurrences = state.occurrences - occurrence))
+        if (!alarm.silent) {
+            transition = if (now - occurrence.alarmTime < alarm.ringMinutes * MINUTE) {
+                transition.then { startRinging(it, Ring(alarmId, occurrence.alarmTime, occurrence.cuesEnabled, RingState.RINGING, now)) }
+            } else {
+                Transition(transition.state, transition.events + SchedulerEvent.Missed(alarmId, alarm.label))
+            }
+        }
+
+        val today = localDate(now)
+        val updated = alarm.copy(
+            enabled = alarm.repeats && alarm.enabled,
+            resumeOn = alarm.resumeOn?.takeIf { it > today },
+        )
+        return transition.then { current ->
+            val withAlarm = current.copy(alarms = current.alarms.map { if (it.id == alarmId) updated else it })
+            val date = if (updated.enabled) nextDate(updated, maxOf(now, occurrence.alarmTime), occurrence.date) else null
+            Transition(if (date == null) withAlarm else withAlarm.withOccurrence(updated, occurrence(updated, date, now)))
+        }
+    }
+
+    fun snooze(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        val ring = state.ring(alarmId)?.takeIf { it.state == RingState.RINGING } ?: return state
+        val alarm = state.alarm(alarmId) ?: return state.copy(rings = state.rings - ring)
+        return state.copy(rings = state.rings.map { if (it == ring) ring.copy(state = RingState.SNOOZED, at = now + alarm.snoozeMinutes * MINUTE) else it })
+    }
+
+    fun endSnooze(state: SchedulerState, alarmId: Long, now: Long): Transition {
+        val ring = state.ring(alarmId)?.takeIf { it.state == RingState.SNOOZED && it.at <= now + TOLERANCE } ?: return Transition(state)
+        val alarm = state.alarm(alarmId) ?: return Transition(state.copy(rings = state.rings - ring))
+        val others = state.copy(rings = state.rings - ring)
+        return if (now - ring.at < alarm.ringMinutes * MINUTE) {
+            startRinging(others, ring.copy(state = RingState.RINGING, at = now))
+        } else {
+            Transition(others, listOf(SchedulerEvent.Missed(alarmId, alarm.label)))
+        }
+    }
+
+    fun dismiss(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        val ring = state.ring(alarmId) ?: return state
+        val alarm = state.alarm(alarmId)
+        val jobs = if (alarm != null && ring.cuesEnabled) {
+            alarm.cues.filter { it.anchor == Anchor.DISMISSAL }.map { cue ->
+                val fireAt = now + cue.offsetMinutes * MINUTE
+                CueJob(newJobId(), alarmId, ring.alarmTime, alarm.label, cue.name, fireAt, fireAt + cue.retryWindowMinutes * MINUTE)
+            }
+        } else {
+            emptyList()
+        }
+        return state.copy(rings = state.rings - ring, jobs = state.jobs + jobs)
+    }
+
+    fun ringTimedOut(state: SchedulerState, alarmId: Long, ringingSince: Long): Transition {
+        val ring = state.ring(alarmId)?.takeIf { it.state == RingState.RINGING && it.at == ringingSince } ?: return Transition(state)
+        val label = state.alarm(alarmId)?.label.orEmpty()
+        return Transition(state.copy(rings = state.rings - ring), listOf(SchedulerEvent.Missed(alarmId, label)))
+    }
+
+    /** Catches up with alarm times and snooze ends that passed unnoticed, such as while the phone was off. */
+    fun reconcile(state: SchedulerState, now: Long): Transition {
+        var transition = Transition(state)
+        state.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
+            transition = transition.then { tick(it, occurrence.alarmId, now) }
+        }
+        transition.state.rings.forEach { ring ->
+            val alarm = transition.state.alarm(ring.alarmId)
+            transition = when {
+                alarm == null -> transition.then { Transition(it.copy(rings = it.rings.filterNot { r -> r.alarmId == ring.alarmId })) }
+                ring.state == RingState.SNOOZED -> transition.then { endSnooze(it, ring.alarmId, now) }
+                now - ring.at >= alarm.ringMinutes * MINUTE -> transition.then { ringTimedOut(it, ring.alarmId, ring.at) }
+                else -> transition
+            }
+        }
+        return transition
+    }
+
+    /** Replans occurrences whose alarm time moved, after a time zone change. */
+    fun zoneChanged(state: SchedulerState, now: Long): SchedulerState =
+        state.occurrences.fold(state) { current, occurrence ->
+            val alarm = current.alarm(occurrence.alarmId) ?: return@fold current
+            if (alarmTimeOn(alarm, occurrence.date) == occurrence.alarmTime) current else replan(current, alarm.id, now)
+        }
+
+    /**
+     * Drops expired cues and returns the cues to publish now. Claimed cues are put off by [CLAIM_LEASE],
+     * so they are tried again if the process dies before reporting their delivery.
+     */
+    fun claimDue(state: SchedulerState, now: Long): Pair<Transition, List<CueJob>> {
+        val due = state.jobs.filter { it.nextAttemptAt <= now }
+        val (expired, toPublish) = due.partition { now > it.deadline }
+        val claimed = toPublish.mapTo(mutableSetOf()) { it.id }
+        val jobs = (state.jobs - expired.toSet()).map { job ->
+            if (job.id in claimed) job.copy(nextAttemptAt = minOf(now + CLAIM_LEASE, job.deadline)) else job
+        }
+        return Transition(state.copy(jobs = jobs), expired.map { SchedulerEvent.Dropped(it, now) }) to toPublish
+    }
+
+    /** Settles the [claimed] cues: a cue replanned away meanwhile is still logged when it was published. */
+    fun reportDelivery(state: SchedulerState, claimed: List<CueJob>, delivered: Set<String>, now: Long): Transition {
+        val events = claimed.filter { it.id in delivered }.mapTo(mutableListOf<SchedulerEvent>()) { SchedulerEvent.Published(it, now) }
+        val failed = claimed.mapTo(mutableSetOf()) { it.id } - delivered
+        val jobs = state.jobs.mapNotNull { job ->
+            when (job.id) {
+                in delivered -> null
+                in failed -> if (now >= job.deadline) {
+                    null.also { events += SchedulerEvent.Dropped(job, now) }
+                } else {
+                    val attempts = job.attempts + 1
+                    job.copy(attempts = attempts, nextAttemptAt = minOf(now + retryDelay(attempts), job.deadline))
+                }
+                else -> job
+            }
+        }
+        return Transition(state.copy(jobs = jobs), events)
+    }
+
+    private fun occurrence(alarm: Alarm, date: LocalDate, now: Long): Occurrence {
+        val alarmTime = alarmTimeOn(alarm, date)
+        return Occurrence(alarm.id, date, alarmTime, cuesEnabled = occurrenceStart(alarm, alarmTime) > now)
+    }
+
+    private fun SchedulerState.withOccurrence(alarm: Alarm, occurrence: Occurrence): SchedulerState {
+        val jobs = if (!occurrence.cuesEnabled) {
+            emptyList()
+        } else {
+            alarm.cues.filter { it.anchor == Anchor.ALARM_TIME }.map { cue ->
+                val fireAt = occurrence.alarmTime + cue.offsetMinutes * MINUTE
+                CueJob(newJobId(), alarm.id, occurrence.alarmTime, alarm.label, cue.name, fireAt, fireAt + cue.retryWindowMinutes * MINUTE)
+            }
+        }
+        return copy(occurrences = occurrences + occurrence, jobs = this.jobs + jobs)
+    }
+
+    /** Only one occurrence rings at a time: a new one takes over and the one it interrupts is missed. */
+    private fun startRinging(state: SchedulerState, ring: Ring): Transition {
+        val interrupted = state.rings.filter { it.state == RingState.RINGING && it.alarmId != ring.alarmId }
+        val events = interrupted.map { SchedulerEvent.Missed(it.alarmId, state.alarm(it.alarmId)?.label.orEmpty()) }
+        val rings = state.rings.filterNot { it.alarmId == ring.alarmId || it in interrupted } + ring
+        return Transition(state.copy(rings = rings), events)
+    }
+
+    companion object {
+        const val MINUTE = 60_000L
+        const val CLAIM_LEASE = 2 * MINUTE
+
+        /** AlarmManager may deliver slightly early; within this margin an alarm time counts as come. */
+        const val TOLERANCE = 2_000L
+
+        fun retryDelay(attempts: Int): Long = minOf(15_000L shl (attempts - 1).coerceIn(0, 2), 60_000L)
+    }
+}

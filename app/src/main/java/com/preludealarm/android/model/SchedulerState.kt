@@ -1,0 +1,59 @@
+package com.preludealarm.android.model
+
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+
+/** Everything the app schedules, persisted as one document so every change is atomic. */
+@Serializable
+data class SchedulerState(
+    val alarms: List<Alarm> = emptyList(),
+    /** The next occurrence of each enabled alarm, planned but whose alarm time has not come yet. */
+    val occurrences: List<Occurrence> = emptyList(),
+    val rings: List<Ring> = emptyList(),
+    val jobs: List<CueJob> = emptyList(),
+    val lastId: Long = 0,
+) {
+    fun alarm(id: Long): Alarm? = alarms.firstOrNull { it.id == id }
+    fun occurrence(alarmId: Long): Occurrence? = occurrences.firstOrNull { it.alarmId == alarmId }
+    fun ring(alarmId: Long): Ring? = rings.firstOrNull { it.alarmId == alarmId }
+    val ringing: Ring? get() = rings.firstOrNull { it.state == RingState.RINGING }
+}
+
+@Serializable
+data class Occurrence(
+    val alarmId: Long,
+    @Serializable(with = LocalDateSerializer::class)
+    val date: LocalDate,
+    val alarmTime: Long,
+    /** False when the occurrence was scheduled after its occurrence start: it rings but sends no cue. */
+    val cuesEnabled: Boolean,
+)
+
+/** An occurrence that is ringing or snoozed. */
+@Serializable
+data class Ring(
+    val alarmId: Long,
+    val alarmTime: Long,
+    val cuesEnabled: Boolean,
+    val state: RingState,
+    /** When it started ringing, or when the snooze ends. */
+    val at: Long,
+)
+
+@Serializable
+enum class RingState { RINGING, SNOOZED }
+
+/** A cue of a planned or dismissed occurrence, waiting for its time or for the broker. */
+@Serializable
+data class CueJob(
+    /** Also the published message id, kept across retries so automations can drop duplicates. */
+    val id: String,
+    val alarmId: Long,
+    val occurrenceAlarmTime: Long,
+    val alarmLabel: String,
+    val cueName: String,
+    val fireAt: Long,
+    val deadline: Long,
+    val attempts: Int = 0,
+    val nextAttemptAt: Long = fireAt,
+)

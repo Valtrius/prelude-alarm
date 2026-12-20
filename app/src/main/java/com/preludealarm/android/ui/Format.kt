@@ -1,0 +1,69 @@
+package com.preludealarm.android.ui
+
+import android.content.Context
+import android.text.format.DateFormat
+import com.preludealarm.android.R
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+fun formatTime(context: Context, hour: Int, minute: Int): String {
+    val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
+    return LocalTime.of(hour, minute).format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+}
+
+fun formatTime(context: Context, epochMillis: Long): String {
+    val time = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
+    return formatTime(context, time.hour, time.minute)
+}
+
+/** Today, tomorrow or a short date such as "Mon 21 Dec". */
+fun formatDay(context: Context, date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> context.getString(R.string.today)
+    today.plusDays(1) -> context.getString(R.string.tomorrow)
+    else -> {
+        val skeleton = if (date.year == today.year) "EEEdMMM" else "EEEdMMMy"
+        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
+        date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+    }
+}
+
+fun formatDateTime(context: Context, epochMillis: Long): String {
+    val date = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    return "${formatDay(context, date)} ${formatTime(context, epochMillis)}"
+}
+
+/** Days of the week, starting on the locale's first day. */
+fun week(): List<DayOfWeek> {
+    val first = java.time.temporal.WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    return List(7) { first.plus(it.toLong()) }
+}
+
+fun dayInitial(day: DayOfWeek): String = day.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.getDefault())
+
+fun formatDays(context: Context, days: Set<Int>): String = when {
+    days.isEmpty() -> context.getString(R.string.days_once)
+    days.size == 7 -> context.getString(R.string.days_every_day)
+    days == setOf(1, 2, 3, 4, 5) -> context.getString(R.string.days_weekdays)
+    days == setOf(6, 7) -> context.getString(R.string.days_weekends)
+    else -> week().filter { it.value in days }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+}
+
+fun formatDuration(context: Context, minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return when {
+        hours == 0 -> context.getString(R.string.duration_minutes, rest)
+        rest == 0 -> context.getString(R.string.duration_hours, hours)
+        else -> context.getString(R.string.duration_hours_minutes, hours, rest)
+    }
+}
+
+fun formatSeconds(context: Context, seconds: Int): String =
+    if (seconds < 60) context.getString(R.string.duration_seconds, seconds) else formatDuration(context, seconds / 60)

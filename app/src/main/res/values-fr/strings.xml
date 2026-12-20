@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today">Aujourd\'hui</string>
+    <string name="tomorrow">Demain</string>
+    <string name="days_once">Une fois</string>
+    <string name="days_every_day">Tous les jours</string>
+    <string name="days_weekdays">En semaine</string>
+    <string name="days_weekends">Le week-end</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_seconds">%1$d s</string>
+
+    <string name="alarms">Alarmes</string>
+    <string name="publish_log">Journal des envois</string>
+    <string name="settings">Réglages</string>
+    <string name="new_alarm">Nouvelle alarme</string>
+    <string name="silent">Silencieuse</string>
+    <plurals name="cue_count">
+        <item quantity="one">%d signal</item>
+        <item quantity="many">%d signaux</item>
+        <item quantity="other">%d signaux</item>
+    </plurals>
+    <string name="status_ringing">Sonne</string>
+    <string name="status_snoozed">Sonne de nouveau à %s</string>
+    <string name="status_skipped">Ignorée, prochaine %s</string>
+    <string name="status_no_cues">La prochaine occurrence n\'enverra aucun signal</string>
+
+    <string name="setup_notifications">Notifications</string>
+    <string name="setup_notifications_reason">Nécessaires pour l\'écran de sonnerie et la répétition.</string>
+    <string name="setup_full_screen">Alarmes en plein écran</string>
+    <string name="setup_full_screen_reason">Affiche l\'écran de sonnerie par-dessus l\'écran de verrouillage.</string>
+    <string name="setup_battery">Optimisation de la batterie</string>
+    <string name="setup_battery_reason">Garde les signaux à l\'heure pendant la veille du téléphone.</string>
+    <string name="setup_broker">Broker MQTT</string>
+    <string name="setup_broker_reason">Les signaux ne partiront pas tant que le broker n\'est pas configuré.</string>
+    <string name="allow">Autoriser</string>
+    <string name="disable">Désactiver</string>
+    <string name="set_up">Configurer</string>
+
+    <string name="edit_alarm">Modifier l\'alarme</string>
+    <string name="close">Fermer</string>
+    <string name="delete_alarm">Supprimer l\'alarme</string>
+    <string name="save">Enregistrer</string>
+    <string name="label">Libellé</string>
+    <string name="silent_supporting">Ne sonne jamais, envoie seulement des signaux</string>
+    <string name="next_occurrence">Prochaine : %s</string>
+    <string name="next_alarm">Prochaine alarme : %s</string>
+    <string name="pause">Pause</string>
+    <string name="skipped">Occurrences ignorées</string>
+    <string name="cancel_skip">Annuler</string>
+    <string name="skip_next">Ignorer la prochaine</string>
+    <string name="skip_several">Ignorer plusieurs</string>
+    <string name="skip_until">Ignorer jusqu\'au…</string>
+    <string name="cues">Signaux</string>
+    <string name="add">Ajouter</string>
+    <string name="dismissal_needs_ringing">Les signaux à l\'arrêt nécessitent une alarme qui sonne</string>
+    <string name="send_now">Envoyer maintenant en test</string>
+    <string name="sent_test">%s envoyé en test</string>
+    <string name="not_sent">Non envoyé : %s</string>
+    <string name="sound">Sonnerie</string>
+    <string name="default_alarm_sound">Sonnerie d\'alarme par défaut</string>
+    <string name="ringtone">Sonnerie…</string>
+    <string name="audio_file">Fichier audio…</string>
+    <string name="vibrate">Vibreur</string>
+    <string name="fade_in">Montée progressive</string>
+    <string name="off">Désactivée</string>
+    <string name="snooze_length">Répétition</string>
+    <string name="ring_for">Durée de sonnerie</string>
+    <string name="cue_at_alarm_time">À l\'heure de l\'alarme</string>
+    <string name="cue_before_alarm_time">%s avant l\'heure de l\'alarme</string>
+    <string name="cue_after_alarm_time">%s après l\'heure de l\'alarme</string>
+    <string name="cue_at_dismissal">À l\'arrêt</string>
+    <string name="cue_after_dismissal">%s après l\'arrêt</string>
+    <string name="cue_summary">%1$s · réessai %2$s</string>
+    <string name="discard_title">Abandonner les modifications ?</string>
+    <string name="discard">Abandonner</string>
+    <string name="delete_title">Supprimer cette alarme ?</string>
+    <string name="delete">Supprimer</string>
+    <string name="cancel">Annuler</string>
+    <string name="ok">OK</string>
+    <string name="no_cues_title">Aucun signal pour la prochaine occurrence</string>
+    <string name="no_cues_text">L\'heure de son premier signal est déjà passée : elle sonnera sans envoyer de signal. Les occurrences suivantes ne sont pas concernées.</string>
+    <string name="save_anyway">Enregistrer quand même</string>
+    <string name="skip_several_title">Ignorer des occurrences</string>
+    <string name="skip_count">Nombre d\'occurrences</string>
+    <string name="skip">Ignorer</string>
+    <string name="skip_until_title">Ignorer jusqu\'au</string>
+
+    <string name="new_cue">Nouveau signal</string>
+    <string name="edit_cue">Modifier le signal</string>
+    <string name="done">OK</string>
+    <string name="name">Nom</string>
+    <string name="name_rule">Minuscules, chiffres, - et _ uniquement</string>
+    <string name="name_duplicate">Déjà utilisé par un autre signal de cette alarme</string>
+    <string name="topic_hint">Topic : %s</string>
+    <string name="anchor">Référence</string>
+    <string name="anchor_alarm_time">Heure de l\'alarme</string>
+    <string name="anchor_dismissal">Arrêt</string>
+    <string name="silent_never_dismissed">Une alarme silencieuse n\'est jamais arrêtée</string>
+    <string name="offset">Décalage</string>
+    <string name="before">Avant</string>
+    <string name="after">Après</string>
+    <string name="hours">Heures</string>
+    <string name="minutes">Minutes</string>
+    <string name="offset_invalid">Décalage invalide</string>
+    <string name="offset_too_large">12 h maximum</string>
+    <string name="retry_window">Fenêtre de réessai (min)</string>
+
+    <string name="mqtt_broker">Broker MQTT</string>
+    <string name="address">Adresse</string>
+    <string name="port">Port</string>
+    <string name="username">Nom d\'utilisateur</string>
+    <string name="password">Mot de passe</string>
+    <string name="show_password">Afficher le mot de passe</string>
+    <string name="hide_password">Masquer le mot de passe</string>
+    <string name="device_name">Nom de l\'appareil</string>
+    <string name="topics_hint">Topics : prelude/%s/&lt;signal&gt;</string>
+    <string name="away_reminder">Les signaux partent aussi hors de la maison. Une automatisation prévue pour la maison seulement doit vérifier que le téléphone s\'y trouve.</string>
+    <string name="ha_help_title">Connecter Home Assistant</string>
+    <string-array name="ha_help_steps">
+        <item>Dans Home Assistant, installez et démarrez l\'application Mosquitto broker (Paramètres › Applications), puis ajoutez l\'intégration MQTT qu\'elle propose.</item>
+        <item>Créez un utilisateur Home Assistant pour ce téléphone (Paramètres › Personnes › Utilisateurs, visible en mode avancé) et saisissez ici son nom d\'utilisateur et son mot de passe.</item>
+        <item>L\'adresse est celle de Home Assistant sur votre réseau, par exemple homeassistant.local, et le port est 1883.</item>
+        <item>La connexion n\'est pas chiffrée : pour envoyer des signaux hors de chez vous, passez par un VPN comme Tailscale plutôt que d\'ouvrir le port 1883 sur Internet.</item>
+        <item>Pour chaque signal, l\'éditeur de signal fournit une automatisation Home Assistant à copier.</item>
+    </string-array>
+    <string name="ha_automation">Automatisation Home Assistant</string>
+    <string name="ha_automation_steps">Dans Home Assistant, créez une automatisation, ouvrez ⋮ › Modifier en YAML, collez-la, puis ajoutez ses actions.</string>
+    <string name="ha_automation_test">Les tests, envoyés avec le bouton à côté d\'un signal, apparaissent dans les traces de l\'automatisation sans exécuter ses actions.</string>
+    <string name="copy">Copier</string>
+    <string name="time_entry">Saisie de l\'heure</string>
+    <string name="dial">Cadran</string>
+    <string name="keypad">Clavier</string>
+    <string name="back">Retour</string>
+
+    <string name="log_empty">Aucun envoi pour l\'instant</string>
+    <string name="outcome_published">Publié</string>
+    <string name="outcome_dropped">Abandonné</string>
+    <string name="outcome_test">Test</string>
+
+    <string name="alarm">Alarme</string>
+    <string name="snooze">Répéter</string>
+    <string name="dismiss">Arrêter</string>
+
+    <string name="channel_ringing">Alarmes qui sonnent</string>
+    <string name="channel_snoozed">Alarmes répétées</string>
+    <string name="channel_delivery">Envoi des signaux</string>
+    <string name="channel_problems">Alarmes manquées et signaux abandonnés</string>
+    <string name="sending_cues">Envoi des signaux</string>
+    <string name="missed_alarm">Alarme manquée</string>
+    <string name="cue_not_delivered">Signal non envoyé</string>
+    <string name="cue_not_delivered_text">%1$s (%2$s) n\'a pas pu être publié</string>
+    <string name="cue_not_delivered_text_unlabeled">%1$s n\'a pas pu être publié</string>
+
+    <string name="error_not_configured">les réglages de connexion sont incomplets</string>
+    <string name="error_unreachable">broker injoignable</string>
+    <string name="error_unexpected">réponse inattendue du broker</string>
+    <string name="error_protocol">le broker refuse cette version de MQTT</string>
+    <string name="error_client_id">le broker refuse l\'identifiant client</string>
+    <string name="error_unavailable">le broker est indisponible</string>
+    <string name="error_credentials">nom d\'utilisateur ou mot de passe incorrect</string>
+    <string name="error_not_authorized">non autorisé</string>
+</resources>

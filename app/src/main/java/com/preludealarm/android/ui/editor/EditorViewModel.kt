@@ -1,0 +1,82 @@
+package com.preludealarm.android.ui.editor
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.preludealarm.android.PreludeApp
+import com.preludealarm.android.delivery.SendFailure
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.Occurrence
+import com.preludealarm.android.model.isValid
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() {
+    private val scheduler = app.scheduler
+    val isNew = alarmId == 0L
+    private val original: Alarm = scheduler.state.value.alarm(alarmId) ?: Alarm(id = 0, hour = 7, minute = 0)
+
+    var draft by mutableStateOf(original)
+        private set
+
+    val isDirty: Boolean get() = isNew || draft != original
+    val canSave: Boolean get() = draft.isValid()
+
+    /** Saving an alarm also enables it. */
+    private val toSave: Alarm get() = draft.copy(enabled = true)
+
+    val timeEntry get() = app.settings.state.value.timeEntry
+
+    val device get() = app.settings.state.value.device
+
+    /** Names used by cues of every alarm, so one Home Assistant action keeps one topic. */
+    val knownCueNames: List<String>
+        get() = scheduler.state.value.alarms.flatMap { it.cues }.map { it.name }.distinct().sorted()
+
+    fun update(transform: (Alarm) -> Alarm) {
+        draft = transform(draft)
+    }
+
+    fun upsertCue(cue: Cue) = update { alarm ->
+        val withId = if (cue.id == 0L) cue.copy(id = (alarm.cues.maxOfOrNull { it.id } ?: 0) + 1) else cue
+        val cues = if (alarm.cues.any { it.id == withId.id }) alarm.cues.map { if (it.id == withId.id) withId else it } else alarm.cues + withId
+        alarm.copy(cues = cues)
+    }
+
+    fun removeCue(cue: Cue) = update { it.copy(cues = it.cues - cue) }
+
+    fun nextOccurrence(): Occurrence? = scheduler.planner().preview(toSave, scheduler.now())
+
+    /** The next occurrence if occurrences before [resumeOn] were skipped. */
+    fun nextOccurrence(resumeOn: LocalDate?): Occurrence? = scheduler.planner().preview(toSave.copy(resumeOn = resumeOn), scheduler.now())
+
+    /** True when saving puts the next occurrence past its occurrence start, so it would send no cue. */
+    fun savingSkipsCues(): Boolean = toSave.cues.isNotEmpty() && nextOccurrence()?.cuesEnabled == false
+
+    /** The resume date that skips the next [count] occurrences. */
+    fun resumeAfterSkipping(count: Int): LocalDate? =
+        scheduler.planner().resumeAfterSkipping(toSave.copy(resumeOn = null), count, scheduler.now())
+
+    fun resumeOn(date: LocalDate?) = update { it.copy(resumeOn = date) }
+
+    fun save(onSaved: () -> Unit) {
+        viewModelScope.launch {
+            scheduler.save(toSave)
+            onSaved()
+        }
+    }
+
+    fun delete(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            if (!isNew) scheduler.delete(original.id)
+            onDeleted()
+        }
+    }
+
+    fun sendTest(cue: Cue, onResult: (SendFailure?) -> Unit) {
+        viewModelScope.launch { onResult(app.cueSender.sendTest(draft.label, cue.name)) }
+    }
+}

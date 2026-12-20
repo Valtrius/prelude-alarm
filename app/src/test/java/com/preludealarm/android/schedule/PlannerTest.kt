@@ -1,0 +1,242 @@
+package com.preludealarm.android.schedule
+
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.RingState
+import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.schedule.Planner.Companion.MINUTE
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class PlannerTest {
+    private val zone = ZoneId.of("Europe/Paris")
+    private var ids = 0
+    private val planner = Planner(zone) { "job-${++ids}" }
+
+    // 2026-12-21 is a Monday.
+    private fun at(day: Int, hour: Int, minute: Int = 0) =
+        LocalDateTime.of(2026, 12, day, hour, minute).atZone(zone).toInstant().toEpochMilli()
+
+    private val prepare = Cue(1, "heating", Anchor.ALARM_TIME, offsetMinutes = -30)
+    private val coffee = Cue(2, "coffee", Anchor.DISMISSAL, offsetMinutes = 10)
+    private val lights = Cue(3, "lights", Anchor.ALARM_TIME, offsetMinutes = 60)
+    private val work = Alarm(1, 7, 30, label = "Work", days = setOf(1, 2, 3, 4, 5), cues = listOf(prepare, coffee, lights))
+
+    private fun saved(alarm: Alarm = work, now: Long) = planner.save(SchedulerState(), alarm, now)
+
+    @Test
+    fun `plans the next occurrence and its alarm-time cues`() {
+        val state = saved(now = at(20, 22))
+        val occurrence = state.occurrence(1)!!
+        assertEquals(LocalDate.of(2026, 12, 21), occurrence.date)
+        assertTrue(occurrence.cuesEnabled)
+        assertEquals(listOf(at(21, 7), at(21, 8, 30)), state.jobs.map { it.fireAt }.sorted())
+        assertEquals(at(21, 7) + 15 * MINUTE, state.jobs.single { it.cueName == "heating" }.deadline)
+    }
+
+    @Test
+    fun `skips days the alarm does not repeat on`() {
+        val state = saved(now = at(25, 8)) // Friday after the alarm time
+        assertEquals(LocalDate.of(2026, 12, 28), state.occurrence(1)!!.date)
+    }
+
+    @Test
+    fun `occurrence scheduled after its occurrence start rings but sends no cue`() {
+        val state = saved(now = at(21, 7, 10))
+        val occurrence = state.occurrence(1)!!
+        assertEquals(LocalDate.of(2026, 12, 21), occurrence.date)
+        assertFalse(occurrence.cuesEnabled)
+        assertTrue(state.jobs.isEmpty())
+
+        val ringing = planner.tick(state, 1, at(21, 7, 30)).state
+        assertEquals(RingState.RINGING, ringing.ring(1)!!.state)
+        assertFalse(ringing.ring(1)!!.cuesEnabled)
+        assertTrue(planner.dismiss(ringing, 1, at(21, 7, 31)).jobs.none { it.cueName == "coffee" })
+
+        // The following occurrence is unaffected.
+        val next = ringing.occurrence(1)!!
+        assertEquals(LocalDate.of(2026, 12, 22), next.date)
+        assertTrue(next.cuesEnabled)
+        assertEquals(2, ringing.jobs.count { it.occurrenceAlarmTime == next.alarmTime })
+    }
+
+    @Test
+    fun `tick rings, plans the following occurrence and keeps pending cues of the one ringing`() {
+        val state = saved(now = at(20, 22))
+        val result = planner.tick(state, 1, at(21, 7, 30)).state
+        assertEquals(RingState.RINGING, result.ring(1)!!.state)
+        assertEquals(LocalDate.of(2026, 12, 22), result.occurrence(1)!!.date)
+        // Today's +60 cue is still due at 08:30; the 07:00 cue was not published in this test, so it stays too.
+        assertTrue(result.jobs.any { it.fireAt == at(21, 8, 30) })
+        assertTrue(result.jobs.any { it.fireAt == at(22, 7) })
+    }
+
+    @Test
+    fun `snoozing does not move alarm-time cues and dismissal schedules dismissal cues`() {
+        val ringing = planner.tick(saved(now = at(20, 22)), 1, at(21, 7, 30)).state
+        val snoozed = planner.snooze(ringing, 1, at(21, 7, 31))
+        assertEquals(at(21, 7, 41), snoozed.ring(1)!!.at)
+        assertEquals(ringing.jobs, snoozed.jobs)
+
+        val again = planner.endSnooze(snoozed, 1, at(21, 7, 41)).state
+        assertEquals(RingState.RINGING, again.ring(1)!!.state)
+
+        val dismissed = planner.dismiss(again, 1, at(21, 7, 45))
+        assertNull(dismissed.ring(1))
+        val coffeeJob = dismissed.jobs.single { it.cueName == "coffee" }
+        assertEquals(at(21, 7, 55), coffeeJob.fireAt)
+    }
+
+    @Test
+    fun `an occurrence that rings out is missed and sends no dismissal cue`() {
+        val ringing = planner.tick(saved(now = at(20, 22)), 1, at(21, 7, 30))
+        val timedOut = planner.ringTimedOut(ringing.state, 1, at(21, 7, 30))
+        assertNull(timedOut.state.ring(1))
+        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), timedOut.events)
+        assertTrue(timedOut.state.jobs.none { it.cueName == "coffee" })
+    }
+
+    @Test
+    fun `a silent alarm never rings but sends its cues`() {
+        val silent = work.copy(silent = true, cues = listOf(prepare, lights))
+        val result = planner.tick(saved(silent, at(20, 22)), 1, at(21, 7, 30)).state
+        assertTrue(result.rings.isEmpty())
+        assertEquals(LocalDate.of(2026, 12, 22), result.occurrence(1)!!.date)
+    }
+
+    @Test
+    fun `a one-time alarm disables itself after its occurrence`() {
+        val once = work.copy(days = emptySet())
+        val result = planner.tick(saved(once, at(20, 22)), 1, at(21, 7, 30)).state
+        assertFalse(result.alarm(1)!!.enabled)
+        assertNull(result.occurrence(1))
+        assertEquals(RingState.RINGING, result.ring(1)!!.state)
+    }
+
+    @Test
+    fun `editing replaces cues of the next occurrence but keeps those of past ones`() {
+        val ringing = planner.tick(saved(now = at(20, 22)), 1, at(21, 7, 30)).state
+        val dismissed = planner.dismiss(ringing, 1, at(21, 7, 32))
+        val edited = planner.save(dismissed, work.copy(hour = 9, minute = 0), at(21, 7, 40))
+        val today = at(21, 7, 30)
+        assertEquals(setOf("heating", "lights", "coffee"), edited.jobs.filter { it.occurrenceAlarmTime == today }.map { it.cueName }.toSet())
+        assertEquals(at(21, 9), edited.occurrence(1)!!.alarmTime)
+        assertEquals(listOf(at(21, 8, 30), at(21, 10)), edited.jobs.filter { it.occurrenceAlarmTime == at(21, 9) }.map { it.fireAt }.sorted())
+    }
+
+    @Test
+    fun `skipping the next occurrence drops its cues and resumes after it`() {
+        val state = saved(now = at(20, 22))
+        val resumeOn = planner.resumeAfterSkipping(work, 1, at(20, 22))
+        assertEquals(LocalDate.of(2026, 12, 22), resumeOn)
+        val skipped = planner.setPause(state, 1, resumeOn, at(20, 22))
+        assertEquals(LocalDate.of(2026, 12, 22), skipped.occurrence(1)!!.date)
+        assertTrue(skipped.jobs.none { it.occurrenceAlarmTime == at(21, 7, 30) })
+    }
+
+    @Test
+    fun `skipping several occurrences counts only days the alarm rings on`() {
+        val resumeOn = planner.resumeAfterSkipping(work, 5, at(20, 22))
+        assertEquals(LocalDate.of(2026, 12, 26), resumeOn)
+        assertEquals(LocalDate.of(2026, 12, 28), planner.setPause(saved(now = at(20, 22)), 1, resumeOn, at(20, 22)).occurrence(1)!!.date)
+    }
+
+    @Test
+    fun `pause is cleared once its resume date has come`() {
+        val paused = planner.setPause(saved(now = at(20, 22)), 1, LocalDate.of(2026, 12, 23), at(20, 22))
+        assertEquals(LocalDate.of(2026, 12, 23), paused.occurrence(1)!!.date)
+        val result = planner.tick(paused, 1, at(23, 7, 30)).state
+        assertNull(result.alarm(1)!!.resumeOn)
+    }
+
+    @Test
+    fun `disabling removes the next occurrence and stops a snooze`() {
+        val snoozed = planner.snooze(planner.tick(saved(now = at(20, 22)), 1, at(21, 7, 30)).state, 1, at(21, 7, 31))
+        val disabled = planner.setEnabled(snoozed, 1, false, at(21, 7, 35))
+        assertNull(disabled.occurrence(1))
+        assertTrue(disabled.rings.isEmpty())
+        assertTrue(disabled.jobs.none { it.occurrenceAlarmTime > at(21, 7, 35) })
+    }
+
+    @Test
+    fun `a new ringing occurrence interrupts the one ringing, which is missed`() {
+        val other = Alarm(2, 7, 30, label = "Other", days = setOf(1))
+        var state = planner.save(saved(now = at(20, 22)), other, at(20, 22))
+        state = planner.tick(state, 1, at(21, 7, 30)).state
+        val transition = planner.tick(state, 2, at(21, 7, 30))
+        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), transition.events)
+        assertEquals(listOf(2L), transition.state.rings.map { it.alarmId })
+    }
+
+    @Test
+    fun `reconcile rings an occurrence that came during a short reboot and misses an old one`() {
+        val state = saved(now = at(20, 22))
+        val late = planner.reconcile(state, at(21, 7, 35)).state
+        assertEquals(RingState.RINGING, late.ring(1)!!.state)
+
+        val tooLate = planner.reconcile(state, at(21, 9))
+        assertTrue(tooLate.state.rings.isEmpty())
+        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), tooLate.events)
+        assertEquals(LocalDate.of(2026, 12, 22), tooLate.state.occurrence(1)!!.date)
+    }
+
+    @Test
+    fun `delivery retries until the retry window ends, then drops the cue`() {
+        val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
+        val job = state.jobs.single()
+        assertTrue(planner.claimDue(state, at(21, 6, 59)).second.isEmpty())
+
+        val (claim, due) = planner.claimDue(state, at(21, 7))
+        assertEquals(listOf(job), due)
+        assertEquals(at(21, 7) + Planner.CLAIM_LEASE, claim.state.jobs.single().nextAttemptAt)
+        assertTrue(planner.claimDue(claim.state, at(21, 7, 1)).second.isEmpty())
+        val failed = planner.reportDelivery(claim.state, due, emptySet(), at(21, 7)).state.jobs.single()
+        assertEquals(1, failed.attempts)
+        assertEquals(at(21, 7) + 15_000, failed.nextAttemptAt)
+
+        val late = state.copy(jobs = listOf(failed))
+        val dropped = planner.reportDelivery(late, listOf(failed), emptySet(), job.deadline)
+        assertTrue(dropped.state.jobs.isEmpty())
+        assertTrue(dropped.events.single() is SchedulerEvent.Dropped)
+
+        val expired = planner.claimDue(late, job.deadline + 1)
+        assertTrue(expired.second.isEmpty())
+        assertTrue(expired.first.state.jobs.isEmpty())
+    }
+
+    @Test
+    fun `published cues leave the queue`() {
+        val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
+        val result = planner.reportDelivery(state, state.jobs, setOf(state.jobs.single().id), at(21, 7))
+        assertTrue(result.state.jobs.isEmpty())
+        assertTrue(result.events.single() is SchedulerEvent.Published)
+    }
+
+    @Test
+    fun `a cue replanned away while publishing is still logged`() {
+        val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
+        val (claim, due) = planner.claimDue(state, at(21, 7))
+        val replanned = claim.state.copy(jobs = emptyList())
+        val result = planner.reportDelivery(replanned, due, setOf(due.single().id), at(21, 7))
+        assertEquals(listOf(SchedulerEvent.Published(due.single(), at(21, 7))), result.events)
+    }
+
+    @Test
+    fun `retry delay grows to a minute`() {
+        assertEquals(listOf(15_000L, 30_000L, 60_000L, 60_000L), (1..4).map(Planner::retryDelay))
+    }
+
+    @Test
+    fun `alarm time in a daylight saving gap moves forward`() {
+        val night = Alarm(1, 2, 30, days = setOf(7))
+        val state = saved(night, LocalDateTime.of(2027, 3, 27, 12, 0).atZone(zone).toInstant().toEpochMilli())
+        assertEquals(LocalDateTime.of(2027, 3, 28, 3, 30).atZone(zone).toInstant().toEpochMilli(), state.occurrence(1)!!.alarmTime)
+    }
+}

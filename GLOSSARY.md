@@ -1,0 +1,45 @@
+# Prelude Alarm
+
+An Android alarm clock whose alarms drive Home Assistant automations.
+
+## Alarms
+
+**Alarm**:
+A time of day, with optional repeat days, at which the phone rings and can be snoozed or dismissed.
+
+**Silent alarm**:
+An alarm that never rings and cannot be snoozed or dismissed; it exists only to carry cues.
+_Avoid_: Schedule, routine
+
+**Occurrence**:
+One dated instance of an alarm, such as Monday's 07:30 of the "Work" alarm.
+_Avoid_: Instance, ring
+
+**Skipped occurrence**:
+An occurrence the user paused ahead of time; it neither rings nor sends cues.
+
+**Missed occurrence**:
+An occurrence that ended without being dismissed, because it stopped ringing on its own or its time passed while the phone was off.
+
+**Dismissal**:
+The user ending a ringing occurrence.
+
+## Cues
+
+**Cue**:
+A message the phone publishes to Home Assistant at an offset from an anchor of an occurrence. Its name designates a Home Assistant action and may be shared by several alarms.
+_Avoid_: Trigger (reserved for Home Assistant automation triggers), event, action, hook
+
+**Anchor**:
+The moment of an occurrence a cue's offset is measured from: its alarm time or its dismissal.
+
+**Alarm time**:
+The scheduled time of an occurrence, whether or not it rings; snoozing does not move it.
+_Avoid_: Ring, ring time
+
+**Occurrence start**:
+The earliest of an occurrence's alarm time and the times of its alarm-time cues.
+_Avoid_: First cue
+
+**Retry window**:
+How long after its scheduled time a cue may still be published, whatever delayed it, before it is dropped.

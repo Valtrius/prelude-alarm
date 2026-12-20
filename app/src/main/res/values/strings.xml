@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Prelude Alarm</string>
+
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="days_once">Once</string>
+    <string name="days_every_day">Every day</string>
+    <string name="days_weekdays">Weekdays</string>
+    <string name="days_weekends">Weekends</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_seconds">%1$d s</string>
+
+    <string name="alarms">Alarms</string>
+    <string name="publish_log">Publish log</string>
+    <string name="settings">Settings</string>
+    <string name="new_alarm">New alarm</string>
+    <string name="silent">Silent</string>
+    <plurals name="cue_count">
+        <item quantity="one">%d cue</item>
+        <item quantity="other">%d cues</item>
+    </plurals>
+    <string name="status_ringing">Ringing</string>
+    <string name="status_snoozed">Snoozed until %s</string>
+    <string name="status_skipped">Skipped, next %s</string>
+    <string name="status_no_cues">Next occurrence sends no cues</string>
+
+    <string name="setup_notifications">Notifications</string>
+    <string name="setup_notifications_reason">Needed for the ringing screen and snooze.</string>
+    <string name="setup_full_screen">Full-screen alarms</string>
+    <string name="setup_full_screen_reason">Lets the ringing screen open over the lock screen.</string>
+    <string name="setup_battery">Battery optimization</string>
+    <string name="setup_battery_reason">Keeps cues on time while the phone sleeps.</string>
+    <string name="setup_broker">MQTT broker</string>
+    <string name="setup_broker_reason">Cues cannot be sent until the broker is set up.</string>
+    <string name="allow">Allow</string>
+    <string name="disable">Disable</string>
+    <string name="set_up">Set up</string>
+
+    <string name="edit_alarm">Edit alarm</string>
+    <string name="close">Close</string>
+    <string name="delete_alarm">Delete alarm</string>
+    <string name="save">Save</string>
+    <string name="label">Label</string>
+    <string name="silent_supporting">Never rings, only sends cues</string>
+    <string name="next_occurrence">Next: %s</string>
+    <string name="next_alarm">Next alarm: %s</string>
+    <string name="pause">Pause</string>
+    <string name="skipped">Occurrences skipped</string>
+    <string name="cancel_skip">Cancel skip</string>
+    <string name="skip_next">Skip next</string>
+    <string name="skip_several">Skip several</string>
+    <string name="skip_until">Skip until…</string>
+    <string name="cues">Cues</string>
+    <string name="add">Add</string>
+    <string name="dismissal_needs_ringing">Dismissal cues need a ringing alarm</string>
+    <string name="send_now">Send now as a test</string>
+    <string name="sent_test">Sent %s as a test</string>
+    <string name="not_sent">Not sent: %s</string>
+    <string name="sound">Sound</string>
+    <string name="default_alarm_sound">Default alarm sound</string>
+    <string name="ringtone">Ringtone…</string>
+    <string name="audio_file">Audio file…</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="fade_in">Fade in</string>
+    <string name="off">Off</string>
+    <string name="snooze_length">Snooze</string>
+    <string name="ring_for">Ring for</string>
+    <string name="cue_at_alarm_time">At alarm time</string>
+    <string name="cue_before_alarm_time">%s before alarm time</string>
+    <string name="cue_after_alarm_time">%s after alarm time</string>
+    <string name="cue_at_dismissal">At dismissal</string>
+    <string name="cue_after_dismissal">%s after dismissal</string>
+    <string name="cue_summary">%1$s · retry %2$s</string>
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard">Discard</string>
+    <string name="delete_title">Delete this alarm?</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="no_cues_title">No cues for the next occurrence</string>
+    <string name="no_cues_text">Its first cue time has already passed, so it will ring without sending any cue. Following occurrences are not affected.</string>
+    <string name="save_anyway">Save anyway</string>
+    <string name="skip_several_title">Skip occurrences</string>
+    <string name="skip_count">Number of occurrences</string>
+    <string name="skip">Skip</string>
+    <string name="skip_until_title">Skip until</string>
+
+    <string name="new_cue">New cue</string>
+    <string name="edit_cue">Edit cue</string>
+    <string name="done">Done</string>
+    <string name="name">Name</string>
+    <string name="name_rule">Lowercase letters, digits, - and _ only</string>
+    <string name="name_duplicate">Already used by another cue of this alarm</string>
+    <string name="topic_hint">Topic: %s</string>
+    <string name="anchor">Anchor</string>
+    <string name="anchor_alarm_time">Alarm time</string>
+    <string name="anchor_dismissal">Dismissal</string>
+    <string name="silent_never_dismissed">Silent alarms are never dismissed</string>
+    <string name="offset">Offset</string>
+    <string name="before">Before</string>
+    <string name="after">After</string>
+    <string name="hours">Hours</string>
+    <string name="minutes">Minutes</string>
+    <string name="offset_invalid">Invalid offset</string>
+    <string name="offset_too_large">At most 12 h</string>
+    <string name="retry_window">Retry window (min)</string>
+
+    <string name="mqtt_broker">MQTT broker</string>
+    <string name="address">Address</string>
+    <string name="port">Port</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="device_name">Device name</string>
+    <string name="topics_hint">Topics: prelude/%s/&lt;cue&gt;</string>
+    <string name="away_reminder">Cues are also sent away from home. An automation meant for home only should check that the phone is home.</string>
+    <string name="ha_help_title">Connect to Home Assistant</string>
+    <string-array name="ha_help_steps">
+        <item>In Home Assistant, install and start the Mosquitto broker app (Settings › Apps), then add the MQTT integration it discovers.</item>
+        <item>Create a Home Assistant user for this phone (Settings › People › Users, shown in advanced mode) and enter its username and password here.</item>
+        <item>The address is Home Assistant\'s on your network, such as homeassistant.local, and the port is 1883.</item>
+        <item>The connection is not encrypted: to send cues away from home, use a VPN such as Tailscale rather than opening port 1883 to the internet.</item>
+        <item>For each cue, the cue editor gives a Home Assistant automation to copy.</item>
+    </string-array>
+    <string name="ha_automation">Home Assistant automation</string>
+    <string name="ha_automation_steps">In Home Assistant, create an automation, open ⋮ › Edit in YAML, paste it, then add its actions.</string>
+    <string name="ha_automation_test">Tests, sent with the button next to a cue, show up in the automation\'s traces without running its actions.</string>
+    <string name="copy">Copy</string>
+    <string name="time_entry">Time entry</string>
+    <string name="dial">Dial</string>
+    <string name="keypad">Keypad</string>
+    <string name="back">Back</string>
+
+    <string name="log_empty">Nothing published yet</string>
+    <string name="outcome_published">Published</string>
+    <string name="outcome_dropped">Dropped</string>
+    <string name="outcome_test">Test</string>
+
+    <string name="alarm">Alarm</string>
+    <string name="snooze">Snooze</string>
+    <string name="dismiss">Dismiss</string>
+
+    <string name="channel_ringing">Ringing alarms</string>
+    <string name="channel_snoozed">Snoozed alarms</string>
+    <string name="channel_delivery">Cue delivery</string>
+    <string name="channel_problems">Missed alarms and dropped cues</string>
+    <string name="sending_cues">Sending cues</string>
+    <string name="missed_alarm">Missed alarm</string>
+    <string name="cue_not_delivered">Cue not delivered</string>
+    <string name="cue_not_delivered_text">%1$s from %2$s could not be published</string>
+    <string name="cue_not_delivered_text_unlabeled">%1$s could not be published</string>
+
+    <string name="error_not_configured">connection settings are incomplete</string>
+    <string name="error_unreachable">cannot reach the broker</string>
+    <string name="error_unexpected">unexpected reply from the broker</string>
+    <string name="error_protocol">the broker refused the MQTT version</string>
+    <string name="error_client_id">the broker rejected the client id</string>
+    <string name="error_unavailable">the broker is unavailable</string>
+    <string name="error_credentials">bad username or password</string>
+    <string name="error_not_authorized">not authorized</string>
+</resources>

@@ -1,0 +1,55 @@
+package com.preludealarm.android
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import android.provider.Settings as AndroidSettings
+import com.preludealarm.android.delivery.CueSender
+import com.preludealarm.android.log.LogEntry
+import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.notify.Notifications
+import com.preludealarm.android.schedule.Scheduler
+import com.preludealarm.android.settings.Settings
+import com.preludealarm.android.store.JsonFileStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import java.io.File
+
+class PreludeApp : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Everything lives in device-protected storage, so alarms ring and cues are sent after a reboot before the first unlock. */
+    private val deviceStorage by lazy { createDeviceProtectedStorageContext().filesDir }
+
+    val publishLog by lazy {
+        JsonFileStore(File(deviceStorage, "log.json"), ListSerializer(LogEntry.serializer())) { emptyList() }
+    }
+
+    val scheduler by lazy {
+        Scheduler(
+            context = this,
+            store = JsonFileStore(File(deviceStorage, "scheduler.json"), SchedulerState.serializer()) { SchedulerState() },
+            log = publishLog,
+            device = { settings.state.value.device },
+        )
+    }
+
+    val cueSender by lazy { CueSender(this) }
+
+    val settings by lazy {
+        JsonFileStore(File(deviceStorage, "settings.json"), Settings.serializer()) {
+            Settings(device = Settings.deviceFrom(AndroidSettings.Global.getString(contentResolver, AndroidSettings.Global.DEVICE_NAME) ?: Build.MODEL))
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        Notifications.createChannels(this)
+        scope.launch { scheduler.reconcile() }
+    }
+}
+
+val Context.app: PreludeApp get() = applicationContext as PreludeApp
