@@ -1,6 +1,6 @@
 # Prelude Alarm
 
-An Android alarm clock whose alarms drive Home Assistant automations.
+An Android clock whose alarms drive Home Assistant automations.
 
 ## Alarms
 
@@ -23,6 +23,19 @@ An occurrence that ended without being dismissed, because it stopped ringing on 
 
 **Dismissal**:
 The user ending a ringing occurrence.
+
+## Timers
+
+**Timer**:
+A countdown of a chosen duration that rings when it ends. It is independent from alarms, gives way to one that rings at the same time, and carries no cues.
+_Avoid_: Countdown
+
+**Finished timer**:
+A timer that stopped ringing on its own, without being stopped by the user.
+
+**Recent timer**:
+The duration and name of a timer started lately, offered to start it again. A pinned one stays until the user unpins it.
+_Avoid_: Preset, favorite
 
 ## Cues
 

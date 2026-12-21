@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.ringing.RingingAction
 import com.preludealarm.android.ringing.RingingContent
 import com.preludealarm.android.ui.MainActivity
 import com.preludealarm.android.ui.formatTime
@@ -42,12 +43,19 @@ class ReadmeScreenshots {
 
     @Test
     fun capture() {
-        runBlocking { seed() }
+        runBlocking {
+            seed()
+            seedTimers()
+        }
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity(::hideSystemBars)
             compose.onNodeWithText("Work", substring = true).assertExists()
             screenshot("alarms")
+
+            compose.onNodeWithText("Timer").performClick()
+            screenshot("timers")
+            compose.onNodeWithText("Alarms").performClick()
 
             compose.onNodeWithText("Work", substring = true).performClick()
             compose.onNodeWithText("coffee").performScrollTo()
@@ -94,11 +102,17 @@ class ReadmeScreenshots {
         )
     }
 
+    private suspend fun seedTimers() {
+        app.timers.start(25 * 60_000L, "Bread")
+        app.timers.start(9 * 60_000L, "Pasta")
+        app.timers.pause(2)
+    }
+
     private fun showRinging(activity: ComponentActivity) {
         activity.enableEdgeToEdge()
         hideSystemBars(activity)
         activity.setContent {
-            PreludeTheme { RingingContent(formatTime(activity, 6, 30), "Work", onSnooze = {}, onDismiss = {}) }
+            PreludeTheme { RingingContent(formatTime(activity, 6, 30), "Work", RingingAction("Snooze") {}, RingingAction("Dismiss") {}) }
         }
     }
 

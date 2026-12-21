@@ -1,0 +1,116 @@
+package com.preludealarm.android.timer
+
+import com.preludealarm.android.timer.TimerState.Companion.MINUTE
+import com.preludealarm.android.timer.TimerState.Companion.RING_LIMIT
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TimerStateTest {
+    private val bootedAt = 1_000_000_000L
+    private val start = 100 * MINUTE
+
+    private fun moment(sinceBoot: Long, bootedAt: Long = this.bootedAt, boot: Int = 1) = Moment(sinceBoot, bootedAt + sinceBoot, boot)
+
+    private val running = TimerState().catchUp(moment(start)).start(5 * MINUTE, "Tea", start)
+    private val TimerState.only get() = timers.single()
+
+    @Test
+    fun `rings when it ends, until the limit`() {
+        val end = start + 5 * MINUTE
+        assertEquals(end, running.nextChange)
+        assertEquals(TimerPhase.RUNNING, running.catchUp(moment(end - 1)).only.phase)
+
+        val ringing = running.catchUp(moment(end))
+        assertEquals(TimerPhase.RINGING, ringing.only.phase)
+        assertEquals(end + RING_LIMIT, ringing.nextChange)
+
+        val finished = ringing.catchUp(moment(end + RING_LIMIT))
+        assertEquals(TimerPhase.FINISHED, finished.only.phase)
+        assertNull(finished.nextChange)
+        assertNull(finished.ringing)
+    }
+
+    @Test
+    fun `a paused timer keeps what remains`() {
+        val paused = running.pause(1, start + 2 * MINUTE)
+        assertNull(paused.nextChange)
+        assertEquals(3 * MINUTE, paused.catchUp(moment(start + 60 * MINUTE)).only.remaining(start + 60 * MINUTE))
+        assertEquals(start + 63 * MINUTE, paused.resume(1, start + 60 * MINUTE).only.endsAt)
+        assertEquals(5 * MINUTE, paused.reset(1).only.remaining(0))
+    }
+
+    @Test
+    fun `a minute extends a running timer and restarts an ended one`() {
+        assertEquals(6 * MINUTE, running.addMinute(1, start).only.remaining(start))
+
+        val later = start + 7 * MINUTE
+        val restarted = running.catchUp(moment(later)).addMinute(1, later).only
+        assertEquals(TimerPhase.RUNNING, restarted.phase)
+        assertEquals(MINUTE, restarted.remaining(later))
+    }
+
+    @Test
+    fun `changing the phone's clock does not move the end`() {
+        val changed = running.catchUp(moment(start + MINUTE, bootedAt = bootedAt + 60 * MINUTE))
+        assertEquals(4 * MINUTE, changed.only.remaining(start + MINUTE))
+    }
+
+    @Test
+    fun `keeps counting through a reboot`() {
+        // Boots again 2 min after the timer started, one of which the phone spent off.
+        val rebooted = running.catchUp(moment(MINUTE / 2, bootedAt = bootedAt + start + 2 * MINUTE - MINUTE / 2, boot = 2))
+        assertEquals(TimerPhase.RUNNING, rebooted.only.phase)
+        assertEquals(3 * MINUTE, rebooted.only.remaining(MINUTE / 2))
+    }
+
+    @Test
+    fun `a timer that ended long before a reboot does not ring`() {
+        val rebooted = running.catchUp(moment(MINUTE, bootedAt = bootedAt + start + 60 * MINUTE, boot = 2))
+        assertEquals(TimerPhase.FINISHED, rebooted.only.phase)
+    }
+
+    @Test
+    fun `the first timer that ended rings first`() {
+        val both = running.start(MINUTE, "", start).catchUp(moment(start + 6 * MINUTE))
+        assertEquals(2, both.ringing!!.id)
+        assertEquals(1, both.remove(2).ringing!!.id)
+    }
+
+    @Test
+    fun `recent timers are distinct, latest first, and follow a rename`() {
+        val state = running.start(MINUTE, "", start).start(5 * MINUTE, "Tea", start)
+        assertEquals(listOf(RecentTimer(5 * MINUTE, "Tea"), RecentTimer(MINUTE)), state.recents)
+        assertEquals(listOf(RecentTimer(MINUTE, "Egg"), RecentTimer(5 * MINUTE, "Tea")), state.rename(2, "Egg").recents)
+    }
+
+    @Test
+    fun `a pinned timer outlasts the recent ones and is not repeated among them`() {
+        val tea = RecentTimer(5 * MINUTE, "Tea")
+        val pinned = (1..20).fold(running.pin(tea)) { state, minutes -> state.start(minutes * MINUTE, "", start) }.start(5 * MINUTE, "Tea", start)
+        assertEquals(listOf(tea), pinned.pinned)
+        assertFalse(tea in pinned.recents)
+
+        val unpinned = pinned.unpin(tea)
+        assertEquals(emptyList<RecentTimer>(), unpinned.pinned)
+        assertEquals(tea, unpinned.recents.first())
+    }
+
+    @Test
+    fun `renaming a timer renames its pinned one in place`() {
+        val egg = RecentTimer(5 * MINUTE, "Egg")
+        val pinned = running.pin(RecentTimer(5 * MINUTE, "Tea")).pin(egg)
+        assertEquals(listOf(egg, RecentTimer(5 * MINUTE, "Green tea")), pinned.rename(1, "Green tea").pinned)
+        assertEquals(listOf(egg), pinned.rename(1, "Egg").pinned)
+    }
+
+    @Test
+    fun `only a timer ringing or about to needs the app`() {
+        assertTrue(running.needsAppWithin(5 * MINUTE, start + 1))
+        assertFalse(running.needsAppWithin(5 * MINUTE, start))
+        assertFalse(running.pause(1, start + 1).needsAppWithin(5 * MINUTE, start + 1))
+        assertTrue(running.catchUp(moment(start + 6 * MINUTE)).needsAppWithin(0, start + 6 * MINUTE))
+    }
+}

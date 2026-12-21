@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
@@ -18,7 +19,12 @@ import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.ringing.RingingActivity
 import com.preludealarm.android.schedule.AlarmReceiver
+import com.preludealarm.android.timer.Timer
+import com.preludealarm.android.timer.TimerPhase
+import com.preludealarm.android.timer.TimerReceiver
+import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.ui.MainActivity
+import com.preludealarm.android.ui.formatRemaining
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.update.Release
 import com.preludealarm.android.update.SkipReceiver
@@ -26,6 +32,7 @@ import com.preludealarm.android.update.SkipReceiver
 object Notifications {
     private const val CHANNEL_RINGING = "ringing"
     private const val CHANNEL_SNOOZED = "snoozed"
+    private const val CHANNEL_TIMERS = "timers"
     private const val CHANNEL_DELIVERY = "delivery"
     private const val CHANNEL_PROBLEMS = "problems"
     private const val CHANNEL_UPDATES = "updates"
@@ -35,6 +42,8 @@ object Notifications {
     private const val ID_UPDATE = 3
     private const val SNOOZED_BASE = 10_000
     private const val MISSED_BASE = 20_000
+    private const val TIMER_BASE = 30_000
+    private const val FINISHED_TIMER_BASE = 40_000
 
     fun createChannels(context: Context) {
         val channels = listOf(
@@ -43,6 +52,7 @@ object Notifications {
                 enableVibration(false)
             },
             NotificationChannel(CHANNEL_SNOOZED, context.getString(R.string.channel_snoozed), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_TIMERS, context.getString(R.string.channel_timers), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_DELIVERY, context.getString(R.string.channel_delivery), NotificationManager.IMPORTANCE_MIN),
             NotificationChannel(CHANNEL_PROBLEMS, context.getString(R.string.channel_problems), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.updates), NotificationManager.IMPORTANCE_LOW),
@@ -50,26 +60,35 @@ object Notifications {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(channels)
     }
 
-    fun ringing(context: Context, alarm: Alarm?, ring: Ring?): Notification {
+    fun ringing(context: Context, alarm: Alarm?, ring: Ring?): Notification =
+        ringing(context, alarm?.let { formatTime(context, it.hour, it.minute) } ?: context.getString(R.string.alarm), alarm?.label)
+            .apply {
+                // Dismissing needs the ringing screen, so it is never done by accident from the shade.
+                if (ring != null) addAction(0, context.getString(R.string.snooze), AlarmReceiver.intent(context, AlarmReceiver.ACTION_SNOOZE, ring.alarmId))
+            }
+            .build()
+
+    fun ringingTimer(context: Context, timer: Timer): Notification =
+        ringing(context, context.getString(R.string.timer_finished), timer.label)
+            .addAction(0, context.getString(R.string.add_minute), TimerReceiver.intent(context, TimerReceiver.ACTION_ADD_MINUTE, timer.id))
+            .addAction(0, context.getString(R.string.stop), TimerReceiver.intent(context, TimerReceiver.ACTION_REMOVE, timer.id))
+            .build()
+
+    private fun ringing(context: Context, title: String, text: String?): NotificationCompat.Builder {
         val fullScreen = PendingIntent.getActivity(
             context, 0, Intent(context, RingingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(alarm?.let { formatTime(context, it.hour, it.minute) } ?: context.getString(R.string.alarm))
-            .setContentText(alarm?.label?.ifBlank { null })
+            .setContentTitle(title)
+            .setContentText(text?.ifBlank { null })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
-            .apply {
-                // Dismissing needs the ringing screen, so it is never done by accident from the shade.
-                if (ring != null) addAction(0, context.getString(R.string.snooze), AlarmReceiver.intent(context, AlarmReceiver.ACTION_SNOOZE, ring.alarmId))
-            }
-            .build()
     }
 
     fun delivery(context: Context): Notification = NotificationCompat.Builder(context, CHANNEL_DELIVERY)
@@ -83,10 +102,7 @@ object Notifications {
     fun syncSnoozed(context: Context, state: SchedulerState) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val snoozed = state.rings.filter { it.state == RingState.SNOOZED }
-        val shown = snoozed.mapTo(mutableSetOf()) { SNOOZED_BASE + it.alarmId.toInt() }
-        manager.activeNotifications
-            .filter { it.notification.channelId == CHANNEL_SNOOZED && it.id !in shown }
-            .forEach { manager.cancel(it.id) }
+        manager.cancelOthers(CHANNEL_SNOOZED, snoozed.map { SNOOZED_BASE + it.alarmId.toInt() })
         snoozed.forEach { ring ->
             val alarm = state.alarm(ring.alarmId) ?: return@forEach
             val notification = NotificationCompat.Builder(context, CHANNEL_SNOOZED)
@@ -100,6 +116,54 @@ object Notifications {
                 .build()
             manager.notify(SNOOZED_BASE + ring.alarmId.toInt(), notification)
         }
+    }
+
+    /** Shows one notification per running or paused timer and removes the others. */
+    fun syncTimers(context: Context, state: TimerState) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val counting = state.timers.filter { it.phase == TimerPhase.RUNNING || it.phase == TimerPhase.PAUSED }
+        manager.cancelOthers(CHANNEL_TIMERS, counting.map { TIMER_BASE + it.id.toInt() })
+        counting.forEach { manager.notify(TIMER_BASE + it.id.toInt(), counting(context, it)) }
+    }
+
+    private fun counting(context: Context, timer: Timer): Notification {
+        fun action(name: String) = TimerReceiver.intent(context, name, timer.id)
+        val builder = NotificationCompat.Builder(context, CHANNEL_TIMERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(timer.label.ifBlank { context.getString(R.string.timer) })
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(MainActivity.showTimers(context))
+        if (timer.phase == TimerPhase.PAUSED) {
+            builder
+                .setShowWhen(false)
+                .setContentText(context.getString(R.string.timer_paused, formatRemaining(timer.pausedRemaining)))
+                .addAction(0, context.getString(R.string.resume), action(TimerReceiver.ACTION_RESUME))
+                .addAction(0, context.getString(R.string.stop), action(TimerReceiver.ACTION_REMOVE))
+        } else {
+            builder
+                .setWhen(System.currentTimeMillis() + timer.remaining(SystemClock.elapsedRealtime()))
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setRequestPromotedOngoing(true)
+                .addAction(0, context.getString(R.string.pause), action(TimerReceiver.ACTION_PAUSE))
+                .addAction(0, context.getString(R.string.add_minute), action(TimerReceiver.ACTION_ADD_MINUTE))
+        }
+        return builder.build()
+    }
+
+    /** Reports a timer that stopped ringing on its own. */
+    fun timerFinished(context: Context, timer: Timer) {
+        val id = FINISHED_TIMER_BASE + timer.id.toInt()
+        notifyProblem(context, id, context.getString(R.string.timer_finished), timer.label.ifBlank { null }, MainActivity.showTimers(context))
+    }
+
+    fun cancelTimerFinished(context: Context, timer: Timer) {
+        context.getSystemService(NotificationManager::class.java).cancel(FINISHED_TIMER_BASE + timer.id.toInt())
+    }
+
+    private fun NotificationManager.cancelOthers(channel: String, shown: List<Int>) {
+        activeNotifications.filter { it.notification.channelId == channel && it.id !in shown }.forEach { cancel(it.id) }
     }
 
     fun missed(context: Context, alarmId: Long, label: String) {
@@ -133,12 +197,12 @@ object Notifications {
         manager.notify(ID_UPDATE, notification)
     }
 
-    private fun notifyProblem(context: Context, id: Int, title: String, text: String?) {
+    private fun notifyProblem(context: Context, id: Int, title: String, text: String?, open: PendingIntent = openApp(context)) {
         val notification = NotificationCompat.Builder(context, CHANNEL_PROBLEMS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
-            .setContentIntent(openApp(context))
+            .setContentIntent(open)
             .setAutoCancel(true)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, notification)

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.app
+import com.preludealarm.android.settings.KeypadKind
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.settings.TimeEntry
 import com.preludealarm.android.ui.HomeAssistantHelpDialog
@@ -165,21 +166,38 @@ fun SettingsScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Text(stringResource(R.string.time_entry), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                TimeEntry.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = settings.timeEntry == mode,
-                        onClick = { update { it.copy(timeEntry = mode) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, TimeEntry.entries.size),
-                    ) { Text(stringResource(if (mode == TimeEntry.DIAL) R.string.dial else R.string.keypad)) }
-                }
-            }
+            ChoiceSection(
+                title = stringResource(R.string.time_entry),
+                options = listOf(TimeEntry.DIAL to stringResource(R.string.dial), TimeEntry.KEYPAD to stringResource(R.string.keypad)),
+                selected = settings.timeEntry,
+                onSelect = { mode -> update { it.copy(timeEntry = mode) } },
+            )
+            ChoiceSection(
+                title = stringResource(R.string.keypad),
+                options = listOf(KeypadKind.APP to stringResource(R.string.keypad_app), KeypadKind.SYSTEM to stringResource(R.string.keypad_system)),
+                selected = settings.keypad,
+                onSelect = { kind -> update { it.copy(keypad = kind) } },
+            )
 
             if (app.updater.enabled) UpdateSection(app.updater, onCheck = { app.scope.launch { app.updater.checkNow() } })
         }
     }
     if (showHelp) HomeAssistantHelpDialog(onDismiss = { showHelp = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> ChoiceSection(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (option, label) ->
+            SegmentedButton(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(label) }
+        }
+    }
 }
 
 @Composable
