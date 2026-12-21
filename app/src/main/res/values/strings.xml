@@ -128,6 +128,7 @@
     <string name="offset_too_large">At most 12 h</string>
     <string name="retry_window">Retry window (min)</string>
 
+    <string name="home_assistant" translatable="false">Home Assistant</string>
     <string name="mqtt_broker">MQTT broker</string>
     <string name="address">Address</string>
     <string name="port">Port</string>
@@ -150,7 +151,8 @@
     <string name="ha_automation_steps">In Home Assistant, create an automation, open ⋮ › Edit in YAML, paste it, then add its actions.</string>
     <string name="ha_automation_test">Tests, sent with the button next to a cue, show up in the automation\'s traces without running its actions.</string>
     <string name="copy">Copy</string>
-    <string name="time_entry">Alarm time entry</string>
+    <string name="input">Input</string>
+    <string name="time_entry">Alarm time</string>
     <string name="dial">Dial</string>
     <string name="keypad">Keypad</string>
     <string name="keypad_app">Built-in</string>
