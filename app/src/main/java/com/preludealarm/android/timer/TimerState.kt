@@ -1,5 +1,6 @@
 package com.preludealarm.android.timer
 
+import com.preludealarm.android.clock.Moment
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
@@ -25,9 +26,6 @@ enum class TimerPhase { RUNNING, PAUSED, RINGING, FINISHED }
 
 @Serializable
 data class RecentTimer(val duration: Long, val label: String = "")
-
-/** Time since boot ignores clock changes but restarts from zero on every [boot]; [wall] links one boot to the next. */
-data class Moment(val sinceBoot: Long, val wall: Long, val boot: Int)
 
 @Serializable
 data class TimerState(

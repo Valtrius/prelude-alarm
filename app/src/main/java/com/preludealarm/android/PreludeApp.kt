@@ -11,6 +11,8 @@ import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.schedule.Scheduler
 import com.preludealarm.android.settings.Settings
+import com.preludealarm.android.stopwatch.Stopwatch
+import com.preludealarm.android.stopwatch.StopwatchState
 import com.preludealarm.android.store.JsonFileStore
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.timer.Timers
@@ -48,6 +50,10 @@ class PreludeApp : Application() {
         Timers(this, JsonFileStore(File(deviceStorage, "timers.json"), TimerState.serializer()) { TimerState() })
     }
 
+    val stopwatch by lazy {
+        Stopwatch(this, JsonFileStore(File(deviceStorage, "stopwatch.json"), StopwatchState.serializer()) { StopwatchState() })
+    }
+
     val cueSender by lazy { CueSender(this) }
 
     val updater by lazy {
@@ -72,6 +78,7 @@ class PreludeApp : Application() {
         Notifications.createChannels(this)
         scope.launch { scheduler.reconcile() }
         scope.launch { timers.reconcile() }
+        scope.launch { stopwatch.reconcile() }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }

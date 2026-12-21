@@ -15,6 +15,7 @@ class SystemEventReceiver : BroadcastReceiver() {
             try {
                 if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) app.scheduler.zoneChanged() else app.scheduler.reconcile()
                 app.timers.reconcile()
+                app.stopwatch.reconcile()
             } finally {
                 pending.finish()
             }

@@ -55,8 +55,14 @@
     <string name="reset">Reset</string>
     <string name="stop">Stop</string>
     <string name="add_minute">+1 min</string>
-    <string name="timer_paused">Paused · %s</string>
+    <string name="paused_at">Paused · %s</string>
     <string name="timer_finished">Timer finished</string>
+
+    <string name="stopwatch">Stopwatch</string>
+    <string name="lap">Lap</string>
+    <string name="fastest_lap">Fastest</string>
+    <string name="slowest_lap">Slowest</string>
+    <string name="lap_number">Lap %d</string>
 
     <string name="edit_alarm">Edit alarm</string>
     <string name="close">Close</string>

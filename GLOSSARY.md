@@ -37,6 +37,12 @@ A timer that stopped ringing on its own, without being stopped by the user.
 The duration and name of a timer started lately, offered to start it again. A pinned one stays until the user unpins it.
 _Avoid_: Preset, favorite
 
+## Stopwatch
+
+**Lap**:
+The time between two marks set while the stopwatch runs, the first one from its start.
+_Avoid_: Split
+
 ## Cues
 
 **Cue**:
