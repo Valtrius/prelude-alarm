@@ -42,6 +42,9 @@
     <string name="new_timer">Nouveau minuteur</string>
     <string name="delete_timer">Supprimer le minuteur</string>
     <string name="rename">Renommer</string>
+    <string name="pin">Épingler</string>
+    <string name="unpin">Désépingler</string>
+    <string name="pinned">Épinglé</string>
     <string name="hours_symbol">h</string>
     <string name="minutes_symbol">m</string>
     <string name="seconds_symbol">s</string>

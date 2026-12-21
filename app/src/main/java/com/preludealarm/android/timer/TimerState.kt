@@ -32,6 +32,8 @@ data class Moment(val sinceBoot: Long, val wall: Long, val boot: Int)
 @Serializable
 data class TimerState(
     val timers: List<Timer> = emptyList(),
+    /** Kept until unpinned, unlike [recents] which make room for the next ones. */
+    val pinned: List<RecentTimer> = emptyList(),
     val recents: List<RecentTimer> = emptyList(),
     val lastId: Long = 0,
     val boot: Int = 0,
@@ -104,10 +106,18 @@ data class TimerState(
 
     fun rename(id: Long, label: String): TimerState {
         val timer = timers.firstOrNull { it.id == id } ?: return this
-        return change(id) { it.copy(label = label) }
-            .copy(recents = recents - RecentTimer(timer.duration, timer.label))
-            .withRecent(RecentTimer(timer.duration, label))
+        val old = RecentTimer(timer.duration, timer.label)
+        val new = old.copy(label = label)
+        val renamed = change(id) { it.copy(label = label) }
+        return when (old) {
+            in pinned -> renamed.copy(pinned = pinned.map { if (it == old) new else it }.distinct(), recents = recents - new)
+            else -> renamed.copy(recents = recents - old).withRecent(new)
+        }
     }
+
+    fun pin(recent: RecentTimer) = copy(pinned = listOf(recent) + (pinned - recent), recents = recents - recent)
+
+    fun unpin(recent: RecentTimer) = copy(pinned = pinned - recent).withRecent(recent)
 
     fun remove(id: Long) = copy(timers = timers.filterNot { it.id == id })
 
@@ -117,7 +127,8 @@ data class TimerState(
 
     private fun change(id: Long, transform: (Timer) -> Timer) = copy(timers = timers.map { if (it.id == id) transform(it) else it })
 
-    private fun withRecent(recent: RecentTimer) = copy(recents = (listOf(recent) + (recents - recent)).take(MAX_RECENTS))
+    private fun withRecent(recent: RecentTimer) =
+        if (recent in pinned) this else copy(recents = (listOf(recent) + (recents - recent)).take(MAX_RECENTS))
 
     companion object {
         const val MINUTE = 60_000L

@@ -43,6 +43,9 @@
     <string name="new_timer">New timer</string>
     <string name="delete_timer">Delete timer</string>
     <string name="rename">Rename</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="pinned">Pinned</string>
     <string name="hours_symbol">h</string>
     <string name="minutes_symbol">m</string>
     <string name="seconds_symbol">s</string>

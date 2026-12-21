@@ -87,6 +87,26 @@ class TimerStateTest {
     }
 
     @Test
+    fun `a pinned timer outlasts the recent ones and is not repeated among them`() {
+        val tea = RecentTimer(5 * MINUTE, "Tea")
+        val pinned = (1..20).fold(running.pin(tea)) { state, minutes -> state.start(minutes * MINUTE, "", start) }.start(5 * MINUTE, "Tea", start)
+        assertEquals(listOf(tea), pinned.pinned)
+        assertFalse(tea in pinned.recents)
+
+        val unpinned = pinned.unpin(tea)
+        assertEquals(emptyList<RecentTimer>(), unpinned.pinned)
+        assertEquals(tea, unpinned.recents.first())
+    }
+
+    @Test
+    fun `renaming a timer renames its pinned one in place`() {
+        val egg = RecentTimer(5 * MINUTE, "Egg")
+        val pinned = running.pin(RecentTimer(5 * MINUTE, "Tea")).pin(egg)
+        assertEquals(listOf(egg, RecentTimer(5 * MINUTE, "Green tea")), pinned.rename(1, "Green tea").pinned)
+        assertEquals(listOf(egg), pinned.rename(1, "Egg").pinned)
+    }
+
+    @Test
     fun `only a timer ringing or about to needs the app`() {
         assertTrue(running.needsAppWithin(5 * MINUTE, start + 1))
         assertFalse(running.needsAppWithin(5 * MINUTE, start))

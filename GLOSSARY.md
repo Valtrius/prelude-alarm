@@ -33,6 +33,10 @@ _Avoid_: Countdown
 **Finished timer**:
 A timer that stopped ringing on its own, without being stopped by the user.
 
+**Recent timer**:
+The duration and name of a timer started lately, offered to start it again. A pinned one stays until the user unpins it.
+_Avoid_: Preset, favorite
+
 ## Cues
 
 **Cue**:

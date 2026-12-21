@@ -87,12 +87,15 @@ fun TimersScreen(onSettings: () -> Unit) {
         val close = { adding = false }
         BackHandler(state.timers.isNotEmpty(), close)
         TimerSetupScreen(
+            pinned = state.pinned,
             recents = state.recents,
             keypad = settings.keypad,
             onStart = { duration, label ->
                 app.scope.launch { app.timers.start(duration, label) }
                 adding = false
             },
+            onPin = { app.scope.launch { app.timers.pin(it) } },
+            onUnpin = { app.scope.launch { app.timers.unpin(it) } },
             onClose = if (state.timers.isEmpty()) null else close,
             onSettings = onSettings,
         )
