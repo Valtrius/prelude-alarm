@@ -46,6 +46,7 @@
     <string name="pin">Pin</string>
     <string name="unpin">Unpin</string>
     <string name="pinned">Pinned</string>
+    <string name="recent">Recent</string>
     <string name="hours_symbol">h</string>
     <string name="minutes_symbol">m</string>
     <string name="seconds_symbol">s</string>

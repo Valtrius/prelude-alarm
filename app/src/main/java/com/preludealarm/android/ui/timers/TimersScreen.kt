@@ -1,6 +1,7 @@
 package com.preludealarm.android.ui.timers
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -21,10 +24,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreTime
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +50,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.R
 import com.preludealarm.android.app
+import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerPhase
 import com.preludealarm.android.timer.Timers
@@ -84,25 +91,34 @@ fun TimersScreen(onSettings: () -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var renamed by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    if (state.timers.isEmpty() || adding) {
+    val list = rememberLazyListState()
+    var lastSeen by rememberSaveable { mutableLongStateOf(state.lastId) }
+    LaunchedEffect(state.lastId) {
+        // The list keeps its position, which would leave the timer just started above it.
+        if (state.lastId != lastSeen) list.animateScrollToItem(0)
+        lastSeen = state.lastId
+    }
+
+    val empty = state.timers.isEmpty() && state.pinned.isEmpty() && state.recents.isEmpty()
+    if (empty || adding) {
         val close = { adding = false }
-        BackHandler(state.timers.isNotEmpty(), close)
+        BackHandler(!empty, close)
         TimerSetupScreen(
-            pinned = state.pinned,
-            recents = state.recents,
             keypad = settings.keypad,
-            onStart = { duration, label ->
-                app.scope.launch { app.timers.start(duration, label) }
+            onStart = { duration ->
+                app.scope.launch { app.timers.start(duration, "") }
                 adding = false
             },
-            onPin = { app.scope.launch { app.timers.pin(it) } },
-            onUnpin = { app.scope.launch { app.timers.unpin(it) } },
-            onClose = if (state.timers.isEmpty()) null else close,
+            onClose = if (empty) null else close,
             onSettings = onSettings,
         )
         return
     }
 
+    val setPinned = { recent: RecentTimer, pinned: Boolean ->
+        app.scope.launch { if (pinned) app.timers.pin(recent) else app.timers.unpin(recent) }
+        Unit
+    }
     val now = rememberTimeSinceBoot(ticking = state.timers.any { it.phase != TimerPhase.PAUSED })
     Scaffold(
         topBar = {
@@ -114,12 +130,28 @@ fun TimersScreen(onSettings: () -> Unit) {
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(state.timers, key = { it.id }) { timer ->
-                TimerCard(timer, now, app.timers, app.scope, onRename = { renamed = timer.id }, modifier = Modifier.animateItem())
+                TimerCard(
+                    timer,
+                    now,
+                    app.timers,
+                    app.scope,
+                    pinned = timer.asRecent in state.pinned,
+                    onPin = { setPinned(timer.asRecent, it) },
+                    onRename = { renamed = timer.id },
+                    modifier = Modifier.animateItem(),
+                )
             }
+            val start = { recent: RecentTimer ->
+                app.scope.launch { app.timers.start(recent.duration, recent.label) }
+                Unit
+            }
+            idleTimers(R.string.pinned, state.idlePinned, pinned = true, start, setPinned)
+            idleTimers(R.string.recent, state.idleRecents, pinned = false, start, setPinned)
         }
     }
 
@@ -135,8 +167,73 @@ fun TimersScreen(onSettings: () -> Unit) {
     }
 }
 
+private fun LazyListScope.idleTimers(
+    @StringRes title: Int,
+    timers: List<RecentTimer>,
+    pinned: Boolean,
+    onStart: (RecentTimer) -> Unit,
+    onPin: (RecentTimer, Boolean) -> Unit,
+) {
+    if (timers.isEmpty()) return
+    item(key = title) {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.animateItem().padding(start = 4.dp, top = 12.dp),
+        )
+    }
+    items(timers, key = { "${it.duration} ${it.label}" }) { recent ->
+        IdleTimerCard(recent, pinned, onStart = { onStart(recent) }, onPin = { onPin(recent, it) }, modifier = Modifier.animateItem())
+    }
+}
+
+/** A timer to start again with one tap. */
 @Composable
-private fun TimerCard(timer: Timer, now: Long, timers: Timers, scope: CoroutineScope, onRename: () -> Unit, modifier: Modifier = Modifier) {
+private fun IdleTimerCard(recent: RecentTimer, pinned: Boolean, onStart: () -> Unit, onPin: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val content = if (pinned) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.7f)
+    val duration = formatSeconds(LocalContext.current, (recent.duration / 1000).toInt())
+    Card(
+        onClick = onStart,
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (pinned) colors.surfaceContainerLowest else colors.surfaceContainer, contentColor = content),
+    ) {
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.start))
+            Text(duration, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1)
+            Text(recent.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            PinButton(pinned, onPin)
+        }
+    }
+}
+
+@Composable
+private fun PinButton(pinned: Boolean, onPin: (Boolean) -> Unit) {
+    IconButton(onClick = { onPin(!pinned) }) {
+        if (pinned) {
+            Icon(Icons.Filled.PushPin, contentDescription = stringResource(R.string.unpin), tint = MaterialTheme.colorScheme.primary)
+        } else {
+            Icon(Icons.Outlined.PushPin, contentDescription = stringResource(R.string.pin))
+        }
+    }
+}
+
+@Composable
+private fun TimerCard(
+    timer: Timer,
+    now: Long,
+    timers: Timers,
+    scope: CoroutineScope,
+    pinned: Boolean,
+    onPin: (Boolean) -> Unit,
+    onRename: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val ended = timer.phase == TimerPhase.RINGING || timer.phase == TimerPhase.FINISHED
     val remaining = timer.remaining(now)
     Card(
@@ -149,6 +246,7 @@ private fun TimerCard(timer: Timer, now: Long, timers: Timers, scope: CoroutineS
             Box(Modifier.weight(1f)) {
                 TimerName(timer, onRename)
             }
+            PinButton(pinned, onPin)
             if (!ended) {
                 IconButton(onClick = { scope.launch { timers.remove(timer.id) } }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.delete_timer))
