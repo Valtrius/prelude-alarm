@@ -69,7 +69,8 @@ class Planner(
     fun save(state: SchedulerState, alarm: Alarm, now: Long): SchedulerState {
         val exists = state.alarm(alarm.id) != null
         val alarms = if (exists) state.alarms.map { if (it.id == alarm.id) alarm else it } else state.alarms + alarm
-        return replan(state.copy(alarms = alarms), alarm.id, now)
+        val rings = if (alarm.silent) state.rings.filterNot { it.alarmId == alarm.id } else state.rings
+        return replan(state.copy(alarms = alarms, rings = rings), alarm.id, now)
     }
 
     fun setEnabled(state: SchedulerState, alarmId: Long, enabled: Boolean, now: Long): SchedulerState {

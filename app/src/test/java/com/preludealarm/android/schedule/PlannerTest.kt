@@ -166,6 +166,13 @@ class PlannerTest {
     }
 
     @Test
+    fun `making an alarm silent stops its snooze`() {
+        val snoozed = planner.snooze(planner.tick(saved(now = at(20, 22)), 1, at(21, 7, 30)).state, 1, at(21, 7, 31))
+        val silent = planner.save(snoozed, work.copy(silent = true, cues = listOf(prepare)), at(21, 7, 35))
+        assertTrue(silent.rings.isEmpty())
+    }
+
+    @Test
     fun `a new ringing occurrence interrupts the one ringing, which is missed`() {
         val other = Alarm(2, 7, 30, label = "Other", days = setOf(1))
         var state = planner.save(saved(now = at(20, 22)), other, at(20, 22))

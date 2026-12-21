@@ -203,9 +203,11 @@
     <string name="channel_snoozed">Snoozed alarms</string>
     <string name="channel_timers">Timers</string>
     <string name="channel_delivery">Cue delivery</string>
-    <string name="channel_problems">Missed alarms and timers, dropped cues</string>
+    <string name="channel_problems">Missed alarms and other problems</string>
     <string name="sending_cues">Sending cues</string>
     <string name="missed_alarm">Missed alarm</string>
+    <string name="changes_not_saved">Changes not saved</string>
+    <string name="changes_not_saved_text">Storage may be full. The latest changes will be lost if the phone restarts.</string>
     <string name="cue_not_delivered">Cue not delivered</string>
     <string name="cue_not_delivered_text">%1$s from %2$s could not be published</string>
     <string name="cue_not_delivered_text_unlabeled">%1$s could not be published</string>

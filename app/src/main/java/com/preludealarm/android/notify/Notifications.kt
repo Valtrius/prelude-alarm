@@ -46,6 +46,7 @@ object Notifications {
     const val ID_DELIVERY = 2
     private const val ID_UPDATE = 3
     private const val ID_STOPWATCH = 4
+    private const val ID_UNSAVED = 5
     private const val SNOOZED_BASE = 10_000
     private const val MISSED_BASE = 20_000
     private const val TIMER_BASE = 30_000
@@ -218,6 +219,10 @@ object Notifications {
             context.getString(R.string.cue_not_delivered_text, job.cueName, job.alarmLabel)
         }
         notifyProblem(context, job.id.hashCode(), context.getString(R.string.cue_not_delivered), text)
+    }
+
+    fun unsaved(context: Context) {
+        notifyProblem(context, ID_UNSAVED, context.getString(R.string.changes_not_saved), context.getString(R.string.changes_not_saved_text))
     }
 
     /** Offers [release], or removes the notification when there is none to offer. */

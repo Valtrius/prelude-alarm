@@ -38,6 +38,9 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     val isDirty: Boolean get() = isNew || draft != original
     val canSave: Boolean get() = draft.isValid()
 
+    /** Set once, since saving a new alarm twice would create two. */
+    private var leaving = false
+
     /** Saving an alarm also enables it. */
     private val toSave: Alarm get() = draft.copy(enabled = true)
 
@@ -77,6 +80,8 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     fun resumeOn(date: LocalDate?) = update { it.copy(resumeOn = date) }
 
     fun save(onSaved: () -> Unit) {
+        if (leaving) return
+        leaving = true
         viewModelScope.launch {
             scheduler.save(toSave)
             onSaved()
@@ -84,6 +89,8 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     }
 
     fun delete(onDeleted: () -> Unit) {
+        if (leaving) return
+        leaving = true
         viewModelScope.launch {
             if (!isNew) scheduler.delete(original.id)
             onDeleted()

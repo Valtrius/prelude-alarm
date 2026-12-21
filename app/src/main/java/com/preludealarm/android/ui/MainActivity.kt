@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         if (navController.currentDestination?.hasRoute<EditorRoute>() != true) navController.popBackStack<HomeRoute>(inclusive = false)
                     }
                 }
+                // Leaves a screen by its route, so that a second tap while it closes does not also leave the home screen.
                 NavHost(navController, startDestination = HomeRoute) {
                     composable<HomeRoute> {
                         HomeScreen(
@@ -73,10 +74,10 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable<EditorRoute> { entry ->
-                        AlarmEditorScreen(alarmId = entry.toRoute<EditorRoute>().alarmId, onDone = { navController.popBackStack() })
+                        AlarmEditorScreen(alarmId = entry.toRoute<EditorRoute>().alarmId, onDone = { navController.popBackStack<EditorRoute>(inclusive = true) })
                     }
-                    composable<SettingsRoute> { SettingsScreen(onBack = { navController.popBackStack() }) }
-                    composable<LogRoute> { LogScreen(onBack = { navController.popBackStack() }) }
+                    composable<SettingsRoute> { SettingsScreen(onBack = { navController.popBackStack<SettingsRoute>(inclusive = true) }) }
+                    composable<LogRoute> { LogScreen(onBack = { navController.popBackStack<LogRoute>(inclusive = true) }) }
                 }
             }
         }
