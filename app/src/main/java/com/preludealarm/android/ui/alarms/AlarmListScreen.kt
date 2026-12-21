@@ -94,7 +94,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     ) { padding ->
         if (alarms.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Notices(needsBroker = false, onSettings = onSettings)
+                Notices(needsBroker = false, needsSound = false, onSettings = onSettings)
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Button(onClick = { onEdit(0) }, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)) {
                         IconText(Icons.Filled.Add, stringResource(R.string.new_alarm), MaterialTheme.typography.titleMedium)
@@ -108,7 +108,13 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Notices(needsBroker = alarms.any { it.cues.isNotEmpty() }, onSettings = onSettings) }
+            item {
+                Notices(
+                    needsBroker = alarms.any { it.cues.isNotEmpty() },
+                    needsSound = alarms.any { it.enabled && !it.silent },
+                    onSettings = onSettings,
+                )
+            }
             items(alarms, key = { it.id }) { alarm ->
                 AlarmCard(
                     alarm = alarm,
@@ -124,10 +130,10 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
 }
 
 @Composable
-private fun Notices(needsBroker: Boolean, onSettings: () -> Unit) {
+private fun Notices(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         UpdateCard(includeSkipped = false)
-        SetupCard(needsBroker = needsBroker, onSettings = onSettings)
+        SetupCard(needsBroker = needsBroker, needsSound = needsSound, onSettings = onSettings)
     }
 }
 

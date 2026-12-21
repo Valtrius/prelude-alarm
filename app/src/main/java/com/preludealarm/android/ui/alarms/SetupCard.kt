@@ -3,8 +3,10 @@ package com.preludealarm.android.ui.alarms
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -38,17 +40,19 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.automirrored.outlined.VolumeDown
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 
 private data class SetupStep(val icon: ImageVector, @StringRes val title: Int, @StringRes val reason: Int, @StringRes val action: Int, val run: () -> Unit)
 
-/** Lists what still keeps alarms or cues from working reliably. */
+/** Lists what still keeps alarms or cues from working reliably, or from being heard. */
 // Distributed outside the Play Store; cues need to run while the phone sleeps.
 @SuppressLint("BatteryLife")
 @Composable
-fun SetupCard(needsBroker: Boolean, onSettings: () -> Unit) {
+fun SetupCard(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -60,7 +64,7 @@ fun SetupCard(needsBroker: Boolean, onSettings: () -> Unit) {
         refresh++
     }
 
-    val steps = remember(refresh, needsBroker) {
+    val steps = remember(refresh, needsBroker, needsSound) {
         buildList {
             val notifications = context.getSystemService(NotificationManager::class.java)
             if (!notifications.areNotificationsEnabled()) {
@@ -80,6 +84,19 @@ fun SetupCard(needsBroker: Boolean, onSettings: () -> Unit) {
             }
             if (needsBroker && !context.app.settings.state.value.isConnectionConfigured) {
                 add(SetupStep(Icons.Outlined.Dns, R.string.setup_broker, R.string.setup_broker_reason, R.string.set_up, onSettings))
+            }
+            if (needsSound) {
+                val audio = context.getSystemService(AudioManager::class.java)
+                if (blocksAlarms(notifications)) {
+                    add(SetupStep(Icons.Outlined.DoNotDisturbOn, R.string.setup_do_not_disturb, R.string.setup_do_not_disturb_reason, R.string.allow) {
+                        openDoNotDisturb(context)
+                    })
+                } else if (audio.getStreamVolume(AudioManager.STREAM_ALARM) * 4 <= audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)) {
+                    add(SetupStep(Icons.AutoMirrored.Outlined.VolumeDown, R.string.setup_volume, R.string.setup_volume_reason, R.string.raise) {
+                        audio.setStreamVolume(AudioManager.STREAM_ALARM, (audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) + 1) / 2, AudioManager.FLAG_SHOW_UI)
+                        refresh++
+                    })
+                }
             }
         }
     }
@@ -101,6 +118,21 @@ fun SetupCard(needsBroker: Boolean, onSettings: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+private fun blocksAlarms(notifications: NotificationManager): Boolean = when (notifications.currentInterruptionFilter) {
+    NotificationManager.INTERRUPTION_FILTER_NONE -> true
+    NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
+        notifications.consolidatedNotificationPolicy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS == 0
+    else -> false
+}
+
+private fun openDoNotDisturb(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS))
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
     }
 }
 

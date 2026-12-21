@@ -35,6 +35,11 @@
     <string name="setup_battery_reason">Keeps cues on time while the phone sleeps.</string>
     <string name="setup_broker">MQTT broker</string>
     <string name="setup_broker_reason">Cues cannot be sent until the broker is set up.</string>
+    <string name="setup_do_not_disturb">Do Not Disturb</string>
+    <string name="setup_do_not_disturb_reason">It is on and blocks alarms.</string>
+    <string name="setup_volume">Alarm volume</string>
+    <string name="setup_volume_reason">It may be too low to wake you.</string>
+    <string name="raise">Raise</string>
     <string name="allow">Allow</string>
     <string name="disable">Disable</string>
     <string name="set_up">Set up</string>
