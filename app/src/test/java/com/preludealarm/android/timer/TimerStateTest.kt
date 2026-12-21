@@ -100,25 +100,25 @@ class TimerStateTest {
     }
 
     @Test
-    fun `a pinned or recent timer is idle unless it is among the timers`() {
-        val tea = RecentTimer(5 * MINUTE, "Tea")
-        val egg = RecentTimer(MINUTE, "Egg")
-        val both = running.pin(tea).start(MINUTE, "Egg", start)
-        assertEquals(emptyList<RecentTimer>(), both.idlePinned + both.idleRecents)
-
-        val stopped = both.remove(1).remove(2)
-        assertEquals(listOf(tea), stopped.idlePinned)
-        assertEquals(listOf(egg), stopped.idleRecents)
+    fun `arranging the pinned timers keeps those missing from the order at the end`() {
+        val (a, b, c) = listOf("A", "B", "C").map { RecentTimer(MINUTE, it) }
+        val state = running.pin(a).pin(b).pin(c)
+        assertEquals(listOf(c, a, b), state.arrangePinned(listOf(c, a, b)).pinned)
+        assertEquals(listOf(c, a, b), state.arrangePinned(listOf(c, RecentTimer(1), a)).pinned)
     }
 
     @Test
-    fun `arranging the idle pinned timers leaves the others in place`() {
+    fun `renaming one of the timers started from a pinned one leaves it for the others`() {
         val tea = RecentTimer(5 * MINUTE, "Tea")
-        val (a, b, c) = listOf("A", "B", "C").map { RecentTimer(MINUTE, it) }
-        val state = running.pin(a).pin(tea).pin(b).pin(c)
-        assertEquals(listOf(a, b, c), state.idlePinned)
-        assertEquals(listOf(c, tea, a, b), state.arrangePinned(listOf(c, a, b)).pinned)
-        assertEquals(listOf(b, tea, a, c), state.arrangePinned(listOf(b, RecentTimer(1), a)).pinned)
+        val renamed = running.pin(tea).start(5 * MINUTE, "Tea", start).rename(2, "Second tea")
+        assertEquals(listOf(tea), renamed.pinned)
+        assertEquals(listOf(RecentTimer(5 * MINUTE, "Second tea")), renamed.recents)
+    }
+
+    @Test
+    fun `renaming one of the timers started from a recent one leaves it for the others`() {
+        val renamed = running.start(5 * MINUTE, "Tea", start).rename(2, "Second tea")
+        assertEquals(listOf(RecentTimer(5 * MINUTE, "Second tea"), RecentTimer(5 * MINUTE, "Tea")), renamed.recents)
     }
 
     @Test

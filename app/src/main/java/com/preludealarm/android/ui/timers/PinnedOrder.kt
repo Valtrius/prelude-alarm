@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 /** Identifies a pinned or recent timer in the list. */
 val RecentTimer.key: String get() = "$duration $label"
 
-/** The order of the idle pinned timers of [list], which dragging one changes before it is saved. */
+/** The order of the pinned timers of [list], which dragging one changes before it is saved. */
 @Stable
 class PinnedOrder(
     private val list: LazyListState,
@@ -33,7 +33,7 @@ class PinnedOrder(
     private var top by mutableFloatStateOf(0f)
     private var job: Job? = null
 
-    /** A timer may have been started, pinned or unpinned since the order was changed. */
+    /** A timer may have been renamed, pinned or unpinned since the order was changed. */
     val timers: List<RecentTimer> get() = order?.takeIf { it.toSet() == saved().toSet() } ?: saved()
 
     fun isDragged(timer: RecentTimer) = timer == dragged

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,8 +36,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +59,8 @@ import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.update.UpdateChannel
 import com.preludealarm.android.update.UpdateStatus
 import com.preludealarm.android.update.Updater
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Dns
@@ -251,9 +259,21 @@ private fun <T> Choice(title: String, options: List<Option<T>>, selected: T, onS
 }
 
 @Composable
-private fun UpdateSection(updater: Updater, onSwitch: (UpdateChannel) -> Unit, onCheck: () -> Unit) {
+private fun UpdateSection(updater: Updater, onSwitch: (UpdateChannel) -> Job, onCheck: () -> Job) {
     val check by updater.check.collectAsStateWithLifecycle()
     val status by updater.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val card = remember { BringIntoViewRequester() }
+    fun showUpdateAfter(search: Job) {
+        scope.launch {
+            search.join()
+            if (updater.check.value.available == null) return@launch
+            snapshotFlow { check.available }.first { it != null }
+            // The card has no place until the next frame is laid out.
+            repeat(2) { withFrameNanos { } }
+            card.bringIntoView()
+        }
+    }
 
     SectionTitle(Icons.Outlined.SystemUpdate, stringResource(R.string.updates))
     Choice(
@@ -263,7 +283,7 @@ private fun UpdateSection(updater: Updater, onSwitch: (UpdateChannel) -> Unit, o
             Option(UpdateChannel.BETA, Icons.Outlined.Science, stringResource(R.string.channel_beta)),
         ),
         selected = check.channel,
-        onSelect = onSwitch,
+        onSelect = { showUpdateAfter(onSwitch(it)) },
         enabled = status !is UpdateStatus.Downloading && status != UpdateStatus.Installing,
     )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -283,7 +303,7 @@ private fun UpdateSection(updater: Updater, onSwitch: (UpdateChannel) -> Unit, o
                 )
             }
         }
-        OutlinedButton(onClick = onCheck, enabled = !status.inProgress) { Text(stringResource(R.string.check_for_updates)) }
+        OutlinedButton(onClick = { showUpdateAfter(onCheck()) }, enabled = !status.inProgress) { Text(stringResource(R.string.check_for_updates)) }
     }
-    UpdateCard(includeSkipped = true)
+    UpdateCard(includeSkipped = true, modifier = Modifier.bringIntoViewRequester(card))
 }
