@@ -11,6 +11,9 @@ import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.schedule.Scheduler
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.store.JsonFileStore
+import com.preludealarm.android.update.UpdateCheck
+import com.preludealarm.android.update.UpdateJob
+import com.preludealarm.android.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +42,14 @@ class PreludeApp : Application() {
 
     val cueSender by lazy { CueSender(this) }
 
+    val updater by lazy {
+        Updater(
+            context = this,
+            store = JsonFileStore(File(deviceStorage, "update.json"), UpdateCheck.serializer()) { UpdateCheck() },
+            schedule = { scheduler.state.value },
+        )
+    }
+
     val settings by lazy {
         JsonFileStore(File(deviceStorage, "settings.json"), Settings.serializer()) {
             Settings(device = Settings.deviceFrom(AndroidSettings.Global.getString(contentResolver, AndroidSettings.Global.DEVICE_NAME) ?: Build.MODEL))
@@ -49,6 +60,7 @@ class PreludeApp : Application() {
         super.onCreate()
         Notifications.createChannels(this)
         scope.launch { scheduler.reconcile() }
+        scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }
 

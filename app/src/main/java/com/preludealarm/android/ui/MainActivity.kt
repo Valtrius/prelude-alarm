@@ -1,5 +1,7 @@
 package com.preludealarm.android.ui
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.preludealarm.android.app
+import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingActivity
 import com.preludealarm.android.ui.alarms.AlarmListScreen
 import com.preludealarm.android.ui.editor.AlarmEditorScreen
@@ -60,6 +63,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Neither a recreated activity nor one reopened from the recent apps comes from a tap on the notification.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handle(intent)
+
         // The system shows only a heads-up notification while the phone is in use, and nothing at all without
         // notification access: open the ringing screen whenever an occurrence rings while the app is visible.
         lifecycleScope.launch {
@@ -69,5 +75,38 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.scope.launch { app.updater.checkIfDue() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The update card takes over.
+        Notifications.syncUpdate(this, null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
+        if (intent.action == ACTION_INSTALL_UPDATE) app.scope.launch { app.updater.installAvailable() }
+    }
+
+    companion object {
+        private const val ACTION_INSTALL_UPDATE = "com.preludealarm.android.INSTALL_UPDATE"
+
+        /** Goes through the activity so that the progress, and what Android asks to confirm, are visible. */
+        fun installUpdate(context: Context): PendingIntent = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java)
+                .setAction(ACTION_INSTALL_UPDATE)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }

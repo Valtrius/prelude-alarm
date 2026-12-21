@@ -52,6 +52,7 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
+import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDays
 import com.preludealarm.android.ui.formatTime
@@ -84,7 +85,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     ) { padding ->
         if (alarms.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                SetupCard(needsBroker = false, onSettings = onSettings)
+                Notices(needsBroker = false, onSettings = onSettings)
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Button(onClick = { onEdit(0) }, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
@@ -100,7 +101,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { SetupCard(needsBroker = alarms.any { it.cues.isNotEmpty() }, onSettings = onSettings) }
+            item { Notices(needsBroker = alarms.any { it.cues.isNotEmpty() }, onSettings = onSettings) }
             items(alarms, key = { it.id }) { alarm ->
                 AlarmCard(
                     alarm = alarm,
@@ -111,6 +112,14 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun Notices(needsBroker: Boolean, onSettings: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        UpdateCard(includeSkipped = false)
+        SetupCard(needsBroker = needsBroker, onSettings = onSettings)
     }
 }
 
