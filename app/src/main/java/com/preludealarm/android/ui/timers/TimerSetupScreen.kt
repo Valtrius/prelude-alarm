@@ -4,19 +4,20 @@ import android.content.res.Configuration
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -48,13 +48,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.preludealarm.android.R
+import com.preludealarm.android.settings.KeypadKind
 import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.ui.Keypad
+import com.preludealarm.android.ui.SystemKeypadField
 import com.preludealarm.android.ui.formatSeconds
 
 /** Types a duration to start, or starts a recent timer again. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimerSetupScreen(recents: List<RecentTimer>, onStart: (duration: Long, label: String) -> Unit, onClose: (() -> Unit)?, onSettings: () -> Unit) {
+fun TimerSetupScreen(
+    recents: List<RecentTimer>,
+    keypad: KeypadKind,
+    onStart: (duration: Long, label: String) -> Unit,
+    onClose: (() -> Unit)?,
+    onSettings: () -> Unit,
+) {
     var entry by rememberSaveable(stateSaver = EntrySaver) { mutableStateOf(DurationEntry()) }
     val start = {
         onStart(entry.millis, "")
@@ -73,24 +82,45 @@ fun TimerSetupScreen(recents: List<RecentTimer>, onStart: (duration: Long, label
             )
         },
     ) { padding ->
-        val content = Modifier.fillMaxSize().padding(padding).padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
-        if (landscape) {
-            Row(content, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DurationDisplay(entry, Modifier.weight(1f))
-                    Recents(recents, onStart)
-                    StartButton(enabled = entry.millis > 0, onClick = start)
-                }
-                Keypad(entry, onChange = { entry = it }, Modifier.weight(1f).fillMaxHeight())
+        val content = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
+        val canStart = entry.millis > 0
+        val duration = @Composable { modifier: Modifier ->
+            if (keypad == KeypadKind.SYSTEM) {
+                SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it) }, onDone = { if (canStart) start() }, modifier) { DurationDisplay(entry) }
+            } else {
+                DurationDisplay(entry, modifier)
             }
-        } else {
-            Column(content, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DurationDisplay(entry, Modifier.weight(1f))
-                Recents(recents, onStart)
-                Box(Modifier.weight(3f), contentAlignment = Alignment.BottomCenter) {
-                    Keypad(entry, onChange = { entry = it }, Modifier.heightIn(max = 380.dp))
+        }
+        val keys = @Composable { modifier: Modifier ->
+            Keypad(onType = { entry = entry.type(it) }, onBackspace = { entry = entry.backspace() }, modifier)
+        }
+        when {
+            // The system keyboard leaves room for little more than a line.
+            landscape && keypad == KeypadKind.SYSTEM -> BoxWithConstraints(content, contentAlignment = Alignment.Center) {
+                val showRecents = maxHeight >= 128.dp
+                Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    duration(Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        if (showRecents) Recents(recents, onStart)
+                        StartButton(canStart, start)
+                    }
                 }
-                StartButton(enabled = entry.millis > 0, onClick = start)
+            }
+            landscape -> Row(content, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    duration(Modifier.weight(1f))
+                    Recents(recents, onStart)
+                    StartButton(canStart, start)
+                }
+                keys(Modifier.weight(1f).fillMaxHeight())
+            }
+            else -> Column(content, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                duration(Modifier.weight(1f))
+                Recents(recents, onStart)
+                if (keypad == KeypadKind.APP) {
+                    Box(Modifier.weight(3f), contentAlignment = Alignment.BottomCenter) { keys(Modifier.heightIn(max = 380.dp)) }
+                }
+                StartButton(canStart, start)
             }
         }
     }
@@ -138,32 +168,6 @@ private fun Recents(recents: List<RecentTimer>, onStart: (Long, String) -> Unit)
                 onClick = { onStart(recent.duration, recent.label) },
                 label = { Text(if (recent.label.isBlank()) duration else "${recent.label} · $duration") },
             )
-        }
-    }
-}
-
-@Composable
-private fun Keypad(entry: DurationEntry, onChange: (DurationEntry) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", null)).forEach { row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { key ->
-                    Surface(
-                        onClick = { onChange(if (key == null) entry.backspace() else entry.type(key)) },
-                        shape = CircleShape,
-                        color = if (key == null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (key == null) {
-                                Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = stringResource(R.string.backspace))
-                            } else {
-                                Text(key, fontSize = 28.sp)
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }

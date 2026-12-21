@@ -11,6 +11,7 @@ data class Settings(
     val password: String = "",
     val device: String = "",
     val timeEntry: TimeEntry = TimeEntry.DIAL,
+    val keypad: KeypadKind = KeypadKind.APP,
 ) {
     val broker: Broker get() = Broker(host.trim(), port, username, password)
     val isConnectionConfigured: Boolean get() = host.isNotBlank() && port in 1..65535 && isValidDevice(device)
@@ -28,3 +29,6 @@ data class Settings(
 
 @Serializable
 enum class TimeEntry { DIAL, KEYPAD }
+
+@Serializable
+enum class KeypadKind { APP, SYSTEM }

@@ -26,4 +26,13 @@ class DurationEntryTest {
         assertEquals("1", typed("12").backspace().digits)
         assertEquals("", typed("").backspace().digits)
     }
+
+    @Test
+    fun `text field edits type and delete digits`() {
+        assertEquals("125", typed("12").edit("125").digits)
+        assertEquals("1", typed("12").edit("1").digits)
+        assertEquals("", typed("").edit("0").digits)
+        assertEquals("123456", typed("123456").edit("1234567").digits)
+        assertEquals("12", typed("12").edit("12,").digits)
+    }
 }

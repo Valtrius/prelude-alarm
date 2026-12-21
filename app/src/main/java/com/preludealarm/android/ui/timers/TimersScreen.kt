@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 fun TimersScreen(onSettings: () -> Unit) {
     val app = LocalContext.current.app
     val state by app.timers.state.collectAsStateWithLifecycle()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     var renamed by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -87,6 +88,7 @@ fun TimersScreen(onSettings: () -> Unit) {
         BackHandler(state.timers.isNotEmpty(), close)
         TimerSetupScreen(
             recents = state.recents,
+            keypad = settings.keypad,
             onStart = { duration, label ->
                 app.scope.launch { app.timers.start(duration, label) }
                 adding = false

@@ -203,6 +203,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
             hour = alarm.hour,
             minute = alarm.minute,
             mode = vm.timeEntry,
+            keypad = vm.keypad,
             onDismiss = { dialog = null },
             onConfirm = { hour, minute -> vm.update { it.copy(hour = hour, minute = minute) }; dialog = null },
         )

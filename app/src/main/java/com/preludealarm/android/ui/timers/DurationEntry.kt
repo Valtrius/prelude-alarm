@@ -18,6 +18,9 @@ data class DurationEntry(val digits: String = "") {
 
     fun backspace() = DurationEntry(digits.dropLast(1))
 
+    /** Applies a text field edit, where [text] is what the field holds after the keyboard changed [digits]. */
+    fun edit(text: String) = DurationEntry().type(text.filter(Char::isDigit))
+
     private companion object {
         const val MAX_DIGITS = 6
     }

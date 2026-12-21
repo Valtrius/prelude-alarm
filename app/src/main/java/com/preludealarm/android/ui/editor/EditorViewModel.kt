@@ -42,6 +42,7 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     private val toSave: Alarm get() = draft.copy(enabled = true)
 
     val timeEntry get() = app.settings.state.value.timeEntry
+    val keypad get() = app.settings.state.value.keypad
 
     val device get() = app.settings.state.value.device
 

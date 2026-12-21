@@ -147,9 +147,11 @@
     <string name="ha_automation_steps">In Home Assistant, create an automation, open ⋮ › Edit in YAML, paste it, then add its actions.</string>
     <string name="ha_automation_test">Tests, sent with the button next to a cue, show up in the automation\'s traces without running its actions.</string>
     <string name="copy">Copy</string>
-    <string name="time_entry">Time entry</string>
+    <string name="time_entry">Alarm time entry</string>
     <string name="dial">Dial</string>
     <string name="keypad">Keypad</string>
+    <string name="keypad_app">Built-in</string>
+    <string name="keypad_system">Phone keyboard</string>
     <string name="back">Back</string>
 
     <string name="updates">Updates</string>

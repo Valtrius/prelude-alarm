@@ -146,9 +146,11 @@
     <string name="ha_automation_steps">Dans Home Assistant, créez une automatisation, ouvrez ⋮ › Modifier en YAML, collez-la, puis ajoutez ses actions.</string>
     <string name="ha_automation_test">Les tests, envoyés avec le bouton à côté d\'un signal, apparaissent dans les traces de l\'automatisation sans exécuter ses actions.</string>
     <string name="copy">Copier</string>
-    <string name="time_entry">Saisie de l\'heure</string>
+    <string name="time_entry">Saisie de l\'heure des alarmes</string>
     <string name="dial">Cadran</string>
-    <string name="keypad">Clavier</string>
+    <string name="keypad">Pavé numérique</string>
+    <string name="keypad_app">Intégré</string>
+    <string name="keypad_system">Clavier du téléphone</string>
     <string name="back">Retour</string>
 
     <string name="updates">Mises à jour</string>
