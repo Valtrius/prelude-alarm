@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +58,15 @@ import com.preludealarm.android.ui.formatDays
 import com.preludealarm.android.ui.formatTime
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import android.content.Context
+import androidx.compose.material.icons.outlined.AlarmOff
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.SensorsOff
+import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.preludealarm.android.ui.IconText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,9 +97,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                 Notices(needsBroker = false, onSettings = onSettings)
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Button(onClick = { onEdit(0) }, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.new_alarm), style = MaterialTheme.typography.titleMedium)
+                        IconText(Icons.Filled.Add, stringResource(R.string.new_alarm), MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -166,7 +172,9 @@ private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClic
                             if (status != null) Spacer(Modifier.width(12.dp))
                         }
                         if (status != null) {
-                            Text(status.first, style = MaterialTheme.typography.labelMedium, color = status.second ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(status.icon, contentDescription = null, tint = status.color, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(status.text, style = MaterialTheme.typography.labelMedium, color = status.color)
                         }
                     }
                 }
@@ -175,23 +183,26 @@ private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClic
         }
         if (ring?.state == RingState.SNOOZED) {
             FilledTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                Text(stringResource(R.string.dismiss))
+                IconText(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss))
             }
         }
     }
 }
 
+private class Status(val icon: ImageVector, val text: String, val color: Color)
+
 @Composable
-private fun status(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, context: android.content.Context): Pair<String, Color?>? {
+private fun status(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, context: Context): Status? {
     val today = LocalDate.now()
+    val colors = MaterialTheme.colorScheme
     return when {
-        ring?.state == RingState.RINGING -> stringResource(R.string.status_ringing) to MaterialTheme.colorScheme.primary
-        ring?.state == RingState.SNOOZED -> stringResource(R.string.status_snoozed, formatTime(context, ring.at)) to MaterialTheme.colorScheme.primary
+        ring?.state == RingState.RINGING -> Status(Icons.Outlined.NotificationsActive, stringResource(R.string.status_ringing), colors.primary)
+        ring?.state == RingState.SNOOZED -> Status(Icons.Outlined.Snooze, stringResource(R.string.status_snoozed, formatTime(context, ring.at)), colors.primary)
         !alarm.enabled -> null
         alarm.resumeOn != null && alarm.resumeOn > today && occurrence != null ->
-            stringResource(R.string.status_skipped, formatDay(context, occurrence.date, today)) to null
-        occurrence != null && !occurrence.cuesEnabled && alarm.cues.isNotEmpty() -> stringResource(R.string.status_no_cues) to MaterialTheme.colorScheme.error
-        occurrence != null && occurrence.date != today -> formatDay(context, occurrence.date, today) to null
+            Status(Icons.Outlined.EventBusy, stringResource(R.string.status_skipped, formatDay(context, occurrence.date, today)), colors.onSurfaceVariant)
+        occurrence != null && !occurrence.cuesEnabled && alarm.cues.isNotEmpty() -> Status(Icons.Outlined.SensorsOff, stringResource(R.string.status_no_cues), colors.error)
+        occurrence != null && occurrence.date != today -> Status(Icons.Outlined.Event, formatDay(context, occurrence.date, today), colors.onSurfaceVariant)
         else -> null
     }
 }

@@ -34,8 +34,15 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.preludealarm.android.R
 import com.preludealarm.android.app
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.BatteryAlert
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 
-private data class SetupStep(@StringRes val title: Int, @StringRes val reason: Int, @StringRes val action: Int, val run: () -> Unit)
+private data class SetupStep(val icon: ImageVector, @StringRes val title: Int, @StringRes val reason: Int, @StringRes val action: Int, val run: () -> Unit)
 
 /** Lists what still keeps alarms or cues from working reliably. */
 // Distributed outside the Play Store; cues need to run while the phone sleeps.
@@ -57,22 +64,22 @@ fun SetupCard(needsBroker: Boolean, onSettings: () -> Unit) {
         buildList {
             val notifications = context.getSystemService(NotificationManager::class.java)
             if (!notifications.areNotificationsEnabled()) {
-                add(SetupStep(R.string.setup_notifications, R.string.setup_notifications_reason, R.string.allow) {
+                add(SetupStep(Icons.Outlined.Notifications, R.string.setup_notifications, R.string.setup_notifications_reason, R.string.allow) {
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 })
             }
             if (Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent()) {
-                add(SetupStep(R.string.setup_full_screen, R.string.setup_full_screen_reason, R.string.allow) {
+                add(SetupStep(Icons.Outlined.Fullscreen, R.string.setup_full_screen, R.string.setup_full_screen_reason, R.string.allow) {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri(context)))
                 })
             }
             if (!context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)) {
-                add(SetupStep(R.string.setup_battery, R.string.setup_battery_reason, R.string.disable) {
+                add(SetupStep(Icons.Outlined.BatteryAlert, R.string.setup_battery, R.string.setup_battery_reason, R.string.disable) {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri(context)))
                 })
             }
             if (needsBroker && !context.app.settings.state.value.isConnectionConfigured) {
-                add(SetupStep(R.string.setup_broker, R.string.setup_broker_reason, R.string.set_up, onSettings))
+                add(SetupStep(Icons.Outlined.Dns, R.string.setup_broker, R.string.setup_broker_reason, R.string.set_up, onSettings))
             }
         }
     }
@@ -85,7 +92,8 @@ fun SetupCard(needsBroker: Boolean, onSettings: () -> Unit) {
         Column(Modifier.padding(vertical = 8.dp)) {
             steps.forEach { step ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Icon(step.icon, contentDescription = null)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(stringResource(step.title), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(step.reason), style = MaterialTheme.typography.bodySmall)
                     }

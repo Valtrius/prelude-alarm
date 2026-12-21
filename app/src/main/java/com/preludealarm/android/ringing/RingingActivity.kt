@@ -44,6 +44,14 @@ import com.preludealarm.android.ui.theme.Cream
 import com.preludealarm.android.ui.theme.PreludeTheme
 import com.preludealarm.android.ui.rememberTimeSinceBoot
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.AlarmOff
+import androidx.compose.material.icons.outlined.MoreTime
+import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.preludealarm.android.ui.IconText
 
 class RingingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,15 +75,15 @@ class RingingActivity : ComponentActivity() {
                     RingingContent(
                         time = alarm?.let { formatTime(LocalContext.current, it.hour, it.minute) }.orEmpty(),
                         label = alarm?.label.orEmpty(),
-                        postpone = RingingAction(stringResource(R.string.snooze)) { lifecycleScope.launch { scheduler.snooze(ring.alarmId) } },
-                        stop = RingingAction(stringResource(R.string.dismiss)) { lifecycleScope.launch { scheduler.dismiss(ring.alarmId) } },
+                        postpone = RingingAction(Icons.Outlined.Snooze, stringResource(R.string.snooze)) { lifecycleScope.launch { scheduler.snooze(ring.alarmId) } },
+                        stop = RingingAction(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss)) { lifecycleScope.launch { scheduler.dismiss(ring.alarmId) } },
                     )
                 } else if (timer != null) {
                     RingingContent(
                         time = formatRemaining(timer.remaining(rememberTimeSinceBoot(ticking = true))),
                         label = timer.label.ifBlank { stringResource(R.string.timer) },
-                        postpone = RingingAction(stringResource(R.string.add_minute)) { lifecycleScope.launch { timers.addMinute(timer.id) } },
-                        stop = RingingAction(stringResource(R.string.stop)) { lifecycleScope.launch { timers.remove(timer.id) } },
+                        postpone = RingingAction(Icons.Outlined.MoreTime, stringResource(R.string.add_minute)) { lifecycleScope.launch { timers.addMinute(timer.id) } },
+                        stop = RingingAction(Icons.Filled.Stop, stringResource(R.string.stop)) { lifecycleScope.launch { timers.remove(timer.id) } },
                     )
                 }
             }
@@ -85,7 +93,7 @@ class RingingActivity : ComponentActivity() {
 
 private val Maroon = Color(0xFF6B1510)
 
-internal class RingingAction(val label: String, val run: () -> Unit)
+internal class RingingAction(val icon: ImageVector, val label: String, val run: () -> Unit)
 
 @Composable
 internal fun RingingContent(time: String, label: String, postpone: RingingAction, stop: RingingAction) {
@@ -133,5 +141,5 @@ private fun RingingButton(action: RingingAction, container: Color, content: Colo
         onClick = action.run,
         modifier = Modifier.fillMaxWidth().height(104.dp),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-    ) { Text(action.label, fontSize = 28.sp, fontWeight = FontWeight.Medium) }
+    ) { IconText(action.icon, action.label, LocalTextStyle.current.copy(fontSize = 28.sp, fontWeight = FontWeight.Medium), 36.dp) }
 }

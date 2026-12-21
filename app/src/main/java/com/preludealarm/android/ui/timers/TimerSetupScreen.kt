@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.preludealarm.android.R
 import com.preludealarm.android.settings.KeypadKind
 import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.Keypad
 import com.preludealarm.android.ui.SettingsAction
 import com.preludealarm.android.ui.SystemKeypadField
@@ -243,7 +245,7 @@ private fun RecentChip(recent: RecentTimer, pinned: Boolean, onClick: () -> Unit
 @Composable
 private fun StartButton(enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(64.dp)) {
-        Text(stringResource(R.string.start), style = MaterialTheme.typography.titleLarge)
+        IconText(Icons.Filled.PlayArrow, stringResource(R.string.start), MaterialTheme.typography.titleLarge, 24.dp)
     }
 }
 

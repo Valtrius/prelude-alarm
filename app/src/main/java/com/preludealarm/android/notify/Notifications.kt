@@ -135,7 +135,7 @@ object Notifications {
     private fun counting(context: Context, timer: Timer): Notification {
         fun action(name: String) = TimerReceiver.intent(context, name, timer.id)
         val builder = NotificationCompat.Builder(context, CHANNEL_TIMERS)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_timer)
             .setContentTitle(timer.label.ifBlank { context.getString(R.string.timer) })
             .setOngoing(true)
             .setSilent(true)
@@ -168,7 +168,7 @@ object Notifications {
         }
         fun action(name: String) = StopwatchReceiver.intent(context, name)
         val builder = NotificationCompat.Builder(context, CHANNEL_STOPWATCH)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_stopwatch)
             .setContentTitle(context.getString(R.string.stopwatch))
             .setOngoing(true)
             .setSilent(true)

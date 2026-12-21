@@ -28,6 +28,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AlarmOff
+import androidx.compose.material.icons.outlined.Snooze
 
 /**
  * Shows the screens of the README screenshots. Run through scripts/screenshots.sh, which prepares
@@ -112,7 +115,14 @@ class ReadmeScreenshots {
         activity.enableEdgeToEdge()
         hideSystemBars(activity)
         activity.setContent {
-            PreludeTheme { RingingContent(formatTime(activity, 6, 30), "Work", RingingAction("Snooze") {}, RingingAction("Dismiss") {}) }
+            PreludeTheme {
+                RingingContent(
+                    formatTime(activity, 6, 30),
+                    "Work",
+                    RingingAction(Icons.Outlined.Snooze, "Snooze") {},
+                    RingingAction(Icons.Outlined.AlarmOff, "Dismiss") {},
+                )
+            }
         }
     }
 

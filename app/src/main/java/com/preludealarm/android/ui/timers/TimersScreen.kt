@@ -19,7 +19,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +67,7 @@ import com.preludealarm.android.app
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerPhase
 import com.preludealarm.android.timer.Timers
+import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.SettingsAction
 import com.preludealarm.android.ui.formatRemaining
 import com.preludealarm.android.ui.formatSeconds
@@ -173,7 +179,9 @@ private fun TimerCard(timer: Timer, now: Long, timers: Timers, scope: CoroutineS
                     } else {
                         ButtonDefaults.filledTonalButtonColors()
                     },
-                ) { Text(stringResource(if (paused) R.string.reset else R.string.add_minute)) }
+                ) {
+                    if (paused) IconText(Icons.Filled.RestartAlt, stringResource(R.string.reset)) else IconText(Icons.Outlined.MoreTime, stringResource(R.string.add_minute))
+                }
                 Button(
                     onClick = {
                         scope.launch {
@@ -186,12 +194,11 @@ private fun TimerCard(timer: Timer, now: Long, timers: Timers, scope: CoroutineS
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    val action = when (timer.phase) {
-                        TimerPhase.RUNNING -> R.string.pause
-                        TimerPhase.PAUSED -> R.string.resume
-                        TimerPhase.RINGING, TimerPhase.FINISHED -> R.string.stop
+                    when (timer.phase) {
+                        TimerPhase.RUNNING -> IconText(Icons.Filled.Pause, stringResource(R.string.pause))
+                        TimerPhase.PAUSED -> IconText(Icons.Filled.PlayArrow, stringResource(R.string.resume))
+                        TimerPhase.RINGING, TimerPhase.FINISHED -> IconText(Icons.Filled.Stop, stringResource(R.string.stop))
                     }
-                    Text(stringResource(action))
                 }
             }
         }
