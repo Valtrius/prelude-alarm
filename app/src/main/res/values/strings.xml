@@ -47,12 +47,15 @@
     <string name="unpin">Unpin</string>
     <string name="pinned">Pinned</string>
     <string name="recent">Recent</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
     <string name="hours_symbol">h</string>
     <string name="minutes_symbol">m</string>
     <string name="seconds_symbol">s</string>
     <string name="backspace">Backspace</string>
     <string name="start">Start</string>
     <string name="resume">Resume</string>
+    <string name="restart">Restart</string>
     <string name="reset">Reset</string>
     <string name="stop">Stop</string>
     <string name="add_minute">+1 min</string>

@@ -125,7 +125,7 @@ class ReadmeScreenshots {
                 RingingContent(
                     formatTime(activity, 6, 30),
                     "Work",
-                    RingingAction(Icons.Outlined.Snooze, "Snooze") {},
+                    listOf(RingingAction(Icons.Outlined.Snooze, "Snooze") {}),
                     RingingAction(Icons.Outlined.AlarmOff, "Dismiss") {},
                 )
             }

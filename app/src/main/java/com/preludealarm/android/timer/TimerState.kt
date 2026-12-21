@@ -99,6 +99,11 @@ data class TimerState(
         if (it.phase == TimerPhase.PAUSED) it.copy(pausedRemaining = it.duration, length = it.duration) else it
     }
 
+    /** Runs a timer again for its whole duration. */
+    fun restart(id: Long, now: Long) = change(id) {
+        it.copy(phase = TimerPhase.RUNNING, endsAt = now + it.duration, length = it.duration)
+    }
+
     /** Extends a running timer, or runs one that has ended for another minute. */
     fun addMinute(id: Long, now: Long) = change(id) {
         when (it.phase) {
@@ -119,9 +124,15 @@ data class TimerState(
         }
     }
 
-    fun pin(recent: RecentTimer) = copy(pinned = listOf(recent) + (pinned - recent), recents = recents - recent)
+    fun pin(recent: RecentTimer) = copy(pinned = pinned - recent + recent, recents = recents - recent)
 
     fun unpin(recent: RecentTimer) = copy(pinned = pinned - recent).withRecent(recent)
+
+    /** Puts the pinned timers of [order] in that order, leaving the others where they are. */
+    fun arrangePinned(order: List<RecentTimer>): TimerState {
+        val next = order.filter { it in pinned }.iterator()
+        return copy(pinned = pinned.map { if (it in order) next.next() else it })
+    }
 
     fun remove(id: Long) = copy(timers = timers.filterNot { it.id == id })
 

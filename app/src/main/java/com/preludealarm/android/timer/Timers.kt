@@ -22,11 +22,13 @@ class Timers(private val context: Context, private val store: JsonFileStore<Time
     suspend fun pause(id: Long) = change { pause(id, it) }
     suspend fun resume(id: Long) = change { resume(id, it) }
     suspend fun reset(id: Long) = change { reset(id) }
+    suspend fun restart(id: Long) = change { restart(id, it) }
     suspend fun addMinute(id: Long) = change { addMinute(id, it) }
     suspend fun rename(id: Long, label: String) = change { rename(id, label) }
     suspend fun remove(id: Long) = change { remove(id) }
     suspend fun pin(recent: RecentTimer) = change { pin(recent) }
     suspend fun unpin(recent: RecentTimer) = change { unpin(recent) }
+    suspend fun arrangePinned(order: List<RecentTimer>) = change { arrangePinned(order) }
     suspend fun reconcile() = change { this }
 
     /** Runs to the end even if its caller is cancelled, such as the ringing screen closing on stop. */
