@@ -9,6 +9,8 @@ import com.preludealarm.android.delivery.CueSender
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.notify.Notifications
+import com.preludealarm.android.ringing.Ringing
+import com.preludealarm.android.ringing.ringing
 import com.preludealarm.android.schedule.Scheduler
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.stopwatch.Stopwatch
@@ -23,6 +25,9 @@ import com.preludealarm.android.update.needsAppWithin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -52,6 +57,10 @@ class PreludeApp : Application() {
     val stopwatch by lazy {
         Stopwatch(this, store("stopwatch.json", StopwatchState.serializer()) { StopwatchState() })
     }
+
+    val ringing: Flow<Ringing?> by lazy { combine(scheduler.state, timers.state, ::ringing).distinctUntilChanged() }
+
+    val ringingNow: Ringing? get() = ringing(scheduler.state.value, timers.state.value)
 
     val cueSender by lazy { CueSender(this) }
 

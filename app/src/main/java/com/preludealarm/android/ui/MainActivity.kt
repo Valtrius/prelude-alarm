@@ -28,8 +28,8 @@ import com.preludealarm.android.ui.log.LogScreen
 import com.preludealarm.android.ui.settings.SettingsScreen
 import com.preludealarm.android.ui.theme.PreludeTheme
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         // notification access: open the ringing screen whenever something rings while the app is visible.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                combine(app.scheduler.state, app.timers.state) { alarms, timers -> alarms.ringing ?: timers.ringing }.distinctUntilChanged().collect { ringing ->
+                app.ringing.map { it?.id }.distinctUntilChanged().collect { ringing ->
                     if (ringing != null) startActivity(Intent(this@MainActivity, RingingActivity::class.java))
                 }
             }

@@ -27,6 +27,8 @@ data class Occurrence(
     val alarmTime: Long,
     /** False when the occurrence was scheduled after its occurrence start: it rings but sends no cue. */
     val cuesEnabled: Boolean,
+    /** When it was planned. An earlier current time means that the clock was set back since. */
+    val plannedAt: Long = 0,
 )
 
 /** An occurrence that is ringing or snoozed. */

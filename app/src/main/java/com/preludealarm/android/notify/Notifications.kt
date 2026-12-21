@@ -13,11 +13,11 @@ import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import com.preludealarm.android.R
-import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.CueJob
-import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.ringing.Ringing
+import com.preludealarm.android.ringing.RingingAction
 import com.preludealarm.android.ringing.RingingActivity
 import com.preludealarm.android.schedule.AlarmReceiver
 import com.preludealarm.android.stopwatch.StopwatchReceiver
@@ -68,36 +68,38 @@ object Notifications {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(channels)
     }
 
-    fun ringing(context: Context, alarm: Alarm?, ring: Ring?): Notification =
-        ringing(context, alarm?.let { formatTime(context, it.hour, it.minute) } ?: context.getString(R.string.alarm), alarm?.label)
-            .apply {
-                // Dismissing needs the ringing screen, so it is never done by accident from the shade.
-                if (ring != null) addAction(0, context.getString(R.string.snooze), AlarmReceiver.intent(context, AlarmReceiver.ACTION_SNOOZE, ring.alarmId))
-            }
-            .build()
-
-    fun ringingTimer(context: Context, timer: Timer): Notification =
-        ringing(context, context.getString(R.string.timer_finished), timer.label, R.drawable.ic_timer)
-            .addAction(0, context.getString(R.string.add_minute), TimerReceiver.intent(context, TimerReceiver.ACTION_ADD_MINUTE, timer.id))
-            .addAction(0, context.getString(R.string.restart), TimerReceiver.intent(context, TimerReceiver.ACTION_RESTART, timer.id))
-            .addAction(0, context.getString(R.string.stop), TimerReceiver.intent(context, TimerReceiver.ACTION_REMOVE, timer.id))
-            .build()
-
-    private fun ringing(context: Context, title: String, text: String?, @DrawableRes icon: Int = R.drawable.ic_notification): NotificationCompat.Builder {
+    /** Without [ringing], stands in for a service that starts after the ringing stopped. */
+    fun ringing(context: Context, ringing: Ringing?): Notification {
+        val title = when (ringing) {
+            is Ringing.OfAlarm -> formatTime(context, ringing.alarm.hour, ringing.alarm.minute)
+            is Ringing.OfTimer -> context.getString(R.string.timer_finished)
+            null -> context.getString(R.string.alarm)
+        }
         val fullScreen = PendingIntent.getActivity(
             context, 0, Intent(context, RingingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return NotificationCompat.Builder(context, CHANNEL_RINGING)
-            .setSmallIcon(icon)
+        val builder = NotificationCompat.Builder(context, CHANNEL_RINGING)
+            .setSmallIcon(if (ringing is Ringing.OfTimer) R.drawable.ic_timer else R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(text?.ifBlank { null })
+            .setContentText(ringing?.label?.ifBlank { null })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
+        ringing?.actions?.forEach { action -> intent(context, action, ringing.id.of)?.let { builder.addAction(0, context.getString(action.label), it) } }
+        return builder.build()
+    }
+
+    private fun intent(context: Context, action: RingingAction, id: Long): PendingIntent? = when (action) {
+        RingingAction.SNOOZE -> AlarmReceiver.intent(context, AlarmReceiver.ACTION_SNOOZE, id)
+        // Dismissing needs the ringing screen, so it is never done by accident from the shade.
+        RingingAction.DISMISS -> null
+        RingingAction.ADD_MINUTE -> TimerReceiver.intent(context, TimerReceiver.ACTION_ADD_MINUTE, id)
+        RingingAction.RESTART -> TimerReceiver.intent(context, TimerReceiver.ACTION_RESTART, id)
+        RingingAction.STOP -> TimerReceiver.intent(context, TimerReceiver.ACTION_REMOVE, id)
     }
 
     fun delivery(context: Context): Notification = NotificationCompat.Builder(context, CHANNEL_DELIVERY)

@@ -1,0 +1,57 @@
+package com.preludealarm.android.ringing
+
+import androidx.annotation.StringRes
+import com.preludealarm.android.R
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Ring
+import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.schedule.Planner
+import com.preludealarm.android.timer.Timer
+import com.preludealarm.android.timer.TimerState
+
+/** What the phone rings for, and how. */
+sealed interface Ringing {
+    /** Stays the same until it stops, even if what rings is edited meanwhile. */
+    val id: Id
+    val label: String
+    val sound: Sound
+
+    /** The last one ends it for good. */
+    val actions: List<RingingAction>
+
+    data class OfAlarm(val alarm: Alarm, val ring: Ring) : Ringing {
+        override val id get() = Id(alarm.id, ring.at, timer = false)
+        override val label get() = alarm.label
+        override val sound get() = Sound(alarm.soundUri, alarm.vibrate, alarm.fadeInSeconds)
+        override val actions get() = listOf(RingingAction.SNOOZE, RingingAction.DISMISS)
+
+        /** When it stops ringing on its own. */
+        val endsAt: Long get() = ring.at + alarm.ringMinutes * Planner.MINUTE
+    }
+
+    data class OfTimer(val timer: Timer) : Ringing {
+        override val id get() = Id(timer.id, timer.endsAt, timer = true)
+        override val label get() = timer.label
+        override val sound get() = Sound(uri = null, vibrate = true, fadeInSeconds = 0)
+        override val actions get() = listOf(RingingAction.ADD_MINUTE, RingingAction.RESTART, RingingAction.STOP)
+    }
+
+    data class Id(val of: Long, val since: Long, val timer: Boolean)
+
+    data class Sound(val uri: String?, val vibrate: Boolean, val fadeInSeconds: Int)
+}
+
+enum class RingingAction(@StringRes val label: Int) {
+    SNOOZE(R.string.snooze),
+    DISMISS(R.string.dismiss),
+    ADD_MINUTE(R.string.add_minute),
+    RESTART(R.string.restart),
+    STOP(R.string.stop),
+}
+
+/** Only one thing rings at a time: a timer waits for the alarm to stop. */
+fun ringing(alarms: SchedulerState, timers: TimerState): Ringing? {
+    val ring = alarms.ringing
+    val alarm = ring?.let { alarms.alarm(it.alarmId) }
+    return if (alarm != null) Ringing.OfAlarm(alarm, ring) else timers.ringing?.let(Ringing::OfTimer)
+}

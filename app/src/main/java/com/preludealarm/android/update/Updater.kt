@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import com.preludealarm.android.BuildConfig
 import com.preludealarm.android.R
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.schedule.wakeUps
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.store.JsonFileStore
 import kotlinx.coroutines.Dispatchers
@@ -239,4 +240,4 @@ class Updater(
 
 /** Replacing the app kills it for a few seconds, which delays whatever it is doing or about to do. */
 fun SchedulerState.needsAppWithin(margin: Long, now: Long): Boolean =
-    rings.isNotEmpty() || (occurrences.map { it.alarmTime } + jobs.map { it.nextAttemptAt }).any { it - now < margin }
+    rings.isNotEmpty() || wakeUps.any { it.at - now < margin }

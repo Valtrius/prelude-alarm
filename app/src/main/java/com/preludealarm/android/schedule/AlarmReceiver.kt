@@ -26,8 +26,7 @@ class AlarmReceiver : BroadcastReceiver() {
         context.app.scope.launch {
             try {
                 when (intent.action) {
-                    ACTION_TICK -> scheduler.tick(alarmId)
-                    ACTION_SNOOZE_END -> scheduler.endSnooze(alarmId)
+                    ACTION_TICK, ACTION_SNOOZE_END -> scheduler.reconcile()
                     ACTION_SNOOZE -> scheduler.snooze(alarmId)
                     ACTION_DISMISS -> scheduler.dismiss(alarmId)
                 }

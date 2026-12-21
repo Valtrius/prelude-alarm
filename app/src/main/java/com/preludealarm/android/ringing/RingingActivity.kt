@@ -60,60 +60,62 @@ class RingingActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         enableEdgeToEdge()
-        val scheduler = app.scheduler
-        val timers = app.timers
         setContent {
             PreludeTheme {
-                val state by scheduler.state.collectAsStateWithLifecycle()
-                val timerState by timers.state.collectAsStateWithLifecycle()
-                val ring = state.ringing
-                val timer = timerState.ringing
-                val ended = ring == null && timer == null
-                LaunchedEffect(ended) { if (ended) finish() }
+                val current by app.ringing.collectAsStateWithLifecycle(app.ringingNow)
+                val ringing = current
+                LaunchedEffect(ringing == null) { if (ringing == null) finish() }
                 BackHandler { }
-                if (ring != null) {
-                    val alarm = state.alarm(ring.alarmId)
+                if (ringing != null) {
                     RingingContent(
-                        time = alarm?.let { formatTime(LocalContext.current, it.hour, it.minute) }.orEmpty(),
-                        label = alarm?.label.orEmpty(),
-                        continuations = listOf(RingingAction(Icons.Outlined.Snooze, stringResource(R.string.snooze)) { lifecycleScope.launch { scheduler.snooze(ring.alarmId) } }),
-                        stop = RingingAction(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss)) { lifecycleScope.launch { scheduler.dismiss(ring.alarmId) } },
-                    )
-                } else if (timer != null) {
-                    RingingContent(
-                        time = formatRemaining(timer.remaining(rememberTimeSinceBoot(ticking = true))),
-                        label = timer.label.ifBlank { stringResource(R.string.timer) },
-                        continuations = listOf(
-                            RingingAction(Icons.Outlined.MoreTime, stringResource(R.string.add_minute)) { lifecycleScope.launch { timers.addMinute(timer.id) } },
-                            RingingAction(Icons.Filled.Replay, stringResource(R.string.restart)) { lifecycleScope.launch { timers.restart(timer.id) } },
-                        ),
-                        stop = RingingAction(Icons.Filled.Stop, stringResource(R.string.stop)) { lifecycleScope.launch { timers.remove(timer.id) } },
+                        time = when (ringing) {
+                            is Ringing.OfAlarm -> formatTime(LocalContext.current, ringing.alarm.hour, ringing.alarm.minute)
+                            is Ringing.OfTimer -> formatRemaining(ringing.timer.remaining(rememberTimeSinceBoot(ticking = true)))
+                        },
+                        label = if (ringing is Ringing.OfTimer) ringing.label.ifBlank { stringResource(R.string.timer) } else ringing.label,
+                        actions = ringing.actions,
+                        onAction = { action -> lifecycleScope.launch { perform(action, ringing.id.of) } },
                     )
                 }
             }
         }
     }
+
+    private suspend fun perform(action: RingingAction, id: Long) = when (action) {
+        RingingAction.SNOOZE -> app.scheduler.snooze(id)
+        RingingAction.DISMISS -> app.scheduler.dismiss(id)
+        RingingAction.ADD_MINUTE -> app.timers.addMinute(id)
+        RingingAction.RESTART -> app.timers.restart(id)
+        RingingAction.STOP -> app.timers.remove(id)
+    }
 }
 
 private val Maroon = Color(0xFF6B1510)
 
-internal class RingingAction(val icon: ImageVector, val label: String, val run: () -> Unit)
+private val RingingAction.icon: ImageVector
+    get() = when (this) {
+        RingingAction.SNOOZE -> Icons.Outlined.Snooze
+        RingingAction.DISMISS -> Icons.Outlined.AlarmOff
+        RingingAction.ADD_MINUTE -> Icons.Outlined.MoreTime
+        RingingAction.RESTART -> Icons.Filled.Replay
+        RingingAction.STOP -> Icons.Filled.Stop
+    }
 
 @Composable
-internal fun RingingContent(time: String, label: String, continuations: List<RingingAction>, stop: RingingAction) {
+internal fun RingingContent(time: String, label: String, actions: List<RingingAction>, onAction: (RingingAction) -> Unit) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val modifier = Modifier.fillMaxSize().background(Coral).safeDrawingPadding().padding(32.dp)
     if (landscape) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { RingingText(time, label) }
-            RingingButtons(continuations, stop, Modifier.weight(1f))
+            RingingButtons(actions, onAction, Modifier.weight(1f))
         }
     } else {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
             RingingText(time, label)
             Spacer(Modifier.weight(1f))
-            RingingButtons(continuations, stop)
+            RingingButtons(actions, onAction)
         }
     }
 }
@@ -132,21 +134,23 @@ private fun RingingText(time: String, label: String) {
 }
 
 @Composable
-private fun RingingButtons(continuations: List<RingingAction>, stop: RingingAction, modifier: Modifier = Modifier) {
+private fun RingingButtons(actions: List<RingingAction>, onAction: (RingingAction) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Three of them are too tall for a phone in landscape, so they share the height.
         val button = Modifier.weight(1f, fill = false)
-        continuations.forEach { RingingButton(it, Maroon, Cream, button) }
-        RingingButton(stop, Cream, Maroon, button)
+        actions.forEach { action ->
+            val ends = action == actions.last()
+            RingingButton(action, { onAction(action) }, if (ends) Cream else Maroon, if (ends) Maroon else Cream, button)
+        }
     }
 }
 
 /** Large enough to hit half awake. */
 @Composable
-private fun RingingButton(action: RingingAction, container: Color, content: Color, modifier: Modifier) {
+private fun RingingButton(action: RingingAction, onClick: () -> Unit, container: Color, content: Color, modifier: Modifier) {
     Button(
-        onClick = action.run,
+        onClick = onClick,
         modifier = modifier.fillMaxWidth().height(104.dp),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-    ) { IconText(action.icon, action.label, LocalTextStyle.current.copy(fontSize = 28.sp, fontWeight = FontWeight.Medium), 36.dp) }
+    ) { IconText(action.icon, stringResource(action.label), LocalTextStyle.current.copy(fontSize = 28.sp, fontWeight = FontWeight.Medium), 36.dp) }
 }

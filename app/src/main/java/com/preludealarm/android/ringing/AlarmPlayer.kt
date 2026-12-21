@@ -30,21 +30,21 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
     private var player: MediaPlayer? = null
     private var effects: Job? = null
 
-    /** Plays [soundUri], or the default alarm sound when it is null or unreadable. */
-    fun start(soundUri: String?, vibrate: Boolean, fadeInSeconds: Int) {
+    /** Plays [sound], or the default alarm sound when it has none or it is unreadable. */
+    fun start(sound: Ringing.Sound) {
         stop()
         audioManager.requestAudioFocus(focus)
         val candidates = listOfNotNull(
-            soundUri?.let(Uri::parse),
+            sound.uri?.let(Uri::parse),
             RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM),
             Settings.System.DEFAULT_ALARM_ALERT_URI,
         )
         player = candidates.firstNotNullOfOrNull(::prepare)
         effects = scope.launch {
             val mediaPlayer = player
-            if (mediaPlayer == null) beep() else fadeIn(mediaPlayer, fadeInSeconds)
+            if (mediaPlayer == null) beep() else fadeIn(mediaPlayer, sound.fadeInSeconds)
         }
-        if (vibrate) {
+        if (sound.vibrate) {
             vibrator.vibrate(
                 VibrationEffect.createWaveform(longArrayOf(0, 700, 700), 0),
                 VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
