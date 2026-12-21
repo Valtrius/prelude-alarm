@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -58,10 +59,54 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(onBack: () -> Unit) {
     val app = LocalContext.current.app
     val settings by app.settings.state.collectAsStateWithLifecycle()
-    // Writes outlive the screen, and fields keep their own text so fast typing never waits for the disk.
+    // Writes outlive the screen.
     fun update(transform: (Settings) -> Settings) {
         app.scope.launch { app.settings.update(transform) }
     }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionTitle(stringResource(R.string.input))
+            Choice(
+                title = stringResource(R.string.time_entry),
+                options = listOf(TimeEntry.DIAL to stringResource(R.string.dial), TimeEntry.KEYPAD to stringResource(R.string.keypad)),
+                selected = settings.timeEntry,
+                onSelect = { mode -> update { it.copy(timeEntry = mode) } },
+            )
+            Choice(
+                title = stringResource(R.string.keypad),
+                options = listOf(KeypadKind.APP to stringResource(R.string.keypad_app), KeypadKind.SYSTEM to stringResource(R.string.keypad_system)),
+                selected = settings.keypad,
+                onSelect = { kind -> update { it.copy(keypad = kind) } },
+            )
+
+            HomeAssistantSection(settings, ::update)
+            if (app.updater.enabled) UpdateSection(app.updater, onCheck = { app.scope.launch { app.updater.checkNow() } })
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        action()
+    }
+}
+
+@Composable
+private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+    // Fields keep their own text so fast typing never waits for the disk.
     var host by rememberSaveable { mutableStateOf(settings.host) }
     var port by rememberSaveable { mutableStateOf(settings.port.toString()) }
     var username by rememberSaveable { mutableStateOf(settings.username) }
@@ -70,125 +115,96 @@ fun SettingsScreen(onBack: () -> Unit) {
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
-                actions = {
-                    IconButton(onClick = { showHelp = true }) {
-                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.ha_help_title))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.mqtt_broker), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = host,
-                    onValueChange = { value ->
-                        host = value.trim()
-                        update { it.copy(host = host) }
-                    },
-                    label = { Text(stringResource(R.string.address)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = port,
-                    onValueChange = { value ->
-                        port = value.filter(Char::isDigit).take(5)
-                        port.toIntOrNull()?.let { number -> update { it.copy(port = number) } }
-                    },
-                    label = { Text(stringResource(R.string.port)) },
-                    singleLine = true,
-                    isError = port.toIntOrNull() !in 1..65535,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(0.45f),
-                )
-            }
-            OutlinedTextField(
-                value = username,
-                onValueChange = { value ->
-                    username = value
-                    update { it.copy(username = value) }
-                },
-                label = { Text(stringResource(R.string.username)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = password,
-                onValueChange = { value ->
-                    password = value
-                    update { it.copy(password = value) }
-                },
-                label = { Text(stringResource(R.string.password)) },
-                singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = stringResource(if (showPassword) R.string.hide_password else R.string.show_password),
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            val deviceValid = Settings.isValidDevice(device)
-            OutlinedTextField(
-                value = device,
-                onValueChange = { value ->
-                    device = value.trim()
-                    update { it.copy(device = device) }
-                },
-                label = { Text(stringResource(R.string.device_name)) },
-                singleLine = true,
-                isError = !deviceValid,
-                supportingText = {
-                    Text(if (deviceValid) stringResource(R.string.topics_hint, device) else stringResource(R.string.name_rule))
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                stringResource(R.string.away_reminder),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            ChoiceSection(
-                title = stringResource(R.string.time_entry),
-                options = listOf(TimeEntry.DIAL to stringResource(R.string.dial), TimeEntry.KEYPAD to stringResource(R.string.keypad)),
-                selected = settings.timeEntry,
-                onSelect = { mode -> update { it.copy(timeEntry = mode) } },
-            )
-            ChoiceSection(
-                title = stringResource(R.string.keypad),
-                options = listOf(KeypadKind.APP to stringResource(R.string.keypad_app), KeypadKind.SYSTEM to stringResource(R.string.keypad_system)),
-                selected = settings.keypad,
-                onSelect = { kind -> update { it.copy(keypad = kind) } },
-            )
-
-            if (app.updater.enabled) UpdateSection(app.updater, onCheck = { app.scope.launch { app.updater.checkNow() } })
+    SectionTitle(stringResource(R.string.home_assistant)) {
+        IconButton(onClick = { showHelp = true }) {
+            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.ha_help_title))
         }
     }
+    Text(stringResource(R.string.mqtt_broker), style = MaterialTheme.typography.bodyLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = host,
+            onValueChange = { value ->
+                host = value.trim()
+                update { it.copy(host = host) }
+            },
+            label = { Text(stringResource(R.string.address)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = port,
+            onValueChange = { value ->
+                port = value.filter(Char::isDigit).take(5)
+                port.toIntOrNull()?.let { number -> update { it.copy(port = number) } }
+            },
+            label = { Text(stringResource(R.string.port)) },
+            singleLine = true,
+            isError = port.toIntOrNull() !in 1..65535,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(0.45f),
+        )
+    }
+    OutlinedTextField(
+        value = username,
+        onValueChange = { value ->
+            username = value
+            update { it.copy(username = value) }
+        },
+        label = { Text(stringResource(R.string.username)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = password,
+        onValueChange = { value ->
+            password = value
+            update { it.copy(password = value) }
+        },
+        label = { Text(stringResource(R.string.password)) },
+        singleLine = true,
+        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { showPassword = !showPassword }) {
+                Icon(
+                    if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    contentDescription = stringResource(if (showPassword) R.string.hide_password else R.string.show_password),
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    val deviceValid = Settings.isValidDevice(device)
+    OutlinedTextField(
+        value = device,
+        onValueChange = { value ->
+            device = value.trim()
+            update { it.copy(device = device) }
+        },
+        label = { Text(stringResource(R.string.device_name)) },
+        singleLine = true,
+        isError = !deviceValid,
+        supportingText = {
+            Text(if (deviceValid) stringResource(R.string.topics_hint, device) else stringResource(R.string.name_rule))
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        stringResource(R.string.away_reminder),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     if (showHelp) HomeAssistantHelpDialog(onDismiss = { showHelp = false })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> ChoiceSection(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Text(title, style = MaterialTheme.typography.bodyLarge)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (option, label) ->
             SegmentedButton(
@@ -205,7 +221,7 @@ private fun UpdateSection(updater: Updater, onCheck: () -> Unit) {
     val check by updater.check.collectAsStateWithLifecycle()
     val status by updater.status.collectAsStateWithLifecycle()
 
-    Text(stringResource(R.string.updates), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+    SectionTitle(stringResource(R.string.updates))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyLarge)
