@@ -1,0 +1,90 @@
+package com.preludealarm.android.ui
+
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.preludealarm.android.R
+import com.preludealarm.android.ui.alarms.AlarmListScreen
+import com.preludealarm.android.ui.timers.TimersScreen
+
+enum class HomeTab(@StringRes val title: Int, val icon: ImageVector) {
+    ALARMS(R.string.alarms, Icons.Outlined.Alarm),
+    TIMERS(R.string.timer, Icons.Outlined.HourglassEmpty),
+}
+
+@Composable
+fun HomeScreen(tab: HomeTab, onTab: (HomeTab) -> Unit, onEditAlarm: (Long) -> Unit, onSettings: () -> Unit, onLog: () -> Unit) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val saved = rememberSaveableStateHolder()
+    BackHandler(tab != HomeTab.ALARMS) { onTab(HomeTab.ALARMS) }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(),
+        bottomBar = {
+            if (!landscape) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    HomeTab.entries.forEach {
+                        NavigationBarItem(
+                            selected = it == tab,
+                            onClick = { onTab(it) },
+                            icon = { Icon(it.icon, contentDescription = null) },
+                            label = { Text(stringResource(it.title)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
+            if (landscape) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Spacer(Modifier.weight(1f))
+                    HomeTab.entries.forEach {
+                        NavigationRailItem(
+                            selected = it == tab,
+                            onClick = { onTab(it) },
+                            icon = { Icon(it.icon, contentDescription = null) },
+                            label = { Text(stringResource(it.title)) },
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+            val besideRail = if (landscape) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
+            Box(Modifier.weight(1f).then(besideRail)) {
+                saved.SaveableStateProvider(tab) {
+                    when (tab) {
+                        HomeTab.ALARMS -> AlarmListScreen(onEdit = onEditAlarm, onSettings = onSettings, onLog = onLog)
+                        HomeTab.TIMERS -> TimersScreen(onSettings = onSettings)
+                    }
+                }
+            }
+        }
+    }
+}

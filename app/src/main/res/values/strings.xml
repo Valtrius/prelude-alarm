@@ -39,6 +39,22 @@
     <string name="disable">Disable</string>
     <string name="set_up">Set up</string>
 
+    <string name="timer">Timer</string>
+    <string name="new_timer">New timer</string>
+    <string name="delete_timer">Delete timer</string>
+    <string name="rename">Rename</string>
+    <string name="hours_symbol">h</string>
+    <string name="minutes_symbol">m</string>
+    <string name="seconds_symbol">s</string>
+    <string name="backspace">Backspace</string>
+    <string name="start">Start</string>
+    <string name="resume">Resume</string>
+    <string name="reset">Reset</string>
+    <string name="stop">Stop</string>
+    <string name="add_minute">+1 min</string>
+    <string name="timer_paused">Paused · %s</string>
+    <string name="timer_finished">Timer finished</string>
+
     <string name="edit_alarm">Edit alarm</string>
     <string name="close">Close</string>
     <string name="delete_alarm">Delete alarm</string>
@@ -150,7 +166,7 @@
     <string name="update_progress">%1$s / %2$s</string>
     <string name="update_progress_speed">%1$s / %2$s · %3$s/s</string>
     <string name="update_installing">Installing…</string>
-    <string name="update_error_alarm_soon">An alarm or a cue is in progress or due within 5 minutes. Updating now could delay it.</string>
+    <string name="update_error_alarm_soon">An alarm, a timer or a cue is in progress or due within 5 minutes. Updating now could delay it.</string>
     <string name="update_error_download">The download failed.</string>
     <string name="update_error_install">Android refused the installation.</string>
 
@@ -165,8 +181,9 @@
 
     <string name="channel_ringing">Ringing alarms</string>
     <string name="channel_snoozed">Snoozed alarms</string>
+    <string name="channel_timers">Timers</string>
     <string name="channel_delivery">Cue delivery</string>
-    <string name="channel_problems">Missed alarms and dropped cues</string>
+    <string name="channel_problems">Missed alarms and timers, dropped cues</string>
     <string name="sending_cues">Sending cues</string>
     <string name="missed_alarm">Missed alarm</string>
     <string name="cue_not_delivered">Cue not delivered</string>

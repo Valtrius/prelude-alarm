@@ -19,22 +19,22 @@ class NeedsAppSoonTest {
 
     @Test
     fun `an alarm or a cue due within minutes needs the app`() {
-        assertTrue(occurrenceAt(now + 2 * MINUTE).needsAppSoon(now))
-        assertTrue(cueAt(now + 2 * MINUTE).needsAppSoon(now))
-        assertTrue(cueAt(now - MINUTE).needsAppSoon(now))
+        assertTrue(occurrenceAt(now + 2 * MINUTE).needsAppWithin(5 * MINUTE, now))
+        assertTrue(cueAt(now + 2 * MINUTE).needsAppWithin(5 * MINUTE, now))
+        assertTrue(cueAt(now - MINUTE).needsAppWithin(5 * MINUTE, now))
     }
 
     @Test
     fun `a ringing or snoozed occurrence needs the app`() {
         RingState.entries.forEach { state ->
-            assertTrue(SchedulerState(rings = listOf(Ring(1, now, true, state, now + 30 * MINUTE))).needsAppSoon(now))
+            assertTrue(SchedulerState(rings = listOf(Ring(1, now, true, state, now + 30 * MINUTE))).needsAppWithin(5 * MINUTE, now))
         }
     }
 
     @Test
     fun `later alarms and cues leave time for an update`() {
-        assertFalse(SchedulerState().needsAppSoon(now))
-        assertFalse(occurrenceAt(now + 30 * MINUTE).needsAppSoon(now))
-        assertFalse(cueAt(now + 30 * MINUTE).needsAppSoon(now))
+        assertFalse(SchedulerState().needsAppWithin(5 * MINUTE, now))
+        assertFalse(occurrenceAt(now + 30 * MINUTE).needsAppWithin(5 * MINUTE, now))
+        assertFalse(cueAt(now + 30 * MINUTE).needsAppWithin(5 * MINUTE, now))
     }
 }

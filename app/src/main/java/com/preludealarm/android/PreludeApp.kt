@@ -3,6 +3,7 @@ package com.preludealarm.android
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import com.preludealarm.android.delivery.CueSender
 import com.preludealarm.android.log.LogEntry
@@ -11,9 +12,12 @@ import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.schedule.Scheduler
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.store.JsonFileStore
+import com.preludealarm.android.timer.TimerState
+import com.preludealarm.android.timer.Timers
 import com.preludealarm.android.update.UpdateCheck
 import com.preludealarm.android.update.UpdateJob
 import com.preludealarm.android.update.Updater
+import com.preludealarm.android.update.needsAppWithin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,13 +44,20 @@ class PreludeApp : Application() {
         )
     }
 
+    val timers by lazy {
+        Timers(this, JsonFileStore(File(deviceStorage, "timers.json"), TimerState.serializer()) { TimerState() })
+    }
+
     val cueSender by lazy { CueSender(this) }
 
     val updater by lazy {
         Updater(
             context = this,
             store = JsonFileStore(File(deviceStorage, "update.json"), UpdateCheck.serializer()) { UpdateCheck() },
-            schedule = { scheduler.state.value },
+            neededWithin = { margin ->
+                scheduler.state.value.needsAppWithin(margin, System.currentTimeMillis()) ||
+                    timers.state.value.needsAppWithin(margin, SystemClock.elapsedRealtime())
+            },
         )
     }
 
@@ -60,6 +71,7 @@ class PreludeApp : Application() {
         super.onCreate()
         Notifications.createChannels(this)
         scope.launch { scheduler.reconcile() }
+        scope.launch { timers.reconcile() }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }

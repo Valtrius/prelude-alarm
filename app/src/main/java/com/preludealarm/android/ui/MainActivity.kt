@@ -7,9 +7,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -17,18 +23,18 @@ import androidx.navigation.toRoute
 import com.preludealarm.android.app
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingActivity
-import com.preludealarm.android.ui.alarms.AlarmListScreen
 import com.preludealarm.android.ui.editor.AlarmEditorScreen
 import com.preludealarm.android.ui.log.LogScreen
 import com.preludealarm.android.ui.settings.SettingsScreen
 import com.preludealarm.android.ui.theme.PreludeTheme
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
-private object AlarmsRoute
+private object HomeRoute
 
 @Serializable
 private data class EditorRoute(val alarmId: Long)
@@ -40,16 +46,28 @@ private object SettingsRoute
 private object LogRoute
 
 class MainActivity : ComponentActivity() {
+    private val timersRequested = Channel<Unit>(Channel.CONFLATED)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             PreludeTheme {
                 val navController = rememberNavController()
-                NavHost(navController, startDestination = AlarmsRoute) {
-                    composable<AlarmsRoute> {
-                        AlarmListScreen(
-                            onEdit = { navController.navigate(EditorRoute(it)) },
+                var tab by rememberSaveable { mutableStateOf(HomeTab.ALARMS) }
+                LaunchedEffect(Unit) {
+                    for (request in timersRequested) {
+                        tab = HomeTab.TIMERS
+                        // Leaving the editor would lose its changes.
+                        if (navController.currentDestination?.hasRoute<EditorRoute>() != true) navController.popBackStack<HomeRoute>(inclusive = false)
+                    }
+                }
+                NavHost(navController, startDestination = HomeRoute) {
+                    composable<HomeRoute> {
+                        HomeScreen(
+                            tab = tab,
+                            onTab = { tab = it },
+                            onEditAlarm = { navController.navigate(EditorRoute(it)) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onLog = { navController.navigate(LogRoute) },
                         )
@@ -67,11 +85,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handle(intent)
 
         // The system shows only a heads-up notification while the phone is in use, and nothing at all without
-        // notification access: open the ringing screen whenever an occurrence rings while the app is visible.
+        // notification access: open the ringing screen whenever something rings while the app is visible.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                app.scheduler.state.map { it.ringing }.distinctUntilChanged().collect { ring ->
-                    if (ring != null) startActivity(Intent(this@MainActivity, RingingActivity::class.java))
+                combine(app.scheduler.state, app.timers.state) { alarms, timers -> alarms.ringing ?: timers.ringing }.distinctUntilChanged().collect { ringing ->
+                    if (ringing != null) startActivity(Intent(this@MainActivity, RingingActivity::class.java))
                 }
             }
         }
@@ -94,17 +112,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent) {
-        if (intent.action == ACTION_INSTALL_UPDATE) app.scope.launch { app.updater.installAvailable() }
+        when (intent.action) {
+            ACTION_INSTALL_UPDATE -> app.scope.launch { app.updater.installAvailable() }
+            ACTION_SHOW_TIMERS -> timersRequested.trySend(Unit)
+        }
     }
 
     companion object {
         private const val ACTION_INSTALL_UPDATE = "com.preludealarm.android.INSTALL_UPDATE"
+        private const val ACTION_SHOW_TIMERS = "com.preludealarm.android.SHOW_TIMERS"
 
         /** Goes through the activity so that the progress, and what Android asks to confirm, are visible. */
-        fun installUpdate(context: Context): PendingIntent = PendingIntent.getActivity(
+        fun installUpdate(context: Context): PendingIntent = open(context, ACTION_INSTALL_UPDATE)
+
+        fun showTimers(context: Context): PendingIntent = open(context, ACTION_SHOW_TIMERS)
+
+        private fun open(context: Context, action: String): PendingIntent = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java)
-                .setAction(ACTION_INSTALL_UPDATE)
+                .setAction(action)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )

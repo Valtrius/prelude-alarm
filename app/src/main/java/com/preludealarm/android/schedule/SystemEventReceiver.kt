@@ -9,11 +9,12 @@ import kotlinx.coroutines.launch
 /** Catches up after a reboot, an app update or a clock change. */
 class SystemEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val scheduler = context.app.scheduler
+        val app = context.app
         val pending = goAsync()
-        context.app.scope.launch {
+        app.scope.launch {
             try {
-                if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) scheduler.zoneChanged() else scheduler.reconcile()
+                if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) app.scheduler.zoneChanged() else app.scheduler.reconcile()
+                app.timers.reconcile()
             } finally {
                 pending.finish()
             }

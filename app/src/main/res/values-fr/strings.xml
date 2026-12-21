@@ -38,6 +38,22 @@
     <string name="disable">Désactiver</string>
     <string name="set_up">Configurer</string>
 
+    <string name="timer">Minuteur</string>
+    <string name="new_timer">Nouveau minuteur</string>
+    <string name="delete_timer">Supprimer le minuteur</string>
+    <string name="rename">Renommer</string>
+    <string name="hours_symbol">h</string>
+    <string name="minutes_symbol">m</string>
+    <string name="seconds_symbol">s</string>
+    <string name="backspace">Effacer</string>
+    <string name="start">Démarrer</string>
+    <string name="resume">Reprendre</string>
+    <string name="reset">Réinitialiser</string>
+    <string name="stop">Arrêter</string>
+    <string name="add_minute">+1 min</string>
+    <string name="timer_paused">En pause · %s</string>
+    <string name="timer_finished">Minuteur terminé</string>
+
     <string name="edit_alarm">Modifier l\'alarme</string>
     <string name="close">Fermer</string>
     <string name="delete_alarm">Supprimer l\'alarme</string>
@@ -149,7 +165,7 @@
     <string name="update_progress">%1$s / %2$s</string>
     <string name="update_progress_speed">%1$s / %2$s · %3$s/s</string>
     <string name="update_installing">Installation…</string>
-    <string name="update_error_alarm_soon">Une alarme ou un signal est en cours ou prévu dans les 5 minutes. Mettre à jour maintenant pourrait le retarder.</string>
+    <string name="update_error_alarm_soon">Une alarme, un minuteur ou un signal est en cours ou prévu dans les 5 minutes. Mettre à jour maintenant pourrait le retarder.</string>
     <string name="update_error_download">Le téléchargement a échoué.</string>
     <string name="update_error_install">Android a refusé l\'installation.</string>
 
@@ -164,8 +180,9 @@
 
     <string name="channel_ringing">Alarmes qui sonnent</string>
     <string name="channel_snoozed">Alarmes répétées</string>
+    <string name="channel_timers">Minuteurs</string>
     <string name="channel_delivery">Envoi des signaux</string>
-    <string name="channel_problems">Alarmes manquées et signaux abandonnés</string>
+    <string name="channel_problems">Alarmes et minuteurs manqués, signaux abandonnés</string>
     <string name="sending_cues">Envoi des signaux</string>
     <string name="missed_alarm">Alarme manquée</string>
     <string name="cue_not_delivered">Signal non envoyé</string>

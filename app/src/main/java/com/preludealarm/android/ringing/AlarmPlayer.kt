@@ -13,13 +13,12 @@ import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
-import com.preludealarm.android.model.Alarm
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Plays an alarm's sound and vibration, from local sources only. */
+/** Plays the sound and vibration of what rings, from local sources only. */
 class AlarmPlayer(private val context: Context, private val scope: CoroutineScope) {
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -31,20 +30,21 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
     private var player: MediaPlayer? = null
     private var effects: Job? = null
 
-    fun start(alarm: Alarm) {
+    /** Plays [soundUri], or the default alarm sound when it is null or unreadable. */
+    fun start(soundUri: String?, vibrate: Boolean, fadeInSeconds: Int) {
         stop()
         audioManager.requestAudioFocus(focus)
         val candidates = listOfNotNull(
-            alarm.soundUri?.let(Uri::parse),
+            soundUri?.let(Uri::parse),
             RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM),
             Settings.System.DEFAULT_ALARM_ALERT_URI,
         )
         player = candidates.firstNotNullOfOrNull(::prepare)
         effects = scope.launch {
             val mediaPlayer = player
-            if (mediaPlayer == null) beep() else fadeIn(mediaPlayer, alarm.fadeInSeconds)
+            if (mediaPlayer == null) beep() else fadeIn(mediaPlayer, fadeInSeconds)
         }
-        if (alarm.vibrate) {
+        if (vibrate) {
             vibrator.vibrate(
                 VibrationEffect.createWaveform(longArrayOf(0, 700, 700), 0),
                 VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),

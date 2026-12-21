@@ -1,0 +1,128 @@
+package com.preludealarm.android.timer
+
+import kotlinx.serialization.Serializable
+import kotlin.math.abs
+
+@Serializable
+data class Timer(
+    val id: Long,
+    val duration: Long,
+    val label: String = "",
+    val phase: TimerPhase = TimerPhase.RUNNING,
+    /** When it ends or ended, in time since boot. Unused while paused. */
+    val endsAt: Long = 0,
+    val pausedRemaining: Long = 0,
+    /** What progress is measured against: the duration and the minutes added to it. */
+    val length: Long = duration,
+) {
+    /** Negative once the timer has ended. */
+    fun remaining(now: Long): Long = if (phase == TimerPhase.PAUSED) pausedRemaining else endsAt - now
+}
+
+/** [FINISHED] is a timer that rang without being stopped. */
+@Serializable
+enum class TimerPhase { RUNNING, PAUSED, RINGING, FINISHED }
+
+@Serializable
+data class RecentTimer(val duration: Long, val label: String = "")
+
+/** Time since boot ignores clock changes but restarts from zero on every [boot]; [wall] links one boot to the next. */
+data class Moment(val sinceBoot: Long, val wall: Long, val boot: Int)
+
+@Serializable
+data class TimerState(
+    val timers: List<Timer> = emptyList(),
+    val recents: List<RecentTimer> = emptyList(),
+    val lastId: Long = 0,
+    val boot: Int = 0,
+    /** Wall time of the [boot] the timers' times are measured from. */
+    val bootedAt: Long = 0,
+) {
+    /** The timer to show as ringing, the first that ended. */
+    val ringing: Timer? get() = timers.filter { it.phase == TimerPhase.RINGING }.minByOrNull { it.endsAt }
+
+    val finished: List<Timer> get() = timers.filter { it.phase == TimerPhase.FINISHED }
+
+    /** When a timer ends or stops ringing on its own. */
+    val nextChange: Long?
+        get() = timers.mapNotNull {
+            when (it.phase) {
+                TimerPhase.RUNNING -> it.endsAt
+                TimerPhase.RINGING -> it.endsAt + RING_LIMIT
+                TimerPhase.PAUSED, TimerPhase.FINISHED -> null
+            }
+        }.minOrNull()
+
+    /** Accounts for a reboot, then for the timers that ended or rang long enough since the last change. */
+    fun catchUp(moment: Moment): TimerState {
+        val currentBoot = moment.wall - moment.sinceBoot
+        val shift = if (boot == moment.boot) 0 else bootedAt - currentBoot
+        // Both clocks are not read at the same instant: a small difference is not a clock change.
+        val sameBoot = boot == moment.boot && abs(bootedAt - currentBoot) < CLOCK_JITTER
+        return copy(
+            boot = moment.boot,
+            bootedAt = if (sameBoot) bootedAt else currentBoot,
+            timers = timers.map { timer ->
+                if (timer.phase == TimerPhase.PAUSED) return@map timer
+                val shifted = timer.copy(endsAt = timer.endsAt + shift)
+                val overtime = moment.sinceBoot - shifted.endsAt
+                when {
+                    timer.phase == TimerPhase.FINISHED || overtime < 0 -> shifted
+                    overtime < RING_LIMIT -> shifted.copy(phase = TimerPhase.RINGING)
+                    else -> shifted.copy(phase = TimerPhase.FINISHED)
+                }
+            },
+        )
+    }
+
+    fun start(duration: Long, label: String, now: Long): TimerState {
+        val timer = Timer(lastId + 1, duration, label, endsAt = now + duration)
+        return copy(timers = listOf(timer) + timers, lastId = timer.id).withRecent(RecentTimer(duration, label))
+    }
+
+    fun pause(id: Long, now: Long) = change(id) {
+        if (it.phase == TimerPhase.RUNNING) it.copy(phase = TimerPhase.PAUSED, pausedRemaining = it.endsAt - now) else it
+    }
+
+    fun resume(id: Long, now: Long) = change(id) {
+        if (it.phase == TimerPhase.PAUSED) it.copy(phase = TimerPhase.RUNNING, endsAt = now + it.pausedRemaining) else it
+    }
+
+    /** Puts a paused timer back to its duration. */
+    fun reset(id: Long) = change(id) {
+        if (it.phase == TimerPhase.PAUSED) it.copy(pausedRemaining = it.duration, length = it.duration) else it
+    }
+
+    /** Extends a running timer, or runs one that has ended for another minute. */
+    fun addMinute(id: Long, now: Long) = change(id) {
+        when (it.phase) {
+            TimerPhase.RUNNING -> it.copy(endsAt = it.endsAt + MINUTE, length = it.length + MINUTE)
+            TimerPhase.PAUSED -> it.copy(pausedRemaining = it.pausedRemaining + MINUTE, length = it.length + MINUTE)
+            TimerPhase.RINGING, TimerPhase.FINISHED -> it.copy(phase = TimerPhase.RUNNING, endsAt = now + MINUTE, length = MINUTE)
+        }
+    }
+
+    fun rename(id: Long, label: String): TimerState {
+        val timer = timers.firstOrNull { it.id == id } ?: return this
+        return change(id) { it.copy(label = label) }
+            .copy(recents = recents - RecentTimer(timer.duration, timer.label))
+            .withRecent(RecentTimer(timer.duration, label))
+    }
+
+    fun remove(id: Long) = copy(timers = timers.filterNot { it.id == id })
+
+    /** Replacing the app kills it for a few seconds, which delays a timer ringing or about to. */
+    fun needsAppWithin(margin: Long, now: Long): Boolean =
+        timers.any { it.phase == TimerPhase.RINGING || (it.phase == TimerPhase.RUNNING && it.endsAt - now < margin) }
+
+    private fun change(id: Long, transform: (Timer) -> Timer) = copy(timers = timers.map { if (it.id == id) transform(it) else it })
+
+    private fun withRecent(recent: RecentTimer) = copy(recents = (listOf(recent) + (recents - recent)).take(MAX_RECENTS))
+
+    companion object {
+        const val MINUTE = 60_000L
+        const val RING_LIMIT = 10 * MINUTE
+        const val MAX_RECENTS = 8
+        private const val CLOCK_JITTER = 1_000L
+    }
+}

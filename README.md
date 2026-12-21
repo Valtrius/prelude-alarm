@@ -2,7 +2,7 @@
 
 <img src="branding/icon.svg" width="96" alt="Prelude Alarm icon">
 
-Android alarm clock whose alarms can fire Home Assistant automations at offsets before or after they ring, over MQTT.
+Android alarm clock and timer whose alarms can fire Home Assistant automations at offsets before or after they ring, over MQTT.
 
 <p>
   <picture>
@@ -20,6 +20,10 @@ Android alarm clock whose alarms can fire Home Assistant automations at offsets 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-dark.png">
     <img src="docs/screenshots/ringing-light.png" width="200" alt="Ringing alarm">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/timers-dark.png">
+    <img src="docs/screenshots/timers-light.png" width="200" alt="Timers">
   </picture>
 </p>
 <p>

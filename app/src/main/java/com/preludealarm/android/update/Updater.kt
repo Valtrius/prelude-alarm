@@ -52,7 +52,8 @@ enum class InstallFailure(@StringRes val message: Int) {
 class Updater(
     private val context: Context,
     private val store: JsonFileStore<UpdateCheck>,
-    private val schedule: () -> SchedulerState,
+    /** Whether something rings or sends cues within a margin in milliseconds. */
+    private val neededWithin: (Long) -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** Debug builds have another application id and signature than releases, which cannot replace them. */
@@ -90,7 +91,7 @@ class Updater(
         check.value.available?.let { install(it, force = false) }
     }
 
-    /** Unless [force] is set, refuses to replace the app while the schedule needs it. */
+    /** Unless [force] is set, refuses to replace the app while it is needed. */
     suspend fun install(release: Release, force: Boolean) {
         if (!begin(UpdateStatus.Downloading(0, release.apkSize, null))) return
         val failure = withContext(Dispatchers.IO) { downloadAndCommit(release, force) }
@@ -99,7 +100,7 @@ class Updater(
 
     /** Returns why the installation could not be handed to the system, if it could not. */
     private fun downloadAndCommit(release: Release, force: Boolean): InstallFailure? {
-        if (!force && schedule().needsAppSoon(clock())) return InstallFailure.ALARM_SOON
+        if (!force && neededWithin(INSTALL_MARGIN)) return InstallFailure.ALARM_SOON
         val installer = context.packageManager.packageInstaller
         // Left by a download the process did not survive, or by a confirmation the user walked away from.
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -113,7 +114,7 @@ class Updater(
                     session.fsync(output)
                 }
                 // The alarm may have come closer during the download.
-                if (!force && schedule().needsAppSoon(clock())) {
+                if (!force && neededWithin(INSTALL_MARGIN)) {
                     InstallFailure.ALARM_SOON
                 } else {
                     _status.value = UpdateStatus.Installing
@@ -203,11 +204,10 @@ class Updater(
         const val LATEST_RELEASE_URL = "https://api.github.com/repos/Valtrius/prelude-alarm/releases/latest"
         const val CHECK_INTERVAL = 24 * 60 * 60_000L
         const val TIMEOUT = 15_000
+        const val INSTALL_MARGIN = 5 * 60_000L
     }
 }
 
 /** Replacing the app kills it for a few seconds, which delays whatever it is doing or about to do. */
-fun SchedulerState.needsAppSoon(now: Long): Boolean =
-    rings.isNotEmpty() || (occurrences.map { it.alarmTime } + jobs.map { it.nextAttemptAt }).any { it - now < INSTALL_MARGIN }
-
-private const val INSTALL_MARGIN = 5 * 60_000L
+fun SchedulerState.needsAppWithin(margin: Long, now: Long): Boolean =
+    rings.isNotEmpty() || (occurrences.map { it.alarmTime } + jobs.map { it.nextAttemptAt }).any { it - now < margin }

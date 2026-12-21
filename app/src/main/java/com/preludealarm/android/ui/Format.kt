@@ -2,6 +2,7 @@ package com.preludealarm.android.ui
 
 import android.content.Context
 import android.text.format.DateFormat
+import android.text.format.DateUtils
 import com.preludealarm.android.R
 import java.time.DayOfWeek
 import java.time.Instant
@@ -65,5 +66,16 @@ fun formatDuration(context: Context, minutes: Int): String {
     }
 }
 
-fun formatSeconds(context: Context, seconds: Int): String =
-    if (seconds < 60) context.getString(R.string.duration_seconds, seconds) else formatDuration(context, seconds / 60)
+fun formatSeconds(context: Context, seconds: Int): String {
+    val rest = seconds % 60
+    return listOfNotNull(
+        if (seconds >= 60) formatDuration(context, seconds / 60) else null,
+        if (rest > 0 || seconds == 0) context.getString(R.string.duration_seconds, rest) else null,
+    ).joinToString(" ")
+}
+
+/** A countdown such as "04:59", rounded up so it reaches zero when it ends, then negative. */
+fun formatRemaining(millis: Long): String {
+    val seconds = -Math.floorDiv(-millis, 1000L)
+    return if (seconds < 0) "\u2212" + DateUtils.formatElapsedTime(-seconds) else DateUtils.formatElapsedTime(seconds)
+}
