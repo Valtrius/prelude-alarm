@@ -53,6 +53,18 @@ import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.update.UpdateStatus
 import com.preludealarm.android.update.Updater
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Dialpad
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.vector.ImageVector
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,16 +88,22 @@ fun SettingsScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionTitle(stringResource(R.string.input))
+            SectionTitle(Icons.Outlined.TouchApp, stringResource(R.string.input))
             Choice(
                 title = stringResource(R.string.time_entry),
-                options = listOf(TimeEntry.DIAL to stringResource(R.string.dial), TimeEntry.KEYPAD to stringResource(R.string.keypad)),
+                options = listOf(
+                    Option(TimeEntry.DIAL, Icons.Outlined.Schedule, stringResource(R.string.dial)),
+                    Option(TimeEntry.KEYPAD, Icons.Outlined.Dialpad, stringResource(R.string.keypad)),
+                ),
                 selected = settings.timeEntry,
                 onSelect = { mode -> update { it.copy(timeEntry = mode) } },
             )
             Choice(
                 title = stringResource(R.string.keypad),
-                options = listOf(KeypadKind.APP to stringResource(R.string.keypad_app), KeypadKind.SYSTEM to stringResource(R.string.keypad_system)),
+                options = listOf(
+                    Option(KeypadKind.APP, Icons.Outlined.Dialpad, stringResource(R.string.keypad_app)),
+                    Option(KeypadKind.SYSTEM, Icons.Outlined.Keyboard, stringResource(R.string.keypad_system)),
+                ),
                 selected = settings.keypad,
                 onSelect = { kind -> update { it.copy(keypad = kind) } },
             )
@@ -97,9 +115,10 @@ fun SettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(title: String, action: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+private fun SectionTitle(icon: ImageVector, title: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
         action()
     }
 }
@@ -115,7 +134,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
-    SectionTitle(stringResource(R.string.home_assistant)) {
+    SectionTitle(Icons.Outlined.Home, stringResource(R.string.home_assistant)) {
         IconButton(onClick = { showHelp = true }) {
             Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.ha_help_title))
         }
@@ -129,6 +148,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
                 update { it.copy(host = host) }
             },
             label = { Text(stringResource(R.string.address)) },
+            leadingIcon = { Icon(Icons.Outlined.Dns, contentDescription = null) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             modifier = Modifier.weight(1f),
@@ -153,6 +173,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
             update { it.copy(username = value) }
         },
         label = { Text(stringResource(R.string.username)) },
+        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
@@ -164,6 +185,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
             update { it.copy(password = value) }
         },
         label = { Text(stringResource(R.string.password)) },
+        leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
         singleLine = true,
         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -185,6 +207,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
             update { it.copy(device = device) }
         },
         label = { Text(stringResource(R.string.device_name)) },
+        leadingIcon = { Icon(Icons.Outlined.Smartphone, contentDescription = null) },
         singleLine = true,
         isError = !deviceValid,
         supportingText = {
@@ -201,17 +224,20 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
     if (showHelp) HomeAssistantHelpDialog(onDismiss = { showHelp = false })
 }
 
+private class Option<T>(val value: T, val icon: ImageVector, val label: String)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+private fun <T> Choice(title: String, options: List<Option<T>>, selected: T, onSelect: (T) -> Unit) {
     Text(title, style = MaterialTheme.typography.bodyLarge)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (option, label) ->
+        options.forEachIndexed { index, option ->
             SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
+                selected = option.value == selected,
+                onClick = { onSelect(option.value) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { Text(label) }
+                icon = { Icon(option.icon, contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize)) },
+            ) { Text(option.label) }
         }
     }
 }
@@ -221,7 +247,7 @@ private fun UpdateSection(updater: Updater, onCheck: () -> Unit) {
     val check by updater.check.collectAsStateWithLifecycle()
     val status by updater.status.collectAsStateWithLifecycle()
 
-    SectionTitle(stringResource(R.string.updates))
+    SectionTitle(Icons.Outlined.SystemUpdate, stringResource(R.string.updates))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyLarge)

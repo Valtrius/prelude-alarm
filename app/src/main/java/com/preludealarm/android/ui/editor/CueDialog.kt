@@ -5,13 +5,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import com.preludealarm.android.mqtt.cueTopic
 import com.preludealarm.android.ui.AutomationDialog
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +41,7 @@ import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.CueProblem
 import com.preludealarm.android.model.cueProblems
 import kotlin.math.abs
+import com.preludealarm.android.ui.IconText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,9 +121,7 @@ fun CueDialog(
                     enabled = name.isNotEmpty() && CueProblem.INVALID_NAME !in problems,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
                 ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.ha_automation))
+                    IconText(Icons.Outlined.ContentCopy, stringResource(R.string.ha_automation))
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

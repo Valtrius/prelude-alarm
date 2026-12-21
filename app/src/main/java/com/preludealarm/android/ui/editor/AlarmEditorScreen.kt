@@ -107,6 +107,23 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material.icons.outlined.Timelapse
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.preludealarm.android.ui.IconText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -158,12 +175,13 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                 value = alarm.label,
                 onValueChange = { label -> vm.update { it.copy(label = label) } },
                 label = { Text(stringResource(R.string.label)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             DayPicker(alarm.days, onChange = { days -> vm.update { it.copy(days = days, resumeOn = if (days.isEmpty()) null else it.resumeOn) } })
 
-            SwitchItem(stringResource(R.string.silent), stringResource(R.string.silent_supporting), alarm.silent) { silent -> vm.update { it.copy(silent = silent) } }
+            SwitchItem(Icons.Outlined.NotificationsOff, stringResource(R.string.silent), stringResource(R.string.silent_supporting), alarm.silent) { silent -> vm.update { it.copy(silent = silent) } }
             if (!alarm.silent) RingingSettings(alarm, vm::update)
 
             if (alarm.repeats) {
@@ -173,9 +191,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
 
             SectionHeader(stringResource(R.string.cues)) {
                 TextButton(onClick = { dialog = EditorDialog.EditCue(null) }) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text(stringResource(R.string.add))
+                    IconText(Icons.Filled.Add, stringResource(R.string.add))
                 }
             }
             alarm.cues.sortedWith(compareBy({ it.anchor }, { it.offsetMinutes })).forEach { cue ->
@@ -298,17 +314,18 @@ private fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
         ListItem(
             headlineContent = { Text(stringResource(R.string.sound)) },
             supportingContent = { Text(alarm.soundTitle ?: stringResource(R.string.default_alarm_sound)) },
+            leadingContent = { Icon(Icons.Outlined.MusicNote, contentDescription = null) },
             modifier = Modifier.clickable { soundMenu = true },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         )
         // The menu opens from its parent's bounds: this empty one keeps it at the end of the row.
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp)) {
             DropdownMenu(expanded = soundMenu, onDismissRequest = { soundMenu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.default_alarm_sound)) }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.default_alarm_sound)) }, leadingIcon = { Icon(Icons.Outlined.Alarm, contentDescription = null) }, onClick = {
                     soundMenu = false
                     update { it.copy(soundUri = null, soundTitle = null) }
                 })
-                DropdownMenuItem(text = { Text(stringResource(R.string.ringtone)) }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.ringtone)) }, leadingIcon = { Icon(Icons.Outlined.NotificationsActive, contentDescription = null) }, onClick = {
                     soundMenu = false
                     ringtonePicker.launch(
                         Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
@@ -318,20 +335,21 @@ private fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
                             .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, alarm.soundUri?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
                     )
                 })
-                DropdownMenuItem(text = { Text(stringResource(R.string.audio_file)) }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.audio_file)) }, leadingIcon = { Icon(Icons.Outlined.AudioFile, contentDescription = null) }, onClick = {
                     soundMenu = false
                     filePicker.launch(arrayOf("audio/*"))
                 })
             }
         }
     }
-    SwitchItem(stringResource(R.string.vibrate), null, alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
+    SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), null, alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
     val off = stringResource(R.string.off)
     val minutes = stringResource(R.string.minutes_unit)
     val minutePresets = listOf(1, 5, 10, 15, 20, 30)
     ChoiceItems(
         listOf(
             Choice(
+                icon = Icons.AutoMirrored.Outlined.VolumeUp,
                 title = stringResource(R.string.fade_in),
                 value = alarm.fadeInSeconds,
                 presets = listOf(0, 10, 30, 60, 120, 300),
@@ -339,6 +357,7 @@ private fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
                 onChange = { seconds -> update { it.copy(fadeInSeconds = seconds) } },
             ),
             Choice(
+                icon = Icons.Outlined.Snooze,
                 title = stringResource(R.string.snooze_length),
                 value = alarm.snoozeMinutes,
                 presets = minutePresets,
@@ -347,6 +366,7 @@ private fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
                 onChange = { length -> update { it.copy(snoozeMinutes = length) } },
             ),
             Choice(
+                icon = Icons.Outlined.Timelapse,
                 title = stringResource(R.string.ring_for),
                 value = alarm.ringMinutes,
                 presets = minutePresets,
@@ -366,6 +386,7 @@ private fun PauseSection(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () ->
         ListItem(
             headlineContent = { Text(stringResource(R.string.skipped)) },
             supportingContent = { NextAlarmText(vm.nextOccurrence()) },
+            leadingContent = { Icon(Icons.Outlined.EventBusy, contentDescription = null) },
             trailingContent = { TextButton(onClick = { vm.resumeOn(null) }) { Text(stringResource(R.string.cancel_skip)) } },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         )
@@ -374,9 +395,9 @@ private fun PauseSection(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () ->
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OutlinedButton(onClick = { vm.resumeOn(vm.resumeAfterSkipping(1)) }) { Text(stringResource(R.string.skip_next)) }
-        OutlinedButton(onClick = onSkipSeveral) { Text(stringResource(R.string.skip_several)) }
-        OutlinedButton(onClick = onSkipUntil) { Text(stringResource(R.string.skip_until)) }
+        OutlinedButton(onClick = { vm.resumeOn(vm.resumeAfterSkipping(1)) }) { IconText(Icons.Filled.SkipNext, stringResource(R.string.skip_next)) }
+        OutlinedButton(onClick = onSkipSeveral) { IconText(Icons.Filled.FastForward, stringResource(R.string.skip_several)) }
+        OutlinedButton(onClick = onSkipUntil) { IconText(Icons.Outlined.Event, stringResource(R.string.skip_until)) }
     }
 }
 
@@ -410,6 +431,7 @@ private fun CueItem(cue: Cue, error: String?, onClick: () -> Unit, onSend: () ->
                 color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
+        leadingContent = { Icon(Icons.Outlined.Sensors, contentDescription = null) },
         trailingContent = {
             IconButton(onClick = onSend) { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.send_now)) }
         },
@@ -431,10 +453,11 @@ private fun SectionHeader(title: String, action: @Composable () -> Unit = {}) {
 }
 
 @Composable
-private fun SwitchItem(title: String, supporting: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchItem(icon: ImageVector, title: String, supporting: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
+        leadingContent = { Icon(icon, contentDescription = null) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
         modifier = Modifier.clickable { onChange(!checked) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
@@ -443,6 +466,7 @@ private fun SwitchItem(title: String, supporting: String?, checked: Boolean, onC
 
 /** A number picked among presets. With a [unit], chips show bare numbers next to it. */
 private class Choice(
+    val icon: ImageVector,
     val title: String,
     val value: Int,
     presets: List<Int>,
@@ -482,10 +506,11 @@ private fun ChoiceItems(choices: List<Choice>) {
 @Composable
 private fun ChipsChoiceItem(choice: Choice) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row {
-            Text(choice.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).alignByBaseline())
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(choice.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(choice.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (choice.unit != null) {
-                Text(choice.unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+                Text(choice.unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
@@ -517,6 +542,7 @@ private fun MenuChoiceItem(choice: Choice) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(choice.title) },
+        leadingContent = { Icon(choice.icon, contentDescription = null) },
         trailingContent = {
             Box {
                 Text(choice.format(choice.value), style = MaterialTheme.typography.bodyLarge)

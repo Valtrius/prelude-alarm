@@ -28,6 +28,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.app
 import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.ui.formatDateTime
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Science
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,14 +53,15 @@ fun LogScreen(onBack: () -> Unit) {
         }
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
             items(entries) { entry ->
-                val (label, color) = when (entry.outcome) {
-                    Outcome.PUBLISHED -> stringResource(R.string.outcome_published) to MaterialTheme.colorScheme.primary
-                    Outcome.DROPPED -> stringResource(R.string.outcome_dropped) to MaterialTheme.colorScheme.error
-                    Outcome.TEST -> stringResource(R.string.outcome_test) to MaterialTheme.colorScheme.onSurfaceVariant
+                val (icon, label, color) = when (entry.outcome) {
+                    Outcome.PUBLISHED -> Triple(Icons.Outlined.CheckCircle, stringResource(R.string.outcome_published), MaterialTheme.colorScheme.primary)
+                    Outcome.DROPPED -> Triple(Icons.Outlined.ErrorOutline, stringResource(R.string.outcome_dropped), MaterialTheme.colorScheme.error)
+                    Outcome.TEST -> Triple(Icons.Outlined.Science, stringResource(R.string.outcome_test), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ListItem(
                     headlineContent = { Text(entry.topic) },
                     supportingContent = { Text(formatDateTime(context, entry.at)) },
+                    leadingContent = { Icon(icon, contentDescription = null, tint = color) },
                     trailingContent = { Text(label, style = MaterialTheme.typography.labelLarge, color = color) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 )

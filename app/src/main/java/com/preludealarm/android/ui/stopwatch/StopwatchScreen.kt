@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -33,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -50,6 +57,7 @@ import com.preludealarm.android.R
 import com.preludealarm.android.app
 import com.preludealarm.android.stopwatch.Stopwatch
 import com.preludealarm.android.stopwatch.StopwatchState
+import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.SettingsAction
 import com.preludealarm.android.ui.formatElapsed
 import com.preludealarm.android.ui.rememberTimeSinceBoot
@@ -167,27 +175,29 @@ private fun Actions(state: StopwatchState, stopwatch: Stopwatch) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             state.running -> {
-                SecondaryAction(stringResource(R.string.lap)) { scope.launch { stopwatch.lap() } }
-                PrimaryAction(stringResource(R.string.pause)) { scope.launch { stopwatch.pause() } }
+                SecondaryAction(Icons.Outlined.Flag, stringResource(R.string.lap)) { scope.launch { stopwatch.lap() } }
+                PrimaryAction(Icons.Filled.Pause, stringResource(R.string.pause)) { scope.launch { stopwatch.pause() } }
             }
             state.pausedElapsed > 0 -> {
-                SecondaryAction(stringResource(R.string.reset)) { scope.launch { stopwatch.reset() } }
-                PrimaryAction(stringResource(R.string.resume)) { scope.launch { stopwatch.start() } }
+                SecondaryAction(Icons.Filled.RestartAlt, stringResource(R.string.reset)) { scope.launch { stopwatch.reset() } }
+                PrimaryAction(Icons.Filled.PlayArrow, stringResource(R.string.resume)) { scope.launch { stopwatch.start() } }
             }
-            else -> PrimaryAction(stringResource(R.string.start)) { scope.launch { stopwatch.start() } }
+            else -> PrimaryAction(Icons.Filled.PlayArrow, stringResource(R.string.start)) { scope.launch { stopwatch.start() } }
         }
     }
 }
 
 @Composable
-private fun RowScope.PrimaryAction(text: String, onClick: () -> Unit) {
-    Button(onClick, Modifier.weight(1f).height(64.dp)) { Text(text, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+private fun RowScope.PrimaryAction(icon: ImageVector, text: String, onClick: () -> Unit) {
+    Button(onClick, Modifier.weight(1f).height(64.dp), contentPadding = ActionPadding) { IconText(icon, text, MaterialTheme.typography.titleLarge, 24.dp) }
 }
 
 @Composable
-private fun RowScope.SecondaryAction(text: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick, Modifier.weight(1f).height(64.dp)) { Text(text, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+private fun RowScope.SecondaryAction(icon: ImageVector, text: String, onClick: () -> Unit) {
+    FilledTonalButton(onClick, Modifier.weight(1f).height(64.dp), contentPadding = ActionPadding) { IconText(icon, text, MaterialTheme.typography.titleLarge, 24.dp) }
 }
+
+private val ActionPadding = PaddingValues(horizontal = 12.dp)
 
 private const val REFRESH_MILLIS = 30L
 
