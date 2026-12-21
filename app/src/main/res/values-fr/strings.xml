@@ -164,6 +164,9 @@
     <string name="back">Retour</string>
 
     <string name="updates">Mises à jour</string>
+    <string name="update_channel">Canal</string>
+    <string name="channel_stable">Stable</string>
+    <string name="channel_beta">Bêta</string>
     <string name="version">Version %s</string>
     <string name="check_for_updates">Rechercher</string>
     <string name="update_checking">Recherche…</string>

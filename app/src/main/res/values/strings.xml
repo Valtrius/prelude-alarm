@@ -166,6 +166,9 @@
     <string name="back">Back</string>
 
     <string name="updates">Updates</string>
+    <string name="update_channel">Channel</string>
+    <string name="channel_stable">Stable</string>
+    <string name="channel_beta">Beta</string>
     <string name="version">Version %s</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="update_checking">Checking…</string>

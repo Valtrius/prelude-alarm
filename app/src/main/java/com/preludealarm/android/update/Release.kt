@@ -17,8 +17,16 @@ data class Release(
         private val JSON = Json { ignoreUnknownKeys = true }
 
         /** Reads a release of the GitHub API, and throws when it has no APK or no digest to check it against. */
-        fun parse(json: String): Release {
-            val release = JSON.decodeFromString<GitHubRelease>(json)
+        fun parse(json: String): Release = from(JSON.decodeFromString<GitHubRelease>(json))
+
+        /** Reads the newest usable release of a list of the GitHub API, whose order is not the one of the versions. */
+        fun parseNewest(json: String): Release =
+            JSON.decodeFromString<List<GitHubRelease>>(json)
+                .mapNotNull { release -> runCatching { from(release).let { it to Version(it.version) } }.getOrNull() }
+                .maxBy { (_, version) -> version }
+                .first
+
+        private fun from(release: GitHubRelease): Release {
             val apk = release.assets.first { it.name.endsWith(".apk") }
             return Release(
                 version = release.tagName,
@@ -31,14 +39,28 @@ data class Release(
     }
 }
 
-/** Whether the stable version [candidate] should replace [current], which may be a pre-release. */
-fun isNewer(candidate: String, current: String): Boolean {
-    val order = compareValuesBy(numbers(candidate), numbers(current), { it[0] }, { it[1] }, { it[2] })
-    return order > 0 || (order == 0 && '-' in current && '-' !in candidate)
-}
+fun isNewer(candidate: String, current: String): Boolean = Version(candidate) > Version(current)
 
-private fun numbers(version: String): List<Int> =
-    version.substringBefore('+').substringBefore('-').split('.').map(String::toInt).also { require(it.size == 3) { "Not a version: $version" } }
+/** Orders versions like semver, except that rc10 comes after rc2. */
+private class Version(name: String) : Comparable<Version> {
+    private val numbers = name.substringBefore('+').substringBefore('-').split('.').map(String::toInt).also { require(it.size == 3) { "Not a version: $name" } }
+    private val preRelease = name.substringBefore('+').substringAfter('-', "").let { suffix -> DIGITS_OR_NOT.findAll(suffix).map { it.value }.toList() }
+
+    override fun compareTo(other: Version): Int {
+        numbers.zip(other.numbers) { a, b -> a.compareTo(b) }.firstOrNull { it != 0 }?.let { return it }
+        if (preRelease.isEmpty() || other.preRelease.isEmpty()) return other.preRelease.size.compareTo(preRelease.size)
+        return preRelease.zip(other.preRelease, ::comparePart).firstOrNull { it != 0 } ?: preRelease.size.compareTo(other.preRelease.size)
+    }
+
+    private fun comparePart(a: String, b: String): Int {
+        val (left, right) = a.toBigIntegerOrNull() to b.toBigIntegerOrNull()
+        return if (left != null && right != null) left.compareTo(right) else a.compareTo(b)
+    }
+
+    private companion object {
+        val DIGITS_OR_NOT = Regex("\\d+|\\D+")
+    }
+}
 
 @Serializable
 private data class GitHubRelease(
