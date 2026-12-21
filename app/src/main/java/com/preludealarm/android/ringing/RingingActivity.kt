@@ -42,6 +42,7 @@ import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.theme.Coral
 import com.preludealarm.android.ui.theme.Cream
 import com.preludealarm.android.ui.theme.PreludeTheme
+import com.preludealarm.android.ui.rememberCurrentTime
 import com.preludealarm.android.ui.rememberTimeSinceBoot
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
@@ -66,13 +67,17 @@ class RingingActivity : ComponentActivity() {
                 val ringing = current
                 LaunchedEffect(ringing == null) { if (ringing == null) finish() }
                 BackHandler { }
+                val now = rememberCurrentTime()
                 if (ringing != null) {
                     RingingContent(
                         time = when (ringing) {
-                            is Ringing.OfAlarm -> formatTime(LocalContext.current, ringing.alarm.hour, ringing.alarm.minute)
+                            is Ringing.OfAlarm -> formatTime(LocalContext.current, now)
                             is Ringing.OfTimer -> formatRemaining(ringing.timer.remaining(rememberTimeSinceBoot(ticking = true)))
                         },
-                        label = if (ringing is Ringing.OfTimer) ringing.label.ifBlank { stringResource(R.string.timer) } else ringing.label,
+                        label = when (ringing) {
+                            is Ringing.OfAlarm -> alarmLabel(ringing, now)
+                            is Ringing.OfTimer -> ringing.label.ifBlank { stringResource(R.string.timer) }
+                        },
                         actions = ringing.actions,
                         onAction = { action -> lifecycleScope.launch { perform(action, ringing.id.of) } },
                     )
@@ -88,6 +93,15 @@ class RingingActivity : ComponentActivity() {
         RingingAction.RESTART -> app.timers.restart(id)
         RingingAction.STOP -> app.timers.remove(id)
     }
+}
+
+/** Also tells the alarm time once it is no longer the current time, such as after a snooze. */
+@Composable
+private fun alarmLabel(ringing: Ringing.OfAlarm, now: Long): String {
+    val context = LocalContext.current
+    val alarmTime = formatTime(context, ringing.alarm.hour, ringing.alarm.minute)
+    if (alarmTime == formatTime(context, now)) return ringing.label
+    return ringing.label.ifBlank { stringResource(R.string.alarm) } + " · " + alarmTime
 }
 
 private val Maroon = Color(0xFF6B1510)
