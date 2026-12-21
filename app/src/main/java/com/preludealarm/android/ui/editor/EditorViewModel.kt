@@ -79,12 +79,11 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
 
     fun resumeOn(date: LocalDate?) = update { it.copy(resumeOn = date) }
 
-    fun save(onSaved: () -> Unit) {
+    fun save(onSaved: (Long) -> Unit) {
         if (leaving) return
         leaving = true
         viewModelScope.launch {
-            scheduler.save(toSave)
-            onSaved()
+            onSaved(scheduler.save(toSave))
         }
     }
 

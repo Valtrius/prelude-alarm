@@ -89,7 +89,7 @@ object Notifications {
             .setOngoing(true)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
-        ringing?.actions?.forEach { action -> intent(context, action, ringing.id.of)?.let { builder.addAction(0, context.getString(action.label), it) } }
+        ringing?.actions?.forEach { action -> intent(context, action, ringing.id.of)?.let { builder.addAction(0, ringing.name(action, context), it) } }
         return builder.build()
     }
 
