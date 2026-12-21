@@ -1,7 +1,8 @@
 package com.preludealarm.android
 
 import android.app.Activity
-import android.content.pm.ActivityInfo
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.core.os.bundleOf
 import androidx.core.view.WindowCompat
@@ -63,20 +64,20 @@ class ReadmeScreenshots {
             compose.onNodeWithText("Work", substring = true).performClick()
             compose.onNodeWithText("coffee").performScrollTo()
             screenshot("alarm")
+            compose.onNodeWithText("The alarm rings").performClick()
+            screenshot("ringing-options")
+            compose.onNodeWithText("The alarm rings").performClick()
 
             compose.onNodeWithText("heating").performClick()
+            compose.waitForIdle()
+            // The sheet opens in a window of its own, which brings the bars back.
+            scenario.onActivity { WindowInspector.getGlobalWindowViews().forEach { it.windowInsetsController?.hide(WindowInsets.Type.systemBars()) } }
             screenshot("cue")
         }
 
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity -> showRinging(activity) }
             screenshot("ringing")
-
-            // Turning the screen recreates the activity, so its content is set again.
-            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-            instrumentation.waitForIdleSync()
-            scenario.onActivity { activity -> showRinging(activity) }
-            screenshot("ringing-landscape")
         }
     }
 
