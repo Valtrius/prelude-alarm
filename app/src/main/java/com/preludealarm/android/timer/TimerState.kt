@@ -16,6 +16,8 @@ data class Timer(
     /** What progress is measured against: the duration and the minutes added to it. */
     val length: Long = duration,
 ) {
+    val asRecent: RecentTimer get() = RecentTimer(duration, label)
+
     /** Negative once the timer has ended. */
     fun remaining(now: Long): Long = if (phase == TimerPhase.PAUSED) pausedRemaining else endsAt - now
 }
@@ -38,6 +40,10 @@ data class TimerState(
     /** Wall time of the [boot] the timers' times are measured from. */
     val bootedAt: Long = 0,
 ) {
+    /** The [pinned] and [recents] that are not among [timers] already. */
+    val idlePinned: List<RecentTimer> get() = pinned - timers.map { it.asRecent }.toSet()
+    val idleRecents: List<RecentTimer> get() = recents - timers.map { it.asRecent }.toSet()
+
     /** The timer to show as ringing, the first that ended. */
     val ringing: Timer? get() = timers.filter { it.phase == TimerPhase.RINGING }.minByOrNull { it.endsAt }
 
@@ -104,7 +110,7 @@ data class TimerState(
 
     fun rename(id: Long, label: String): TimerState {
         val timer = timers.firstOrNull { it.id == id } ?: return this
-        val old = RecentTimer(timer.duration, timer.label)
+        val old = timer.asRecent
         val new = old.copy(label = label)
         val renamed = change(id) { it.copy(label = label) }
         return when (old) {

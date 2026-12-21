@@ -44,7 +44,8 @@
     <string name="rename">Renommer</string>
     <string name="pin">Épingler</string>
     <string name="unpin">Désépingler</string>
-    <string name="pinned">Épinglé</string>
+    <string name="pinned">Épinglés</string>
+    <string name="recent">Récents</string>
     <string name="hours_symbol">h</string>
     <string name="minutes_symbol">m</string>
     <string name="seconds_symbol">s</string>

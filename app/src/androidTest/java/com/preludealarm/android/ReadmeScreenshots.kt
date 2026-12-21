@@ -20,6 +20,7 @@ import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.ringing.RingingAction
 import com.preludealarm.android.ringing.RingingContent
+import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.ui.MainActivity
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.theme.PreludeTheme
@@ -106,9 +107,14 @@ class ReadmeScreenshots {
     }
 
     private suspend fun seedTimers() {
+        listOf(RecentTimer(45 * 60_000L, "Laundry"), RecentTimer(20 * 60_000L), RecentTimer(4 * 60_000L, "Tea")).forEachIndexed { index, timer ->
+            app.timers.start(timer.duration, timer.label)
+            app.timers.remove(index + 1L)
+        }
+        app.timers.pin(RecentTimer(4 * 60_000L, "Tea"))
         app.timers.start(25 * 60_000L, "Bread")
         app.timers.start(9 * 60_000L, "Pasta")
-        app.timers.pause(2)
+        app.timers.pause(5)
     }
 
     private fun showRinging(activity: ComponentActivity) {

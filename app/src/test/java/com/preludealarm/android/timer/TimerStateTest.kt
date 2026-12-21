@@ -100,6 +100,18 @@ class TimerStateTest {
     }
 
     @Test
+    fun `a pinned or recent timer is idle unless it is among the timers`() {
+        val tea = RecentTimer(5 * MINUTE, "Tea")
+        val egg = RecentTimer(MINUTE, "Egg")
+        val both = running.pin(tea).start(MINUTE, "Egg", start)
+        assertEquals(emptyList<RecentTimer>(), both.idlePinned + both.idleRecents)
+
+        val stopped = both.remove(1).remove(2)
+        assertEquals(listOf(tea), stopped.idlePinned)
+        assertEquals(listOf(egg), stopped.idleRecents)
+    }
+
+    @Test
     fun `renaming a timer renames its pinned one in place`() {
         val egg = RecentTimer(5 * MINUTE, "Egg")
         val pinned = running.pin(RecentTimer(5 * MINUTE, "Tea")).pin(egg)
