@@ -46,11 +46,14 @@ class CueSender(private val app: PreludeApp, private val publisher: MqttPublishe
             app.scheduler.logTest(topic)
             return null
         }
-        return when (val error = result.error) {
-            is ConnectionRefused -> SendFailure.refused(error.code)
-            is MqttException, null -> SendFailure.UNEXPECTED
-            else -> SendFailure.UNREACHABLE
-        }
+        return result.error?.let(SendFailure::of) ?: SendFailure.UNEXPECTED
+    }
+
+    /** Connects to the broker of [settings], which may not be saved yet, and returns why it failed if it did. */
+    suspend fun testConnection(settings: Settings): SendFailure? {
+        if (!settings.isConnectionConfigured) return SendFailure.NOT_CONFIGURED
+        val result = withContext(Dispatchers.IO) { publisher.publish(settings.broker, clientId(settings), emptyList()) }
+        return result.error?.let(SendFailure::of)
     }
 
     private fun configuredSettings(): Settings? = app.settings.state.value.takeIf { it.isConnectionConfigured }
@@ -69,8 +72,14 @@ enum class SendFailure(@StringRes val message: Int) {
     NOT_AUTHORIZED(R.string.error_not_authorized);
 
     companion object {
+        fun of(error: Exception): SendFailure = when (error) {
+            is ConnectionRefused -> refused(error.code)
+            is MqttException -> UNEXPECTED
+            else -> UNREACHABLE
+        }
+
         /** Maps a CONNACK return code. */
-        fun refused(code: Int): SendFailure = when (code) {
+        private fun refused(code: Int): SendFailure = when (code) {
             1 -> PROTOCOL
             2 -> CLIENT_ID
             3 -> UNAVAILABLE

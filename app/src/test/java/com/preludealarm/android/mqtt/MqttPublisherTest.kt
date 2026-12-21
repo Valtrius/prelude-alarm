@@ -77,6 +77,15 @@ class MqttPublisherTest {
     }
 
     @Test
+    fun `only connects and disconnects without messages`() {
+        val received = CopyOnWriteArrayList<Received>()
+        val result = MqttPublisher().publish(Broker("127.0.0.1", broker(received = received).localPort, "", ""), "client", emptyList())
+        assertNull(result.error)
+        Thread.sleep(100)
+        assertEquals(listOf(0x10, 0xE0), received.map { it.type })
+    }
+
+    @Test
     fun `reports a refused connection`() {
         val server = broker(connectCode = 4, received = CopyOnWriteArrayList())
         val result = MqttPublisher().publish(Broker("127.0.0.1", server.localPort, "u", "p"), "client", listOf(MqttMessage("t", byteArrayOf())))

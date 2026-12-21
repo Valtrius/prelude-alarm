@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.app
+import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.settings.KeypadKind
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.settings.TimeEntry
@@ -231,12 +232,45 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
+    ConnectionTest(settings.copy(host = host, port = port.toIntOrNull() ?: 0, username = username, password = password, device = device))
     Text(
         stringResource(R.string.away_reminder),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (showHelp) HomeAssistantHelpDialog(onDismiss = { showHelp = false })
+}
+
+private sealed interface ConnectionStatus {
+    data object Testing : ConnectionStatus
+    data object Connected : ConnectionStatus
+    data class Failed(val reason: SendFailure) : ConnectionStatus
+}
+
+/** Tests the connection of [settings] as typed. Changing it clears the result. */
+@Composable
+private fun ConnectionTest(settings: Settings) {
+    val sender = LocalContext.current.app.cueSender
+    val scope = rememberCoroutineScope()
+    var status by remember(settings.broker, settings.device) { mutableStateOf<ConnectionStatus?>(null) }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val colors = MaterialTheme.colorScheme
+        val (text, color) = when (val current = status) {
+            ConnectionStatus.Testing -> stringResource(R.string.connecting) to colors.onSurfaceVariant
+            ConnectionStatus.Connected -> stringResource(R.string.connected) to colors.primary
+            is ConnectionStatus.Failed -> stringResource(R.string.not_connected, stringResource(current.reason.message)) to colors.error
+            null -> "" to colors.onSurfaceVariant
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
+        OutlinedButton(
+            onClick = {
+                status = ConnectionStatus.Testing
+                scope.launch { status = sender.testConnection(settings)?.let(ConnectionStatus::Failed) ?: ConnectionStatus.Connected }
+            },
+            enabled = status != ConnectionStatus.Testing,
+        ) { Text(stringResource(R.string.test_connection)) }
+    }
 }
 
 private class Option<T>(val value: T, val icon: ImageVector, val label: String)
