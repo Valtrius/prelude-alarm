@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
@@ -33,25 +34,23 @@ class PreludeApp : Application() {
     /** Everything lives in device-protected storage, so alarms ring and cues are sent after a reboot before the first unlock. */
     private val deviceStorage by lazy { createDeviceProtectedStorageContext().filesDir }
 
-    val publishLog by lazy {
-        JsonFileStore(File(deviceStorage, "log.json"), ListSerializer(LogEntry.serializer())) { emptyList() }
-    }
+    val publishLog by lazy { store("log.json", ListSerializer(LogEntry.serializer())) { emptyList() } }
 
     val scheduler by lazy {
         Scheduler(
             context = this,
-            store = JsonFileStore(File(deviceStorage, "scheduler.json"), SchedulerState.serializer()) { SchedulerState() },
+            store = store("scheduler.json", SchedulerState.serializer()) { SchedulerState() },
             log = publishLog,
             device = { settings.state.value.device },
         )
     }
 
     val timers by lazy {
-        Timers(this, JsonFileStore(File(deviceStorage, "timers.json"), TimerState.serializer()) { TimerState() })
+        Timers(this, store("timers.json", TimerState.serializer()) { TimerState() })
     }
 
     val stopwatch by lazy {
-        Stopwatch(this, JsonFileStore(File(deviceStorage, "stopwatch.json"), StopwatchState.serializer()) { StopwatchState() })
+        Stopwatch(this, store("stopwatch.json", StopwatchState.serializer()) { StopwatchState() })
     }
 
     val cueSender by lazy { CueSender(this) }
@@ -59,7 +58,7 @@ class PreludeApp : Application() {
     val updater by lazy {
         Updater(
             context = this,
-            store = JsonFileStore(File(deviceStorage, "update.json"), UpdateCheck.serializer()) { UpdateCheck() },
+            store = store("update.json", UpdateCheck.serializer()) { UpdateCheck() },
             neededWithin = { margin ->
                 scheduler.state.value.needsAppWithin(margin, System.currentTimeMillis()) ||
                     timers.state.value.needsAppWithin(margin, SystemClock.elapsedRealtime())
@@ -68,10 +67,13 @@ class PreludeApp : Application() {
     }
 
     val settings by lazy {
-        JsonFileStore(File(deviceStorage, "settings.json"), Settings.serializer()) {
+        store("settings.json", Settings.serializer()) {
             Settings(device = Settings.deviceFrom(AndroidSettings.Global.getString(contentResolver, AndroidSettings.Global.DEVICE_NAME) ?: Build.MODEL))
         }
     }
+
+    private fun <T> store(name: String, serializer: KSerializer<T>, default: () -> T) =
+        JsonFileStore(File(deviceStorage, name), serializer, onUnsaved = { Notifications.unsaved(this) }, default)
 
     override fun onCreate() {
         super.onCreate()
