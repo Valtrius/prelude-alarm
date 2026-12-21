@@ -30,7 +30,8 @@ class RingingService : LifecycleService() {
             .apply { acquire(2 * 60 * 60_000L) }
         // Must come before following the state, which may stop the service at once.
         enterForeground()
-        lifecycleScope.launch { app.ringing.collect(::follow) }
+        // Not the collected value: onStartCommand may already have followed a newer one, which must not be stopped.
+        lifecycleScope.launch { app.ringing.collect { follow(app.ringingNow) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
