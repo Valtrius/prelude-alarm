@@ -108,23 +108,13 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private sealed interface EditorDialog {
-    data object Time : EditorDialog
-    data object Discard : EditorDialog
-    data object Delete : EditorDialog
-    data object CuesSkipped : EditorDialog
-    data object SkipSeveral : EditorDialog
-    data object SkipUntil : EditorDialog
-    data class EditCue(val cue: Cue?) : EditorDialog
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
     val context = LocalContext.current
     val vm: EditorViewModel = viewModel(key = "editor-$alarmId") { EditorViewModel(context.app, alarmId) }
     val alarm = vm.draft
-    var dialog by remember { mutableStateOf<EditorDialog?>(if (vm.isNew) EditorDialog.Time else null) }
+    var dialog by vm::dialog
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
