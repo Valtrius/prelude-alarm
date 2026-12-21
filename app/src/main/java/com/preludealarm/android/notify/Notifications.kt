@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.SystemClock
+import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
@@ -75,18 +76,18 @@ object Notifications {
             .build()
 
     fun ringingTimer(context: Context, timer: Timer): Notification =
-        ringing(context, context.getString(R.string.timer_finished), timer.label)
+        ringing(context, context.getString(R.string.timer_finished), timer.label, R.drawable.ic_timer)
             .addAction(0, context.getString(R.string.add_minute), TimerReceiver.intent(context, TimerReceiver.ACTION_ADD_MINUTE, timer.id))
             .addAction(0, context.getString(R.string.stop), TimerReceiver.intent(context, TimerReceiver.ACTION_REMOVE, timer.id))
             .build()
 
-    private fun ringing(context: Context, title: String, text: String?): NotificationCompat.Builder {
+    private fun ringing(context: Context, title: String, text: String?, @DrawableRes icon: Int = R.drawable.ic_notification): NotificationCompat.Builder {
         val fullScreen = PendingIntent.getActivity(
             context, 0, Intent(context, RingingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, CHANNEL_RINGING)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(icon)
             .setContentTitle(title)
             .setContentText(text?.ifBlank { null })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -194,7 +195,7 @@ object Notifications {
     /** Reports a timer that stopped ringing on its own. */
     fun timerFinished(context: Context, timer: Timer) {
         val id = FINISHED_TIMER_BASE + timer.id.toInt()
-        notifyProblem(context, id, context.getString(R.string.timer_finished), timer.label.ifBlank { null }, MainActivity.showTimers(context))
+        notifyProblem(context, id, context.getString(R.string.timer_finished), timer.label.ifBlank { null }, R.drawable.ic_timer, MainActivity.showTimers(context))
     }
 
     fun cancelTimerFinished(context: Context, timer: Timer) {
@@ -236,9 +237,16 @@ object Notifications {
         manager.notify(ID_UPDATE, notification)
     }
 
-    private fun notifyProblem(context: Context, id: Int, title: String, text: String?, open: PendingIntent = openApp(context)) {
+    private fun notifyProblem(
+        context: Context,
+        id: Int,
+        title: String,
+        text: String?,
+        @DrawableRes icon: Int = R.drawable.ic_notification,
+        open: PendingIntent = openApp(context),
+    ) {
         val notification = NotificationCompat.Builder(context, CHANNEL_PROBLEMS)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(icon)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)

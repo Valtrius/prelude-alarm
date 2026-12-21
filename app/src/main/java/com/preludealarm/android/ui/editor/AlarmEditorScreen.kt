@@ -112,13 +112,13 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.Vibration
@@ -431,7 +431,7 @@ private fun CueItem(cue: Cue, error: String?, onClick: () -> Unit, onSend: () ->
                 color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        leadingContent = { Icon(if (cue.anchor == Anchor.DISMISSAL) Icons.Outlined.AlarmOff else Icons.Outlined.Alarm, contentDescription = null) },
+        leadingContent = { Icon(Icons.Outlined.Sensors, contentDescription = null) },
         trailingContent = {
             IconButton(onClick = onSend) { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.send_now)) }
         },
