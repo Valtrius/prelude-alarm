@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 
 /** Offers the new version of the app, when there is one. */
 @Composable
-fun UpdateCard(includeSkipped: Boolean) {
+fun UpdateCard(includeSkipped: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val app = context.app
     val check by app.updater.check.collectAsStateWithLifecycle()
@@ -44,7 +44,7 @@ fun UpdateCard(includeSkipped: Boolean) {
     val release = (if (includeSkipped) check.available else check.offered)?.takeIf { app.updater.enabled } ?: return
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
