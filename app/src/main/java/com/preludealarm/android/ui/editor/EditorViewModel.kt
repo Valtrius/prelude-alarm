@@ -14,6 +14,16 @@ import com.preludealarm.android.model.isValid
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+sealed interface EditorDialog {
+    data object Time : EditorDialog
+    data object Discard : EditorDialog
+    data object Delete : EditorDialog
+    data object CuesSkipped : EditorDialog
+    data object SkipSeveral : EditorDialog
+    data object SkipUntil : EditorDialog
+    data class EditCue(val cue: Cue?) : EditorDialog
+}
+
 class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() {
     private val scheduler = app.scheduler
     val isNew = alarmId == 0L
@@ -21,6 +31,9 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
 
     var draft by mutableStateOf(original)
         private set
+
+    /** Kept here with the draft so that recreating the screen neither closes nor reopens a dialog. */
+    var dialog by mutableStateOf<EditorDialog?>(if (isNew) EditorDialog.Time else null)
 
     val isDirty: Boolean get() = isNew || draft != original
     val canSave: Boolean get() = draft.isValid()
