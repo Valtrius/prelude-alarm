@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import com.preludealarm.android.R
+import java.text.DecimalFormatSymbols
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -72,6 +73,12 @@ fun formatSeconds(context: Context, seconds: Int): String {
         if (seconds >= 60) formatDuration(context, seconds / 60) else null,
         if (rest > 0 || seconds == 0) context.getString(R.string.duration_seconds, rest) else null,
     ).joinToString(" ")
+}
+
+/** Such as "01:02.45". */
+fun formatElapsed(millis: Long): String {
+    val separator = DecimalFormatSymbols.getInstance().decimalSeparator
+    return DateUtils.formatElapsedTime(millis / 1000) + separator + String.format(Locale.getDefault(), "%02d", millis % 1000 / 10)
 }
 
 /** A countdown such as "04:59", rounded up so it reaches zero when it ends, then negative. */

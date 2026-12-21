@@ -19,11 +19,14 @@ import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.ringing.RingingActivity
 import com.preludealarm.android.schedule.AlarmReceiver
+import com.preludealarm.android.stopwatch.StopwatchReceiver
+import com.preludealarm.android.stopwatch.StopwatchState
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerPhase
 import com.preludealarm.android.timer.TimerReceiver
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.ui.MainActivity
+import com.preludealarm.android.ui.formatElapsed
 import com.preludealarm.android.ui.formatRemaining
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.update.Release
@@ -33,6 +36,7 @@ object Notifications {
     private const val CHANNEL_RINGING = "ringing"
     private const val CHANNEL_SNOOZED = "snoozed"
     private const val CHANNEL_TIMERS = "timers"
+    private const val CHANNEL_STOPWATCH = "stopwatch"
     private const val CHANNEL_DELIVERY = "delivery"
     private const val CHANNEL_PROBLEMS = "problems"
     private const val CHANNEL_UPDATES = "updates"
@@ -40,6 +44,7 @@ object Notifications {
     const val ID_RINGING = 1
     const val ID_DELIVERY = 2
     private const val ID_UPDATE = 3
+    private const val ID_STOPWATCH = 4
     private const val SNOOZED_BASE = 10_000
     private const val MISSED_BASE = 20_000
     private const val TIMER_BASE = 30_000
@@ -53,6 +58,7 @@ object Notifications {
             },
             NotificationChannel(CHANNEL_SNOOZED, context.getString(R.string.channel_snoozed), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_TIMERS, context.getString(R.string.channel_timers), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_STOPWATCH, context.getString(R.string.stopwatch), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_DELIVERY, context.getString(R.string.channel_delivery), NotificationManager.IMPORTANCE_MIN),
             NotificationChannel(CHANNEL_PROBLEMS, context.getString(R.string.channel_problems), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.updates), NotificationManager.IMPORTANCE_LOW),
@@ -137,7 +143,7 @@ object Notifications {
         if (timer.phase == TimerPhase.PAUSED) {
             builder
                 .setShowWhen(false)
-                .setContentText(context.getString(R.string.timer_paused, formatRemaining(timer.pausedRemaining)))
+                .setContentText(context.getString(R.string.paused_at, formatRemaining(timer.pausedRemaining)))
                 .addAction(0, context.getString(R.string.resume), action(TimerReceiver.ACTION_RESUME))
                 .addAction(0, context.getString(R.string.stop), action(TimerReceiver.ACTION_REMOVE))
         } else {
@@ -150,6 +156,39 @@ object Notifications {
                 .addAction(0, context.getString(R.string.add_minute), action(TimerReceiver.ACTION_ADD_MINUTE))
         }
         return builder.build()
+    }
+
+    /** Shows the stopwatch unless it is reset. */
+    fun syncStopwatch(context: Context, state: StopwatchState) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val elapsed = state.elapsed(SystemClock.elapsedRealtime())
+        if (!state.running && elapsed == 0L) {
+            manager.cancel(ID_STOPWATCH)
+            return
+        }
+        fun action(name: String) = StopwatchReceiver.intent(context, name)
+        val builder = NotificationCompat.Builder(context, CHANNEL_STOPWATCH)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.stopwatch))
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(MainActivity.showStopwatch(context))
+        if (state.running) {
+            builder
+                .setContentText(if (state.laps.isEmpty()) null else context.getString(R.string.lap_number, state.laps.size + 1))
+                .setWhen(System.currentTimeMillis() - elapsed)
+                .setUsesChronometer(true)
+                .setRequestPromotedOngoing(true)
+                .addAction(0, context.getString(R.string.pause), action(StopwatchReceiver.ACTION_PAUSE))
+                .addAction(0, context.getString(R.string.lap), action(StopwatchReceiver.ACTION_LAP))
+        } else {
+            builder
+                .setShowWhen(false)
+                .setContentText(context.getString(R.string.paused_at, formatElapsed(elapsed)))
+                .addAction(0, context.getString(R.string.resume), action(StopwatchReceiver.ACTION_START))
+                .addAction(0, context.getString(R.string.reset), action(StopwatchReceiver.ACTION_RESET))
+        }
+        manager.notify(ID_STOPWATCH, builder.build())
     }
 
     /** Reports a timer that stopped ringing on its own. */

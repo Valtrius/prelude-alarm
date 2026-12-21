@@ -69,6 +69,11 @@
             android:exported="false" />
 
         <receiver
+            android:name=".stopwatch.StopwatchReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".update.InstallReceiver"
             android:exported="false" />
 

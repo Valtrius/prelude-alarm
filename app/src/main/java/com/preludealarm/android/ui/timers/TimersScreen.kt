@@ -1,6 +1,5 @@
 package com.preludealarm.android.ui.timers
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,7 +40,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,19 +56,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.preludealarm.android.R
 import com.preludealarm.android.app
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerPhase
 import com.preludealarm.android.timer.Timers
+import com.preludealarm.android.ui.SettingsAction
 import com.preludealarm.android.ui.formatRemaining
 import com.preludealarm.android.ui.formatSeconds
+import com.preludealarm.android.ui.rememberTimeSinceBoot
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,11 +127,6 @@ fun TimersScreen(onSettings: () -> Unit) {
             },
         )
     }
-}
-
-@Composable
-internal fun SettingsAction(onSettings: () -> Unit) {
-    IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings)) }
 }
 
 @Composable
@@ -249,23 +239,3 @@ private fun NameDialog(name: String, onDismiss: () -> Unit, onConfirm: (String) 
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-/** Time since boot, refreshed while [ticking] and visible. */
-@Composable
-fun rememberTimeSinceBoot(ticking: Boolean): Long {
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(ticking, lifecycle) {
-        if (ticking) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    now = SystemClock.elapsedRealtime()
-                    delay(REFRESH_MILLIS)
-                }
-            }
-        }
-    }
-    return now
-}
-
-private const val REFRESH_MILLIS = 100L

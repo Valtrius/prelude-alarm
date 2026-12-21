@@ -54,8 +54,14 @@
     <string name="reset">Réinitialiser</string>
     <string name="stop">Arrêter</string>
     <string name="add_minute">+1 min</string>
-    <string name="timer_paused">En pause · %s</string>
+    <string name="paused_at">En pause · %s</string>
     <string name="timer_finished">Minuteur terminé</string>
+
+    <string name="stopwatch">Chronomètre</string>
+    <string name="lap">Tour</string>
+    <string name="fastest_lap">Le plus rapide</string>
+    <string name="slowest_lap">Le plus lent</string>
+    <string name="lap_number">Tour %d</string>
 
     <string name="edit_alarm">Modifier l\'alarme</string>
     <string name="close">Fermer</string>

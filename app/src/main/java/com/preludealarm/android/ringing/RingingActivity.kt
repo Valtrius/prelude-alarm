@@ -42,7 +42,7 @@ import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.theme.Coral
 import com.preludealarm.android.ui.theme.Cream
 import com.preludealarm.android.ui.theme.PreludeTheme
-import com.preludealarm.android.ui.timers.rememberTimeSinceBoot
+import com.preludealarm.android.ui.rememberTimeSinceBoot
 import kotlinx.coroutines.launch
 
 class RingingActivity : ComponentActivity() {

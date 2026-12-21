@@ -1,5 +1,6 @@
 package com.preludealarm.android.timer
 
+import com.preludealarm.android.clock.Moment
 import com.preludealarm.android.timer.TimerState.Companion.MINUTE
 import com.preludealarm.android.timer.TimerState.Companion.RING_LIMIT
 import org.junit.Assert.assertEquals

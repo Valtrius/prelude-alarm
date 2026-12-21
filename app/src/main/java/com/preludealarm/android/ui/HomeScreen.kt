@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,11 +34,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.preludealarm.android.R
 import com.preludealarm.android.ui.alarms.AlarmListScreen
+import com.preludealarm.android.ui.stopwatch.StopwatchScreen
 import com.preludealarm.android.ui.timers.TimersScreen
 
 enum class HomeTab(@StringRes val title: Int, val icon: ImageVector) {
     ALARMS(R.string.alarms, Icons.Outlined.Alarm),
     TIMERS(R.string.timer, Icons.Outlined.HourglassEmpty),
+    STOPWATCH(R.string.stopwatch, Icons.Outlined.Timer),
 }
 
 @Composable
@@ -82,9 +87,15 @@ fun HomeScreen(tab: HomeTab, onTab: (HomeTab) -> Unit, onEditAlarm: (Long) -> Un
                     when (tab) {
                         HomeTab.ALARMS -> AlarmListScreen(onEdit = onEditAlarm, onSettings = onSettings, onLog = onLog)
                         HomeTab.TIMERS -> TimersScreen(onSettings = onSettings)
+                        HomeTab.STOPWATCH -> StopwatchScreen(onSettings = onSettings)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun SettingsAction(onSettings: () -> Unit) {
+    IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings)) }
 }

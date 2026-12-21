@@ -3,8 +3,7 @@ package com.preludealarm.android.timer
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.content.Context
-import android.os.SystemClock
-import android.provider.Settings
+import com.preludealarm.android.clock.Moment
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingService
 import com.preludealarm.android.store.JsonFileStore
@@ -33,7 +32,7 @@ class Timers(private val context: Context, private val store: JsonFileStore<Time
     /** Runs to the end even if its caller is cancelled, such as the ringing screen closing on stop. */
     private suspend fun change(operation: TimerState.(Long) -> TimerState) = withContext(NonCancellable) {
         val (before, after) = store.updateAndGet { state ->
-            val moment = moment()
+            val moment = Moment.now(context)
             val next = state.catchUp(moment).operation(moment.sinceBoot)
             next to (state.finished to next.finished)
         }
@@ -55,10 +54,4 @@ class Timers(private val context: Context, private val store: JsonFileStore<Time
         Notifications.syncTimers(context, state)
         if (state.ringing != null) RingingService.start(context)
     }
-
-    private fun moment() = Moment(
-        sinceBoot = SystemClock.elapsedRealtime(),
-        wall = System.currentTimeMillis(),
-        boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
-    )
 }

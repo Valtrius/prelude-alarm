@@ -46,7 +46,7 @@ private object SettingsRoute
 private object LogRoute
 
 class MainActivity : ComponentActivity() {
-    private val timersRequested = Channel<Unit>(Channel.CONFLATED)
+    private val requestedTabs = Channel<HomeTab>(Channel.CONFLATED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,8 +56,8 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 var tab by rememberSaveable { mutableStateOf(HomeTab.ALARMS) }
                 LaunchedEffect(Unit) {
-                    for (request in timersRequested) {
-                        tab = HomeTab.TIMERS
+                    for (requested in requestedTabs) {
+                        tab = requested
                         // Leaving the editor would lose its changes.
                         if (navController.currentDestination?.hasRoute<EditorRoute>() != true) navController.popBackStack<HomeRoute>(inclusive = false)
                     }
@@ -114,18 +114,22 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent) {
         when (intent.action) {
             ACTION_INSTALL_UPDATE -> app.scope.launch { app.updater.installAvailable() }
-            ACTION_SHOW_TIMERS -> timersRequested.trySend(Unit)
+            ACTION_SHOW_TIMERS -> requestedTabs.trySend(HomeTab.TIMERS)
+            ACTION_SHOW_STOPWATCH -> requestedTabs.trySend(HomeTab.STOPWATCH)
         }
     }
 
     companion object {
         private const val ACTION_INSTALL_UPDATE = "com.preludealarm.android.INSTALL_UPDATE"
         private const val ACTION_SHOW_TIMERS = "com.preludealarm.android.SHOW_TIMERS"
+        private const val ACTION_SHOW_STOPWATCH = "com.preludealarm.android.SHOW_STOPWATCH"
 
         /** Goes through the activity so that the progress, and what Android asks to confirm, are visible. */
         fun installUpdate(context: Context): PendingIntent = open(context, ACTION_INSTALL_UPDATE)
 
         fun showTimers(context: Context): PendingIntent = open(context, ACTION_SHOW_TIMERS)
+
+        fun showStopwatch(context: Context): PendingIntent = open(context, ACTION_SHOW_STOPWATCH)
 
         private fun open(context: Context, action: String): PendingIntent = PendingIntent.getActivity(
             context, 0,
