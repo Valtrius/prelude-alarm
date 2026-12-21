@@ -24,6 +24,7 @@ class TimerReceiver : BroadcastReceiver() {
                     ACTION_RECONCILE -> timers.reconcile()
                     ACTION_PAUSE -> timers.pause(id)
                     ACTION_RESUME -> timers.resume(id)
+                    ACTION_RESTART -> timers.restart(id)
                     ACTION_ADD_MINUTE -> timers.addMinute(id)
                     ACTION_REMOVE -> timers.remove(id)
                 }
@@ -37,6 +38,7 @@ class TimerReceiver : BroadcastReceiver() {
         const val ACTION_RECONCILE = "com.preludealarm.android.TIMER_RECONCILE"
         const val ACTION_PAUSE = "com.preludealarm.android.TIMER_PAUSE"
         const val ACTION_RESUME = "com.preludealarm.android.TIMER_RESUME"
+        const val ACTION_RESTART = "com.preludealarm.android.TIMER_RESTART"
         const val ACTION_ADD_MINUTE = "com.preludealarm.android.TIMER_ADD_MINUTE"
         const val ACTION_REMOVE = "com.preludealarm.android.TIMER_REMOVE"
 

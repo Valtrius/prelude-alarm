@@ -78,6 +78,7 @@ object Notifications {
     fun ringingTimer(context: Context, timer: Timer): Notification =
         ringing(context, context.getString(R.string.timer_finished), timer.label, R.drawable.ic_timer)
             .addAction(0, context.getString(R.string.add_minute), TimerReceiver.intent(context, TimerReceiver.ACTION_ADD_MINUTE, timer.id))
+            .addAction(0, context.getString(R.string.restart), TimerReceiver.intent(context, TimerReceiver.ACTION_RESTART, timer.id))
             .addAction(0, context.getString(R.string.stop), TimerReceiver.intent(context, TimerReceiver.ACTION_REMOVE, timer.id))
             .build()
 

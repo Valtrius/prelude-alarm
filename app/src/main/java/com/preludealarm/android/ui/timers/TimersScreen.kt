@@ -3,16 +3,21 @@ package com.preludealarm.android.ui.timers
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -22,9 +27,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Edit
@@ -53,20 +60,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.R
 import com.preludealarm.android.app
@@ -119,6 +138,12 @@ fun TimersScreen(onSettings: () -> Unit) {
         app.scope.launch { if (pinned) app.timers.pin(recent) else app.timers.unpin(recent) }
         Unit
     }
+    val scope = rememberCoroutineScope()
+    val idlePinned by rememberUpdatedState(state.idlePinned)
+    val pinnedOrder = remember(list) {
+        PinnedOrder(list, scope, saved = { idlePinned }, save = { order -> app.scope.launch { app.timers.arrangePinned(order) } })
+    }
+    LaunchedEffect(state.pinned) { pinnedOrder.onSaved() }
     val now = rememberTimeSinceBoot(ticking = state.timers.any { it.phase != TimerPhase.PAUSED })
     Scaffold(
         topBar = {
@@ -150,8 +175,8 @@ fun TimersScreen(onSettings: () -> Unit) {
                 app.scope.launch { app.timers.start(recent.duration, recent.label) }
                 Unit
             }
-            idleTimers(R.string.pinned, state.idlePinned, pinned = true, start, setPinned)
-            idleTimers(R.string.recent, state.idleRecents, pinned = false, start, setPinned)
+            idleTimers(R.string.pinned, pinnedOrder.timers, pinnedOrder, start, setPinned)
+            idleTimers(R.string.recent, state.idleRecents, null, start, setPinned)
         }
     }
 
@@ -170,7 +195,8 @@ fun TimersScreen(onSettings: () -> Unit) {
 private fun LazyListScope.idleTimers(
     @StringRes title: Int,
     timers: List<RecentTimer>,
-    pinned: Boolean,
+    /** Null for the timers that are not pinned. */
+    order: PinnedOrder?,
     onStart: (RecentTimer) -> Unit,
     onPin: (RecentTimer, Boolean) -> Unit,
 ) {
@@ -183,31 +209,101 @@ private fun LazyListScope.idleTimers(
             modifier = Modifier.animateItem().padding(start = 4.dp, top = 12.dp),
         )
     }
-    items(timers, key = { "${it.duration} ${it.label}" }) { recent ->
-        IdleTimerCard(recent, pinned, onStart = { onStart(recent) }, onPin = { onPin(recent, it) }, modifier = Modifier.animateItem())
+    items(timers, key = { it.key }) { recent ->
+        val dragged = order?.isDragged(recent) == true
+        IdleTimerCard(
+            recent,
+            pinned = order != null,
+            order = order.takeIf { timers.size > 1 },
+            onStart = { onStart(recent) },
+            onPin = { onPin(recent, it) },
+            modifier = if (dragged) Modifier.zIndex(1f).graphicsLayer { translationY = order.offset() } else Modifier.animateItem(),
+        )
     }
 }
 
 /** A timer to start again with one tap. */
 @Composable
-private fun IdleTimerCard(recent: RecentTimer, pinned: Boolean, onStart: () -> Unit, onPin: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun IdleTimerCard(
+    recent: RecentTimer,
+    pinned: Boolean,
+    /** Null when there is nothing to reorder it with. */
+    order: PinnedOrder?,
+    onStart: () -> Unit,
+    onPin: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
+    val dragged = order?.isDragged(recent) == true
+    val container = when {
+        // In the dark theme the shadow does not show.
+        dragged -> colors.surfaceContainerHigh
+        pinned -> colors.surfaceContainerLowest
+        else -> colors.surfaceContainer
+    }
     val content = if (pinned) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.7f)
     val duration = formatSeconds(LocalContext.current, (recent.duration / 1000).toInt())
     Card(
         onClick = onStart,
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (pinned) colors.surfaceContainerLowest else colors.surfaceContainer, contentColor = content),
+        modifier = modifier.fillMaxWidth().then(if (order != null) Modifier.moveActions(recent, order) else Modifier),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dragged) 8.dp else 0.dp),
     ) {
-        Row(
-            Modifier.heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.start))
-            Text(duration, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1)
-            Text(recent.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).then(if (order != null) Modifier.dragToReorder(recent, order, afterLongPress = true) else Modifier).heightIn(min = 64.dp).padding(start = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.start))
+                Text(duration, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1)
+                Text(recent.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
             PinButton(pinned, onPin)
+            if (order != null) DragHandle(recent, order) else Spacer(Modifier.width(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun DragHandle(timer: RecentTimer, order: PinnedOrder) {
+    // Without its own taps, touching the handle would start the timer.
+    val taps = Modifier.pointerInput(Unit) { detectTapGestures { } }
+    Box(Modifier.size(48.dp).dragToReorder(timer, order, afterLongPress = false).then(taps), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.DragIndicator, contentDescription = null)
+    }
+}
+
+/** Reorders without dragging, for the accessibility services. */
+@Composable
+private fun Modifier.moveActions(timer: RecentTimer, order: PinnedOrder): Modifier {
+    val up = stringResource(R.string.move_up)
+    val down = stringResource(R.string.move_down)
+    val index = order.timers.indexOf(timer)
+    // Compose crashes when the order changes if the semantics of a card that left the screen read it.
+    val actions = listOfNotNull(
+        CustomAccessibilityAction(up) { order.move(timer, -1); true }.takeIf { index > 0 },
+        CustomAccessibilityAction(down) { order.move(timer, 1); true }.takeIf { index < order.timers.lastIndex },
+    )
+    return semantics { customActions = actions }
+}
+
+@Composable
+private fun Modifier.dragToReorder(timer: RecentTimer, order: PinnedOrder, afterLongPress: Boolean): Modifier {
+    val haptics = LocalHapticFeedback.current
+    return pointerInput(timer, order) {
+        val start = { _: Offset ->
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            order.start(timer)
+        }
+        val drag = { change: PointerInputChange, amount: Offset ->
+            change.consume()
+            order.drag(amount.y)
+        }
+        if (afterLongPress) {
+            detectDragGesturesAfterLongPress(start, order::drop, order::drop, drag)
+        } else {
+            detectDragGestures(start, order::drop, order::drop, drag)
         }
     }
 }
@@ -247,7 +343,11 @@ private fun TimerCard(
                 TimerName(timer, onRename)
             }
             PinButton(pinned, onPin)
-            if (!ended) {
+            if (ended) {
+                IconButton(onClick = { scope.launch { timers.restart(timer.id) } }) {
+                    Icon(Icons.Filled.Replay, contentDescription = stringResource(R.string.restart))
+                }
+            } else {
                 IconButton(onClick = { scope.launch { timers.remove(timer.id) } }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.delete_timer))
                 }

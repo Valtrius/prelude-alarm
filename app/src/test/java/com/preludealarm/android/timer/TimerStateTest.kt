@@ -112,10 +112,29 @@ class TimerStateTest {
     }
 
     @Test
+    fun `arranging the idle pinned timers leaves the others in place`() {
+        val tea = RecentTimer(5 * MINUTE, "Tea")
+        val (a, b, c) = listOf("A", "B", "C").map { RecentTimer(MINUTE, it) }
+        val state = running.pin(a).pin(tea).pin(b).pin(c)
+        assertEquals(listOf(a, b, c), state.idlePinned)
+        assertEquals(listOf(c, tea, a, b), state.arrangePinned(listOf(c, a, b)).pinned)
+        assertEquals(listOf(b, tea, a, c), state.arrangePinned(listOf(b, RecentTimer(1), a)).pinned)
+    }
+
+    @Test
+    fun `a timer that ended restarts for its whole duration`() {
+        val now = start + 6 * MINUTE
+        val restarted = running.addMinute(1, start).catchUp(moment(now)).restart(1, now)
+        assertEquals(5 * MINUTE, restarted.timers.single().remaining(now))
+        assertEquals(5 * MINUTE, restarted.timers.single().length)
+        assertEquals(null, restarted.ringing)
+    }
+
+    @Test
     fun `renaming a timer renames its pinned one in place`() {
         val egg = RecentTimer(5 * MINUTE, "Egg")
         val pinned = running.pin(RecentTimer(5 * MINUTE, "Tea")).pin(egg)
-        assertEquals(listOf(egg, RecentTimer(5 * MINUTE, "Green tea")), pinned.rename(1, "Green tea").pinned)
+        assertEquals(listOf(RecentTimer(5 * MINUTE, "Green tea"), egg), pinned.rename(1, "Green tea").pinned)
         assertEquals(listOf(egg), pinned.rename(1, "Egg").pinned)
     }
 
