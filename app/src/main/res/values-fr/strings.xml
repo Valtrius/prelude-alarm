@@ -146,6 +146,10 @@
     <string name="hide_password">Masquer le mot de passe</string>
     <string name="device_name">Nom de l\'appareil</string>
     <string name="topics_hint">Topics : prelude/%s/&lt;signal&gt;</string>
+    <string name="test_connection">Tester la connexion</string>
+    <string name="connecting">Connexion…</string>
+    <string name="connected">Connecté</string>
+    <string name="not_connected">Non connecté : %s</string>
     <string name="away_reminder">Les signaux partent aussi hors de la maison. Une automatisation prévue pour la maison seulement doit vérifier que le téléphone s\'y trouve.</string>
     <string name="ha_help_title">Connecter Home Assistant</string>
     <string-array name="ha_help_steps">
