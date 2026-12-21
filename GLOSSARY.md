@@ -37,6 +37,12 @@ A timer that stopped ringing on its own, without being stopped by the user.
 The duration and name of a timer started lately, offered to start it again. A pinned one stays until the user unpins it.
 _Avoid_: Preset, favorite
 
+## Ringing
+
+**Ringing**:
+The one occurrence or timer the phone sounds for at a given moment. It is a new one after a snooze or an added minute.
+_Avoid_: Alert
+
 ## Stopwatch
 
 **Lap**:
