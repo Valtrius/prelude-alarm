@@ -64,8 +64,9 @@
     <string name="audio_file">Fichier audio…</string>
     <string name="vibrate">Vibreur</string>
     <string name="fade_in">Montée progressive</string>
-    <string name="off">Désactivée</string>
+    <string name="off">Non</string>
     <string name="snooze_length">Répétition</string>
+    <string name="minutes_unit">min</string>
     <string name="ring_for">Durée de sonnerie</string>
     <string name="cue_at_alarm_time">À l\'heure de l\'alarme</string>
     <string name="cue_before_alarm_time">%s avant l\'heure de l\'alarme</string>

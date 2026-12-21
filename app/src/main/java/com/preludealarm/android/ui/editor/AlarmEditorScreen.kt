@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,16 +23,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -71,10 +75,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -299,35 +310,61 @@ private fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
             modifier = Modifier.clickable { soundMenu = true },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         )
-        DropdownMenu(expanded = soundMenu, onDismissRequest = { soundMenu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.default_alarm_sound)) }, onClick = {
-                soundMenu = false
-                update { it.copy(soundUri = null, soundTitle = null) }
-            })
-            DropdownMenuItem(text = { Text(stringResource(R.string.ringtone)) }, onClick = {
-                soundMenu = false
-                ringtonePicker.launch(
-                    Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, alarm.soundUri?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
-                )
-            })
-            DropdownMenuItem(text = { Text(stringResource(R.string.audio_file)) }, onClick = {
-                soundMenu = false
-                filePicker.launch(arrayOf("audio/*"))
-            })
+        // The menu opens from its parent's bounds: this empty one keeps it at the end of the row.
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp)) {
+            DropdownMenu(expanded = soundMenu, onDismissRequest = { soundMenu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.default_alarm_sound)) }, onClick = {
+                    soundMenu = false
+                    update { it.copy(soundUri = null, soundTitle = null) }
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.ringtone)) }, onClick = {
+                    soundMenu = false
+                    ringtonePicker.launch(
+                        Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, alarm.soundUri?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
+                    )
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.audio_file)) }, onClick = {
+                    soundMenu = false
+                    filePicker.launch(arrayOf("audio/*"))
+                })
+            }
         }
     }
     SwitchItem(stringResource(R.string.vibrate), null, alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
     val off = stringResource(R.string.off)
-    ChoiceItem(stringResource(R.string.fade_in), alarm.fadeInSeconds, listOf(0, 10, 30, 60, 120, 300), { if (it == 0) off else formatSeconds(context, it) }) { seconds ->
-        update { it.copy(fadeInSeconds = seconds) }
-    }
-    val duration = { minutes: Int -> formatDuration(context, minutes) }
-    ChoiceItem(stringResource(R.string.snooze_length), alarm.snoozeMinutes, listOf(1, 5, 10, 15, 20, 30), duration) { minutes -> update { it.copy(snoozeMinutes = minutes) } }
-    ChoiceItem(stringResource(R.string.ring_for), alarm.ringMinutes, listOf(1, 5, 10, 15, 20, 30), duration) { minutes -> update { it.copy(ringMinutes = minutes) } }
+    val minutes = stringResource(R.string.minutes_unit)
+    val minutePresets = listOf(1, 5, 10, 15, 20, 30)
+    ChoiceItems(
+        listOf(
+            Choice(
+                title = stringResource(R.string.fade_in),
+                value = alarm.fadeInSeconds,
+                presets = listOf(0, 10, 30, 60, 120, 300),
+                format = { if (it == 0) off else formatSeconds(context, it) },
+                onChange = { seconds -> update { it.copy(fadeInSeconds = seconds) } },
+            ),
+            Choice(
+                title = stringResource(R.string.snooze_length),
+                value = alarm.snoozeMinutes,
+                presets = minutePresets,
+                format = { formatDuration(context, it) },
+                unit = minutes,
+                onChange = { length -> update { it.copy(snoozeMinutes = length) } },
+            ),
+            Choice(
+                title = stringResource(R.string.ring_for),
+                value = alarm.ringMinutes,
+                presets = minutePresets,
+                format = { formatDuration(context, it) },
+                unit = minutes,
+                onChange = { length -> update { it.copy(ringMinutes = length) } },
+            ),
+        ),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -413,22 +450,101 @@ private fun SwitchItem(title: String, supporting: String?, checked: Boolean, onC
     )
 }
 
+/** A number picked among presets. With a [unit], chips show bare numbers next to it. */
+private class Choice(
+    val title: String,
+    val value: Int,
+    presets: List<Int>,
+    val format: (Int) -> String,
+    val unit: String? = null,
+    val onChange: (Int) -> Unit,
+) {
+    val options = if (value in presets) presets else (presets + value).sorted()
+
+    fun chipLabel(option: Int) = if (unit == null) format(option) else option.toString()
+}
+
+private val ChipSpacing = 6.dp
+private val ChipPadding = 4.dp
+private val MinChipWidth = 44.dp
+
+/** Shows every option as a chip when all the choices have room for it, and opens menus otherwise. */
 @Composable
-private fun <T> ChoiceItem(title: String, value: T, options: List<T>, format: (T) -> String, onChange: (T) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        ListItem(
-            headlineContent = { Text(title) },
-            trailingContent = { Text(format(value), style = MaterialTheme.typography.bodyLarge) },
-            modifier = Modifier.clickable { open = true },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-            (if (value in options) options else (options + value).sortedBy { it.toString().toIntOrNull() ?: 0 }).forEach { option ->
-                DropdownMenuItem(text = { Text(format(option)) }, onClick = { onChange(option); open = false })
+private fun ChoiceItems(choices: List<Choice>) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val rowWidth = maxWidth - 32.dp
+        val chipsFit = with(LocalDensity.current) {
+            choices.all { choice ->
+                val chipWidth = (rowWidth - ChipSpacing * (choice.options.size - 1)) / choice.options.size
+                val labelWidth = choice.options.maxOf { measurer.measure(choice.chipLabel(it), style, maxLines = 1).size.width }.toDp()
+                chipWidth >= maxOf(labelWidth + ChipPadding * 2, MinChipWidth)
+            }
+        }
+        Column {
+            choices.forEach { if (chipsFit) ChipsChoiceItem(it) else MenuChoiceItem(it) }
+        }
+    }
+}
+
+@Composable
+private fun ChipsChoiceItem(choice: Choice) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row {
+            Text(choice.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).alignByBaseline())
+            if (choice.unit != null) {
+                Text(choice.unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+            }
+        }
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
+            choice.options.forEach { option ->
+                val selected = option == choice.value
+                val description = choice.format(option)
+                Surface(
+                    selected = selected,
+                    onClick = { choice.onChange(option) },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).semantics {
+                        role = Role.RadioButton
+                        contentDescription = description
+                    },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(choice.chipLabel(option), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun MenuChoiceItem(choice: Choice) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(choice.title) },
+        trailingContent = {
+            Box {
+                Text(choice.format(choice.value), style = MaterialTheme.typography.bodyLarge)
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    choice.options.forEach { option ->
+                        val selected = option == choice.value
+                        DropdownMenuItem(
+                            text = { Text(choice.format(option)) },
+                            leadingIcon = { if (selected) Icon(Icons.Filled.Check, contentDescription = null) else Spacer(Modifier.size(24.dp)) },
+                            onClick = { choice.onChange(option); open = false },
+                            modifier = Modifier.semantics { this.selected = selected },
+                        )
+                    }
+                }
+            }
+        },
+        modifier = Modifier.clickable { open = true },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+    )
 }
 
 @Composable

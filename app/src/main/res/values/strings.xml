@@ -67,6 +67,7 @@
     <string name="fade_in">Fade in</string>
     <string name="off">Off</string>
     <string name="snooze_length">Snooze</string>
+    <string name="minutes_unit">min</string>
     <string name="ring_for">Ring for</string>
     <string name="cue_at_alarm_time">At alarm time</string>
     <string name="cue_before_alarm_time">%s before alarm time</string>
