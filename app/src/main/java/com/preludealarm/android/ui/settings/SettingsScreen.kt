@@ -50,6 +50,7 @@ import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.settings.TimeEntry
 import com.preludealarm.android.ui.HomeAssistantHelpDialog
 import com.preludealarm.android.ui.UpdateCard
+import com.preludealarm.android.update.UpdateChannel
 import com.preludealarm.android.update.UpdateStatus
 import com.preludealarm.android.update.Updater
 import kotlinx.coroutines.launch
@@ -60,9 +61,11 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -109,7 +112,11 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
 
             HomeAssistantSection(settings, ::update)
-            if (app.updater.enabled) UpdateSection(app.updater, onCheck = { app.scope.launch { app.updater.checkNow() } })
+            if (app.updater.enabled) UpdateSection(
+                app.updater,
+                onSwitch = { channel -> app.scope.launch { app.updater.switchTo(channel) } },
+                onCheck = { app.scope.launch { app.updater.checkNow() } },
+            )
         }
     }
 }
@@ -228,13 +235,14 @@ private class Option<T>(val value: T, val icon: ImageVector, val label: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Choice(title: String, options: List<Option<T>>, selected: T, onSelect: (T) -> Unit) {
+private fun <T> Choice(title: String, options: List<Option<T>>, selected: T, onSelect: (T) -> Unit, enabled: Boolean = true) {
     Text(title, style = MaterialTheme.typography.bodyLarge)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, option ->
             SegmentedButton(
                 selected = option.value == selected,
                 onClick = { onSelect(option.value) },
+                enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 icon = { Icon(option.icon, contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize)) },
             ) { Text(option.label) }
@@ -243,11 +251,21 @@ private fun <T> Choice(title: String, options: List<Option<T>>, selected: T, onS
 }
 
 @Composable
-private fun UpdateSection(updater: Updater, onCheck: () -> Unit) {
+private fun UpdateSection(updater: Updater, onSwitch: (UpdateChannel) -> Unit, onCheck: () -> Unit) {
     val check by updater.check.collectAsStateWithLifecycle()
     val status by updater.status.collectAsStateWithLifecycle()
 
     SectionTitle(Icons.Outlined.SystemUpdate, stringResource(R.string.updates))
+    Choice(
+        title = stringResource(R.string.update_channel),
+        options = listOf(
+            Option(UpdateChannel.STABLE, Icons.Outlined.Verified, stringResource(R.string.channel_stable)),
+            Option(UpdateChannel.BETA, Icons.Outlined.Science, stringResource(R.string.channel_beta)),
+        ),
+        selected = check.channel,
+        onSelect = onSwitch,
+        enabled = status !is UpdateStatus.Downloading && status != UpdateStatus.Installing,
+    )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyLarge)

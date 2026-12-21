@@ -104,6 +104,6 @@ Requires JDK 17 and the Android SDK.
 
 Before a release, `scripts/screenshots.sh` refreshes the screenshots above from a running emulator. It erases the debug app's data on it.
 
-Pushing a `1.2.3` tag builds a signed APK and publishes it as a GitHub release. The workflow needs the secrets `ANDROID_RELEASE_KEYSTORE_B64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` and `ANDROID_RELEASE_KEY_PASSWORD`.
+Pushing a `1.2.3` tag builds a signed APK and publishes it as a GitHub release. A `1.2.3-rc1` tag publishes a pre-release, which the app offers on its beta channel. The workflow needs the secrets `ANDROID_RELEASE_KEYSTORE_B64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` and `ANDROID_RELEASE_KEY_PASSWORD`.
 
 The domain vocabulary is described in [GLOSSARY.md](GLOSSARY.md).

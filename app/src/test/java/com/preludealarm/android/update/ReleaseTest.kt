@@ -30,6 +30,20 @@ class ReleaseTest {
     }
 
     @Test
+    fun `finds the newest usable release of a list`() {
+        fun release(version: String, digest: String = "\"sha256:ab12\"") =
+            """{"tag_name": "$version", "html_url": "https://github.com/notes", "assets": [
+              {"name": "a.apk", "browser_download_url": "https://github.com/apk", "size": 42, "digest": $digest}
+            ]}"""
+        fun newest(vararg releases: String) = Release.parseNewest(releases.joinToString(",", "[", "]")).version
+
+        assertEquals("1.3.0-rc2", newest(release("1.2.1"), release("1.3.0-rc2"), release("1.3.0-rc1"), release("1.2.0")))
+        assertEquals("1.3.0", newest(release("1.3.0-rc2"), release("1.3.0")))
+        assertEquals("1.2.0", newest(release("nightly"), release("1.3.0", digest = "null"), release("1.2.0")))
+        assertThrows(NoSuchElementException::class.java) { newest() }
+    }
+
+    @Test
     fun `compares versions by number`() {
         assertTrue(isNewer("0.10.0", "0.9.9"))
         assertTrue(isNewer("1.0.0", "0.10.0"))
@@ -40,6 +54,16 @@ class ReleaseTest {
     @Test
     fun `a stable version replaces its pre-releases only`() {
         assertTrue(isNewer("1.2.3", "1.2.3-rc1"))
+        assertFalse(isNewer("1.2.3-rc1", "1.2.3"))
         assertFalse(isNewer("1.2.3", "1.2.4-rc1"))
+    }
+
+    @Test
+    fun `compares pre-releases by number`() {
+        assertTrue(isNewer("1.2.3-rc2", "1.2.3-rc1"))
+        assertTrue(isNewer("1.2.3-rc10", "1.2.3-rc2"))
+        assertTrue(isNewer("1.2.3-rc1", "1.2.3-beta2"))
+        assertTrue(isNewer("1.2.4-rc1", "1.2.3"))
+        assertFalse(isNewer("1.2.3-rc1", "1.2.3-rc1"))
     }
 }

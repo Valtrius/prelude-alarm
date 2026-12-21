@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import com.preludealarm.android.BuildConfig
 import com.preludealarm.android.R
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.store.JsonFileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,20 @@ import java.net.URL
 import java.security.MessageDigest
 
 @Serializable
-data class UpdateCheck(val checkedAt: Long = 0, val latest: Release? = null, val skippedVersion: String? = null) {
+enum class UpdateChannel {
+    STABLE,
+
+    /** Offers the newest version, pre-release or not. */
+    BETA,
+}
+
+@Serializable
+data class UpdateCheck(
+    val checkedAt: Long = 0,
+    val latest: Release? = null,
+    val skippedVersion: String? = null,
+    val channel: UpdateChannel = UpdateChannel.STABLE,
+) {
     val available: Release? get() = latest?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
 
     /** What is available, unless the user chose to skip it. */
@@ -74,13 +88,23 @@ class Updater(
     suspend fun checkNow() {
         if (!begin(UpdateStatus.Checking)) return
         _status.value = try {
-            val latest = withContext(Dispatchers.IO) { Release.parse(fetchLatest()) }
-            store.update { it.copy(checkedAt = clock(), latest = latest) }
+            do {
+                val channel = store.state.value.channel
+                val latest = withContext(Dispatchers.IO) { fetchLatest(channel) }
+                // The user may have switched channels in the meantime.
+                val stored = store.updateAndGet { if (it.channel == channel) it.copy(checkedAt = clock(), latest = latest) to true else it to false }
+            } while (!stored)
             UpdateStatus.Idle
         } catch (e: Exception) {
             Log.w(TAG, "Update check failed", e)
             UpdateStatus.CheckFailed
         }
+    }
+
+    suspend fun switchTo(channel: UpdateChannel) {
+        store.update { if (it.channel == channel) it else it.copy(channel = channel, checkedAt = 0, latest = null) }
+        Notifications.syncUpdate(context, null)
+        checkNow()
     }
 
     suspend fun skip(version: String) = store.update { it.copy(skippedVersion = version) }
@@ -163,7 +187,12 @@ class Updater(
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
 
-    private fun fetchLatest(): String = open(LATEST_RELEASE_URL) { connection ->
+    private fun fetchLatest(channel: UpdateChannel): Release = when (channel) {
+        UpdateChannel.STABLE -> Release.parse(fetch("$RELEASES_URL/latest"))
+        UpdateChannel.BETA -> Release.parseNewest(fetch(RELEASES_URL))
+    }
+
+    private fun fetch(url: String): String = open(url) { connection ->
         connection.inputStream.use { it.readBytes().decodeToString() }
     }
 
@@ -201,7 +230,7 @@ class Updater(
 
     private companion object {
         const val TAG = "Updater"
-        const val LATEST_RELEASE_URL = "https://api.github.com/repos/Valtrius/prelude-alarm/releases/latest"
+        const val RELEASES_URL = "https://api.github.com/repos/Valtrius/prelude-alarm/releases"
         const val CHECK_INTERVAL = 24 * 60 * 60_000L
         const val TIMEOUT = 15_000
         const val INSTALL_MARGIN = 5 * 60_000L
