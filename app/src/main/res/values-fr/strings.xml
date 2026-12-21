@@ -134,6 +134,24 @@
     <string name="keypad">Clavier</string>
     <string name="back">Retour</string>
 
+    <string name="updates">Mises à jour</string>
+    <string name="version">Version %s</string>
+    <string name="check_for_updates">Rechercher</string>
+    <string name="update_checking">Recherche…</string>
+    <string name="update_check_failed">Impossible de rechercher les mises à jour</string>
+    <string name="up_to_date">À jour</string>
+    <string name="update_available">La version %s est disponible</string>
+    <string name="release_notes">Notes de version</string>
+    <string name="update">Mettre à jour</string>
+    <string name="skip_version">Passer cette version</string>
+    <string name="update_anyway">Forcer</string>
+    <string name="update_progress">%1$s / %2$s</string>
+    <string name="update_progress_speed">%1$s / %2$s · %3$s/s</string>
+    <string name="update_installing">Installation…</string>
+    <string name="update_error_alarm_soon">Une alarme ou un signal est en cours ou prévu dans les 5 minutes. Mettre à jour maintenant pourrait le retarder.</string>
+    <string name="update_error_download">Le téléchargement a échoué.</string>
+    <string name="update_error_install">Android a refusé l\'installation.</string>
+
     <string name="log_empty">Aucun envoi pour l\'instant</string>
     <string name="outcome_published">Publié</string>
     <string name="outcome_dropped">Abandonné</string>

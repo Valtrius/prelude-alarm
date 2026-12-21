@@ -31,7 +31,7 @@ Android alarm clock whose alarms can fire Home Assistant automations at offsets 
 
 ## Install
 
-Download the APK of the latest [release](../../releases) and open it on the phone (Android 13 or later).
+Download the APK of the latest [release](../../releases) and open it on the phone (Android 13 or later). The app then offers new releases as they come out.
 
 On first launch, allow what the alarm list asks for. Disabling battery optimization is what keeps cues on time while the phone sleeps.
 

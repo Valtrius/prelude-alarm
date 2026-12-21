@@ -20,15 +20,19 @@ import com.preludealarm.android.ringing.RingingActivity
 import com.preludealarm.android.schedule.AlarmReceiver
 import com.preludealarm.android.ui.MainActivity
 import com.preludealarm.android.ui.formatTime
+import com.preludealarm.android.update.Release
+import com.preludealarm.android.update.SkipReceiver
 
 object Notifications {
     private const val CHANNEL_RINGING = "ringing"
     private const val CHANNEL_SNOOZED = "snoozed"
     private const val CHANNEL_DELIVERY = "delivery"
     private const val CHANNEL_PROBLEMS = "problems"
+    private const val CHANNEL_UPDATES = "updates"
 
     const val ID_RINGING = 1
     const val ID_DELIVERY = 2
+    private const val ID_UPDATE = 3
     private const val SNOOZED_BASE = 10_000
     private const val MISSED_BASE = 20_000
 
@@ -41,6 +45,7 @@ object Notifications {
             NotificationChannel(CHANNEL_SNOOZED, context.getString(R.string.channel_snoozed), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_DELIVERY, context.getString(R.string.channel_delivery), NotificationManager.IMPORTANCE_MIN),
             NotificationChannel(CHANNEL_PROBLEMS, context.getString(R.string.channel_problems), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.updates), NotificationManager.IMPORTANCE_LOW),
         )
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(channels)
     }
@@ -108,6 +113,24 @@ object Notifications {
             context.getString(R.string.cue_not_delivered_text, job.cueName, job.alarmLabel)
         }
         notifyProblem(context, job.id.hashCode(), context.getString(R.string.cue_not_delivered), text)
+    }
+
+    /** Offers [release], or removes the notification when there is none to offer. */
+    fun syncUpdate(context: Context, release: Release?) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (release == null) {
+            manager.cancel(ID_UPDATE)
+            return
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.update_available, release.version))
+            .setSilent(true)
+            .setContentIntent(openApp(context))
+            .addAction(0, context.getString(R.string.update), MainActivity.installUpdate(context))
+            .addAction(0, context.getString(R.string.skip_version), SkipReceiver.intent(context, release.version))
+            .build()
+        manager.notify(ID_UPDATE, notification)
     }
 
     private fun notifyProblem(context: Context, id: Int, title: String, text: String?) {

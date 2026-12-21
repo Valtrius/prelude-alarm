@@ -1,5 +1,6 @@
 package com.preludealarm.android.ui.settings
 
+import com.preludealarm.android.BuildConfig
 import com.preludealarm.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -33,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +47,9 @@ import com.preludealarm.android.app
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.settings.TimeEntry
 import com.preludealarm.android.ui.HomeAssistantHelpDialog
+import com.preludealarm.android.ui.UpdateCard
+import com.preludealarm.android.update.UpdateStatus
+import com.preludealarm.android.update.Updater
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,7 +175,37 @@ fun SettingsScreen(onBack: () -> Unit) {
                     ) { Text(stringResource(if (mode == TimeEntry.DIAL) R.string.dial else R.string.keypad)) }
                 }
             }
+
+            if (app.updater.enabled) UpdateSection(app.updater, onCheck = { app.scope.launch { app.updater.checkNow() } })
         }
     }
     if (showHelp) HomeAssistantHelpDialog(onDismiss = { showHelp = false })
+}
+
+@Composable
+private fun UpdateSection(updater: Updater, onCheck: () -> Unit) {
+    val check by updater.check.collectAsStateWithLifecycle()
+    val status by updater.status.collectAsStateWithLifecycle()
+
+    Text(stringResource(R.string.updates), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyLarge)
+            val result = when {
+                status == UpdateStatus.Checking -> R.string.update_checking
+                status == UpdateStatus.CheckFailed -> R.string.update_check_failed
+                check.latest != null && check.available == null -> R.string.up_to_date
+                else -> null
+            }
+            if (result != null) {
+                Text(
+                    stringResource(result),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status == UpdateStatus.CheckFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        OutlinedButton(onClick = onCheck, enabled = !status.inProgress) { Text(stringResource(R.string.check_for_updates)) }
+    }
+    UpdateCard(includeSkipped = true)
 }

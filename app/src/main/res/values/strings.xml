@@ -135,6 +135,24 @@
     <string name="keypad">Keypad</string>
     <string name="back">Back</string>
 
+    <string name="updates">Updates</string>
+    <string name="version">Version %s</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="up_to_date">Up to date</string>
+    <string name="update_available">Version %s is available</string>
+    <string name="release_notes">Release notes</string>
+    <string name="update">Update</string>
+    <string name="skip_version">Skip this version</string>
+    <string name="update_anyway">Update anyway</string>
+    <string name="update_progress">%1$s / %2$s</string>
+    <string name="update_progress_speed">%1$s / %2$s · %3$s/s</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_error_alarm_soon">An alarm or a cue is in progress or due within 5 minutes. Updating now could delay it.</string>
+    <string name="update_error_download">The download failed.</string>
+    <string name="update_error_install">Android refused the installation.</string>
+
     <string name="log_empty">Nothing published yet</string>
     <string name="outcome_published">Published</string>
     <string name="outcome_dropped">Dropped</string>
