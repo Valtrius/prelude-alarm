@@ -113,7 +113,7 @@ class Planner(
     }
 
     /** The alarm time of an alarm's next occurrence has come. */
-    fun tick(state: SchedulerState, alarmId: Long, now: Long): Transition {
+    private fun tick(state: SchedulerState, alarmId: Long, now: Long): Transition {
         val occurrence = state.occurrence(alarmId)?.takeIf { it.alarmTime <= now + TOLERANCE } ?: return Transition(state)
         val alarm = state.alarm(alarmId)
             ?: return Transition(state.copy(occurrences = state.occurrences - occurrence))
@@ -145,7 +145,7 @@ class Planner(
         return state.copy(rings = state.rings.map { if (it == ring) ring.copy(state = RingState.SNOOZED, at = now + alarm.snoozeMinutes * MINUTE) else it })
     }
 
-    fun endSnooze(state: SchedulerState, alarmId: Long, now: Long): Transition {
+    private fun endSnooze(state: SchedulerState, alarmId: Long, now: Long): Transition {
         val ring = state.ring(alarmId)?.takeIf { it.state == RingState.SNOOZED && it.at <= now + TOLERANCE } ?: return Transition(state)
         val alarm = state.alarm(alarmId) ?: return Transition(state.copy(rings = state.rings - ring))
         val others = state.copy(rings = state.rings - ring)
@@ -176,10 +176,15 @@ class Planner(
         return Transition(state.copy(rings = state.rings - ring), listOf(SchedulerEvent.Missed(alarmId, label)))
     }
 
-    /** Catches up with alarm times and snooze ends that passed unnoticed, such as while the phone was off. */
+    /** Catches up with everything that came since the last change: alarm times, snooze ends, time zone and clock changes. */
     fun reconcile(state: SchedulerState, now: Long): Transition {
-        var transition = Transition(state)
-        state.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
+        // First, since an alarm time of the previous time zone may be past while the one of the current zone is still to come.
+        val planned = state.occurrences.filter { isOutdated(state, it, now) }.fold(state) { current, occurrence ->
+            val withoutItsCues = current.copy(jobs = current.jobs.filterNot { it.alarmId == occurrence.alarmId && it.occurrenceAlarmTime == occurrence.alarmTime })
+            replan(withoutItsCues, occurrence.alarmId, now)
+        }
+        var transition = Transition(planned)
+        planned.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
             transition = transition.then { tick(it, occurrence.alarmId, now) }
         }
         transition.state.rings.forEach { ring ->
@@ -194,12 +199,12 @@ class Planner(
         return transition
     }
 
-    /** Replans occurrences whose alarm time moved, after a time zone change. */
-    fun zoneChanged(state: SchedulerState, now: Long): SchedulerState =
-        state.occurrences.fold(state) { current, occurrence ->
-            val alarm = current.alarm(occurrence.alarmId) ?: return@fold current
-            if (alarmTimeOn(alarm, occurrence.date) == occurrence.alarmTime) current else replan(current, alarm.id, now)
-        }
+    /** True when the time zone moved its alarm time, or when the clock was set back before an earlier occurrence. */
+    private fun isOutdated(state: SchedulerState, occurrence: Occurrence, now: Long): Boolean {
+        val alarm = state.alarm(occurrence.alarmId) ?: return false
+        if (alarmTimeOn(alarm, occurrence.date) != occurrence.alarmTime) return true
+        return now < occurrence.plannedAt - CLOCK_CORRECTION && nextDate(alarm, now) != occurrence.date
+    }
 
     /**
      * Drops expired cues and returns the cues to publish now. Claimed cues are put off by [CLAIM_LEASE],
@@ -236,7 +241,7 @@ class Planner(
 
     private fun occurrence(alarm: Alarm, date: LocalDate, now: Long): Occurrence {
         val alarmTime = alarmTimeOn(alarm, date)
-        return Occurrence(alarm.id, date, alarmTime, cuesEnabled = occurrenceStart(alarm, alarmTime) > now)
+        return Occurrence(alarm.id, date, alarmTime, cuesEnabled = occurrenceStart(alarm, alarmTime) > now, plannedAt = now)
     }
 
     private fun SchedulerState.withOccurrence(alarm: Alarm, occurrence: Occurrence): SchedulerState {
@@ -265,6 +270,9 @@ class Planner(
 
         /** AlarmManager may deliver slightly early; within this margin an alarm time counts as come. */
         const val TOLERANCE = 2_000L
+
+        /** The clock being set back by less is a synchronization, which must not ring an alarm again. */
+        const val CLOCK_CORRECTION = MINUTE
 
         fun retryDelay(attempts: Int): Long = minOf(15_000L shl (attempts - 1).coerceIn(0, 2), 60_000L)
     }

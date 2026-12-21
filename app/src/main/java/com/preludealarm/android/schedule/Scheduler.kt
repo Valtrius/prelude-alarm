@@ -48,18 +48,11 @@ class Scheduler(
 
     suspend fun setPause(alarmId: Long, resumeOn: LocalDate?) = change { state, now -> Transition(setPause(state, alarmId, resumeOn, now)) to Unit }
 
-    suspend fun delete(alarmId: Long) {
-        change { state, _ -> Transition(delete(state, alarmId)) to Unit }
-        SystemAlarms.cancel(context, alarmId)
-    }
-
-    suspend fun tick(alarmId: Long) = change { state, now -> tick(state, alarmId, now) to Unit }
-    suspend fun endSnooze(alarmId: Long) = change { state, now -> endSnooze(state, alarmId, now) to Unit }
+    suspend fun delete(alarmId: Long) = change { state, _ -> Transition(delete(state, alarmId)) to Unit }
     suspend fun snooze(alarmId: Long) = change { state, now -> Transition(snooze(state, alarmId, now)) to Unit }
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
     suspend fun ringTimedOut(alarmId: Long, ringingSince: Long) = change { state, _ -> ringTimedOut(state, alarmId, ringingSince) to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
-    suspend fun zoneChanged() = change { state, now -> Transition(zoneChanged(state, now)) to Unit }
 
     suspend fun claimDue(): List<CueJob> = change { state, now -> claimDue(state, now) }
 
@@ -70,10 +63,9 @@ class Scheduler(
         log.update { it.plusRecent(listOf(LogEntry(clock(), topic, Outcome.TEST))) }
     }
 
-    /** Re-applies the current state to the system without changing it. */
-    suspend fun render() = renderMutex.withLock {
+    private suspend fun render(before: SchedulerState) = renderMutex.withLock {
         val state = store.state.value
-        SystemAlarms.sync(context, state, clock())
+        SystemAlarms.sync(context, before.wakeUps, state.wakeUps)
         Notifications.syncSnoozed(context, state)
         if (state.ringing != null) RingingService.start(context)
     }
@@ -85,13 +77,13 @@ class Scheduler(
     private suspend fun <R> change(operation: Planner.(SchedulerState, Long) -> Pair<Transition, R>): R = withContext(NonCancellable) {
         val now = clock()
         val planner = planner()
-        val (events, result) = store.updateAndGet { state ->
+        val (before, events, result) = store.updateAndGet { state ->
             val caughtUp = planner.reconcile(state, now)
             val (transition, result) = planner.operation(caughtUp.state, now)
-            transition.state to ((caughtUp.events + transition.events) to result)
+            transition.state to Triple(state, caughtUp.events + transition.events, result)
         }
         handle(events)
-        render()
+        render(before)
         result
     }
 
