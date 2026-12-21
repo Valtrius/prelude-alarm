@@ -2,15 +2,18 @@ package com.preludealarm.android.ui.timers
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,6 +38,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.PushPin
@@ -51,6 +56,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -139,9 +147,9 @@ fun TimersScreen(onSettings: () -> Unit) {
         Unit
     }
     val scope = rememberCoroutineScope()
-    val idlePinned by rememberUpdatedState(state.idlePinned)
+    val pinned by rememberUpdatedState(state.pinned)
     val pinnedOrder = remember(list) {
-        PinnedOrder(list, scope, saved = { idlePinned }, save = { order -> app.scope.launch { app.timers.arrangePinned(order) } })
+        PinnedOrder(list, scope, saved = { pinned }, save = { order -> app.scope.launch { app.timers.arrangePinned(order) } })
     }
     LaunchedEffect(state.pinned) { pinnedOrder.onSaved() }
     val now = rememberTimeSinceBoot(ticking = state.timers.any { it.phase != TimerPhase.PAUSED })
@@ -175,8 +183,26 @@ fun TimersScreen(onSettings: () -> Unit) {
                 app.scope.launch { app.timers.start(recent.duration, recent.label) }
                 Unit
             }
-            idleTimers(R.string.pinned, pinnedOrder.timers, pinnedOrder, start, setPinned)
-            idleTimers(R.string.recent, state.idleRecents, null, start, setPinned)
+            section(R.string.pinned, pinnedOrder.timers) { timer ->
+                val dragged = pinnedOrder.isDragged(timer)
+                RecentTimerCard(
+                    timer,
+                    pinned = true,
+                    order = pinnedOrder.takeIf { state.pinned.size > 1 },
+                    onStart = { start(timer) },
+                    onPin = { setPinned(timer, it) },
+                    modifier = if (dragged) Modifier.zIndex(1f).graphicsLayer { translationY = pinnedOrder.offset() } else Modifier.animateItem(),
+                )
+            }
+            section(R.string.recent, state.recents) { timer ->
+                val delete = {
+                    app.scope.launch { app.timers.forget(timer) }
+                    Unit
+                }
+                SwipeToDelete(delete, Modifier.animateItem()) {
+                    RecentTimerCard(timer, pinned = false, order = null, onStart = { start(timer) }, onPin = { setPinned(timer, it) }, modifier = Modifier.deleteAction(delete))
+                }
+            }
         }
     }
 
@@ -192,14 +218,7 @@ fun TimersScreen(onSettings: () -> Unit) {
     }
 }
 
-private fun LazyListScope.idleTimers(
-    @StringRes title: Int,
-    timers: List<RecentTimer>,
-    /** Null for the timers that are not pinned. */
-    order: PinnedOrder?,
-    onStart: (RecentTimer) -> Unit,
-    onPin: (RecentTimer, Boolean) -> Unit,
-) {
+private fun LazyListScope.section(@StringRes title: Int, timers: List<RecentTimer>, card: @Composable LazyItemScope.(RecentTimer) -> Unit) {
     if (timers.isEmpty()) return
     item(key = title) {
         Text(
@@ -209,22 +228,44 @@ private fun LazyListScope.idleTimers(
             modifier = Modifier.animateItem().padding(start = 4.dp, top = 12.dp),
         )
     }
-    items(timers, key = { it.key }) { recent ->
-        val dragged = order?.isDragged(recent) == true
-        IdleTimerCard(
-            recent,
-            pinned = order != null,
-            order = order.takeIf { timers.size > 1 },
-            onStart = { onStart(recent) },
-            onPin = { onPin(recent, it) },
-            modifier = if (dragged) Modifier.zIndex(1f).graphicsLayer { translationY = order.offset() } else Modifier.animateItem(),
-        )
-    }
+    items(timers, key = { it.key }) { card(it) }
+}
+
+@Composable
+private fun SwipeToDelete(onDelete: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    // Not saved: a timer deleted then started again would come back swiped away.
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it / 2 }) }
+    SwipeToDismissBox(
+        state = state,
+        backgroundContent = {
+            val colors = MaterialTheme.colorScheme
+            // Each theme has only one of them in a strong red.
+            val (red, onRed) = if (isSystemInDarkTheme()) colors.errorContainer to colors.onErrorContainer else colors.error to colors.onError
+            // The target changes halfway, like the threshold above.
+            val deletes = state.targetValue != SwipeToDismissBoxValue.Settled
+            Box(
+                Modifier.fillMaxSize().background(if (deletes) red else colors.surfaceContainerHighest, CardDefaults.shape).padding(horizontal = 20.dp),
+                contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Icon(Icons.Outlined.Delete, contentDescription = null, tint = if (deletes) onRed else colors.onSurfaceVariant)
+            }
+        },
+        modifier = modifier,
+        onDismiss = { onDelete() },
+        content = content,
+    )
+}
+
+/** Deletes without swiping, for the accessibility services. */
+@Composable
+private fun Modifier.deleteAction(onDelete: () -> Unit): Modifier {
+    val label = stringResource(R.string.delete_timer)
+    return semantics { customActions = listOf(CustomAccessibilityAction(label) { onDelete(); true }) }
 }
 
 /** A timer to start again with one tap. */
 @Composable
-private fun IdleTimerCard(
+private fun RecentTimerCard(
     recent: RecentTimer,
     pinned: Boolean,
     /** Null when there is nothing to reorder it with. */

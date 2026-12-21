@@ -40,10 +40,6 @@ data class TimerState(
     /** Wall time of the [boot] the timers' times are measured from. */
     val bootedAt: Long = 0,
 ) {
-    /** The [pinned] and [recents] that are not among [timers] already. */
-    val idlePinned: List<RecentTimer> get() = pinned - timers.map { it.asRecent }.toSet()
-    val idleRecents: List<RecentTimer> get() = recents - timers.map { it.asRecent }.toSet()
-
     /** The timer to show as ringing, the first that ended. */
     val ringing: Timer? get() = timers.filter { it.phase == TimerPhase.RINGING }.minByOrNull { it.endsAt }
 
@@ -119,6 +115,8 @@ data class TimerState(
         val new = old.copy(label = label)
         val renamed = change(id) { it.copy(label = label) }
         return when (old) {
+            // The others started from it keep it.
+            in renamed.timers.map { it.asRecent } -> renamed.withRecent(new)
             in pinned -> renamed.copy(pinned = pinned.map { if (it == old) new else it }.distinct(), recents = recents - new)
             else -> renamed.copy(recents = recents - old).withRecent(new)
         }
@@ -128,11 +126,10 @@ data class TimerState(
 
     fun unpin(recent: RecentTimer) = copy(pinned = pinned - recent).withRecent(recent)
 
-    /** Puts the pinned timers of [order] in that order, leaving the others where they are. */
-    fun arrangePinned(order: List<RecentTimer>): TimerState {
-        val next = order.filter { it in pinned }.iterator()
-        return copy(pinned = pinned.map { if (it in order) next.next() else it })
-    }
+    /** Pinned timers missing from [order] go to the end. */
+    fun arrangePinned(order: List<RecentTimer>) = copy(pinned = order.filter { it in pinned } + (pinned - order.toSet()))
+
+    fun forget(recent: RecentTimer) = copy(recents = recents - recent)
 
     fun remove(id: Long) = copy(timers = timers.filterNot { it.id == id })
 
