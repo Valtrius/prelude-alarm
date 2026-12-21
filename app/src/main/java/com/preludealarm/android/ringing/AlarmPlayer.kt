@@ -42,13 +42,10 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
         player = candidates.firstNotNullOfOrNull(::prepare)
         effects = scope.launch {
             val mediaPlayer = player
-            if (mediaPlayer == null) beep() else fadeIn(mediaPlayer, sound.fadeInSeconds)
-        }
-        if (sound.vibrate) {
-            vibrator.vibrate(
-                VibrationEffect.createWaveform(longArrayOf(0, 700, 700), 0),
-                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
-            )
+            if (mediaPlayer != null) fadeIn(mediaPlayer, sound.fadeInSeconds)
+            // Any earlier, it would wake at once what the fade-in wakes gently.
+            if (sound.vibrate) vibrate()
+            if (mediaPlayer == null) beep()
         }
     }
 
@@ -78,6 +75,11 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
             null
         }
     }
+
+    private fun vibrate() = vibrator.vibrate(
+        VibrationEffect.createWaveform(longArrayOf(0, 700, 700), 0),
+        VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
+    )
 
     private suspend fun fadeIn(mediaPlayer: MediaPlayer, seconds: Int) {
         if (seconds <= 0) {
