@@ -25,6 +25,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -109,6 +110,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     ring = state.ring(alarm.id),
                     onClick = { onEdit(alarm.id) },
                     onToggle = { enabled -> scope.launch { app.scheduler.setEnabled(alarm.id, enabled) } },
+                    onDismiss = { scope.launch { app.scheduler.dismiss(alarm.id) } },
                 )
             }
         }
@@ -124,7 +126,7 @@ private fun Notices(needsBroker: Boolean, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClick: () -> Unit, onToggle: (Boolean) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val active = alarm.enabled
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -170,6 +172,11 @@ private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClic
                 }
             }
             Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+        }
+        if (ring?.state == RingState.SNOOZED) {
+            FilledTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                Text(stringResource(R.string.dismiss))
+            }
         }
     }
 }
