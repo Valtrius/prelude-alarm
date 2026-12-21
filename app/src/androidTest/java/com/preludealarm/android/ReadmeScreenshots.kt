@@ -18,7 +18,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
-import com.preludealarm.android.ringing.RingingAction
+import com.preludealarm.android.model.Ring
+import com.preludealarm.android.model.RingState
+import com.preludealarm.android.ringing.Ringing
 import com.preludealarm.android.ringing.RingingContent
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.ui.MainActivity
@@ -119,7 +121,9 @@ class ReadmeScreenshots {
         hideSystemBars(activity)
         activity.setContent {
             PreludeTheme {
-                RingingContent(formatTime(activity, 6, 30), "Work", listOf(RingingAction.SNOOZE, RingingAction.DISMISS), onAction = {})
+                val alarm = Alarm(id = 1, hour = 6, minute = 30, label = "Work")
+                val ring = Ring(alarm.id, alarmTime = 0, cuesEnabled = true, state = RingState.RINGING, at = 0)
+                RingingContent(formatTime(activity, 6, 30), alarm.label, Ringing.OfAlarm(alarm, ring), onAction = {})
             }
         }
     }

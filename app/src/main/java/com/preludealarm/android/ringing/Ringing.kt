@@ -1,5 +1,6 @@
 package com.preludealarm.android.ringing
 
+import android.content.Context
 import androidx.annotation.StringRes
 import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
@@ -8,6 +9,7 @@ import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.schedule.Planner
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerState
+import com.preludealarm.android.ui.formatDuration
 
 /** What the phone rings for, and how. */
 sealed interface Ringing {
@@ -34,6 +36,12 @@ sealed interface Ringing {
         override val label get() = timer.label
         override val sound get() = Sound(uri = null, vibrate = true, fadeInSeconds = 0)
         override val actions get() = listOf(RingingAction.ADD_MINUTE, RingingAction.RESTART, RingingAction.STOP)
+    }
+
+    /** The name of an action, with how long it lasts for a snooze. */
+    fun name(action: RingingAction, context: Context): String {
+        val name = context.getString(action.label)
+        return if (action == RingingAction.SNOOZE && this is OfAlarm) "$name · ${formatDuration(context, alarm.snoozeMinutes)}" else name
     }
 
     data class Id(val of: Long, val since: Long, val timer: Boolean)

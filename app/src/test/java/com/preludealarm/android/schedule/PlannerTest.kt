@@ -280,4 +280,18 @@ class PlannerTest {
         val state = saved(night, LocalDateTime.of(2027, 3, 27, 12, 0).atZone(zone).toInstant().toEpochMilli())
         assertEquals(LocalDateTime.of(2027, 3, 28, 3, 30).atZone(zone).toInstant().toEpochMilli(), state.occurrence(1)!!.alarmTime)
     }
+
+    @Test
+    fun `next rings for the earliest alarm that is not silent, or when a snooze ends`() {
+        val night = Alarm(2, 6, 0, silent = true)
+        val gym = Alarm(3, 9, 0)
+        val state = planner.save(planner.save(saved(now = at(20, 22)), night, at(20, 22)), gym, at(20, 22))
+        assertEquals(at(21, 7, 30), state.nextRingAt)
+        assertNull(state.ringsAt(2))
+
+        val ringing = planner.reconcile(state, at(21, 7, 30)).state
+        assertEquals(at(21, 9), ringing.nextRingAt)
+        assertEquals(at(21, 7, 40), planner.snooze(ringing, 1, at(21, 7, 30)).nextRingAt)
+        assertNull(SchedulerState().nextRingAt)
+    }
 }

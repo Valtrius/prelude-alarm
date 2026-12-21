@@ -56,6 +56,9 @@ import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDays
 import com.preludealarm.android.ui.formatTime
+import com.preludealarm.android.ui.rememberCurrentTime
+import com.preludealarm.android.ui.ringsIn
+import com.preludealarm.android.ui.showRingsIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import android.content.Context
@@ -71,7 +74,8 @@ import com.preludealarm.android.ui.IconText
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () -> Unit) {
-    val app = LocalContext.current.app
+    val context = LocalContext.current
+    val app = context.app
     val state by app.scheduler.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val alarms = state.alarms.sortedWith(compareBy({ it.hour }, { it.minute }))
@@ -79,7 +83,12 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.alarms)) },
+                title = {
+                    Column {
+                        Text(stringResource(R.string.alarms))
+                        state.nextRingAt?.let { NextRing(it) }
+                    }
+                },
                 actions = {
                     IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = stringResource(R.string.publish_log)) }
                     IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings)) }
@@ -121,12 +130,26 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     occurrence = state.occurrence(alarm.id),
                     ring = state.ring(alarm.id),
                     onClick = { onEdit(alarm.id) },
-                    onToggle = { enabled -> scope.launch { app.scheduler.setEnabled(alarm.id, enabled) } },
+                    onToggle = { enabled ->
+                        scope.launch {
+                            app.scheduler.setEnabled(alarm.id, enabled)
+                            if (enabled) showRingsIn(context, alarm.id)
+                        }
+                    },
                     onDismiss = { scope.launch { app.scheduler.dismiss(alarm.id) } },
                 )
             }
         }
     }
+}
+
+@Composable
+private fun NextRing(at: Long) {
+    Text(
+        ringsIn(LocalContext.current, at, rememberCurrentTime()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

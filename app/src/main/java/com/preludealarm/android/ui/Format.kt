@@ -67,6 +67,18 @@ fun formatDuration(context: Context, minutes: Int): String {
     }
 }
 
+/** Rounded up to the minute, or down to the hour from a day on. */
+fun formatTimeUntil(context: Context, epochMillis: Long, now: Long): String {
+    val minutes = (-Math.floorDiv(now - epochMillis, 60_000L)).coerceAtLeast(1).toInt()
+    val days = minutes / (24 * 60)
+    val hours = minutes / 60 % 24
+    return when {
+        days == 0 -> formatDuration(context, minutes)
+        hours == 0 -> context.getString(R.string.duration_days, days)
+        else -> context.getString(R.string.duration_days_hours, days, hours)
+    }
+}
+
 fun formatSeconds(context: Context, seconds: Int): String {
     val rest = seconds % 60
     return listOfNotNull(

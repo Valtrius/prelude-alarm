@@ -78,7 +78,7 @@ class RingingActivity : ComponentActivity() {
                             is Ringing.OfAlarm -> alarmLabel(ringing, now)
                             is Ringing.OfTimer -> ringing.label.ifBlank { stringResource(R.string.timer) }
                         },
-                        actions = ringing.actions,
+                        ringing = ringing,
                         onAction = { action -> lifecycleScope.launch { perform(action, ringing.id.of) } },
                     )
                 }
@@ -116,20 +116,20 @@ private val RingingAction.icon: ImageVector
     }
 
 @Composable
-internal fun RingingContent(time: String, label: String, actions: List<RingingAction>, onAction: (RingingAction) -> Unit) {
+internal fun RingingContent(time: String, label: String, ringing: Ringing, onAction: (RingingAction) -> Unit) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val modifier = Modifier.fillMaxSize().background(Coral).safeDrawingPadding().padding(32.dp)
     if (landscape) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { RingingText(time, label) }
-            RingingButtons(actions, onAction, Modifier.weight(1f))
+            RingingButtons(ringing, onAction, Modifier.weight(1f))
         }
     } else {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
             RingingText(time, label)
             Spacer(Modifier.weight(1f))
-            RingingButtons(actions, onAction)
+            RingingButtons(ringing, onAction)
         }
     }
 }
@@ -148,23 +148,23 @@ private fun RingingText(time: String, label: String) {
 }
 
 @Composable
-private fun RingingButtons(actions: List<RingingAction>, onAction: (RingingAction) -> Unit, modifier: Modifier = Modifier) {
+private fun RingingButtons(ringing: Ringing, onAction: (RingingAction) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Three of them are too tall for a phone in landscape, so they share the height.
         val button = Modifier.weight(1f, fill = false)
-        actions.forEach { action ->
-            val ends = action == actions.last()
-            RingingButton(action, { onAction(action) }, if (ends) Cream else Maroon, if (ends) Maroon else Cream, button)
+        ringing.actions.forEach { action ->
+            val ends = action == ringing.actions.last()
+            RingingButton(action.icon, ringing.name(action, LocalContext.current), { onAction(action) }, if (ends) Cream else Maroon, if (ends) Maroon else Cream, button)
         }
     }
 }
 
 /** Large enough to hit half awake. */
 @Composable
-private fun RingingButton(action: RingingAction, onClick: () -> Unit, container: Color, content: Color, modifier: Modifier) {
+private fun RingingButton(icon: ImageVector, text: String, onClick: () -> Unit, container: Color, content: Color, modifier: Modifier) {
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(104.dp),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-    ) { IconText(action.icon, stringResource(action.label), LocalTextStyle.current.copy(fontSize = 28.sp, fontWeight = FontWeight.Medium), 36.dp) }
+    ) { IconText(icon, text, LocalTextStyle.current.copy(fontSize = 28.sp, fontWeight = FontWeight.Medium), 36.dp) }
 }

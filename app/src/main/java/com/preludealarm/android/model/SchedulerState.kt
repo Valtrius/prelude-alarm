@@ -17,6 +17,13 @@ data class SchedulerState(
     fun occurrence(alarmId: Long): Occurrence? = occurrences.firstOrNull { it.alarmId == alarmId }
     fun ring(alarmId: Long): Ring? = rings.firstOrNull { it.alarmId == alarmId }
     val ringing: Ring? get() = rings.firstOrNull { it.state == RingState.RINGING }
+
+    /** When the phone next rings for an alarm, whether at its time or after a snooze. */
+    val nextRingAt: Long?
+        get() = (alarms.mapNotNull { ringsAt(it.id) } + rings.filter { it.state == RingState.SNOOZED }.map { it.at }).minOrNull()
+
+    /** When the next occurrence of an alarm rings; null if none is planned or if the alarm is silent. */
+    fun ringsAt(alarmId: Long): Long? = occurrence(alarmId)?.alarmTime.takeIf { alarm(alarmId)?.silent == false }
 }
 
 @Serializable

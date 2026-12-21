@@ -101,6 +101,7 @@ import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDuration
 import com.preludealarm.android.ui.formatSeconds
 import com.preludealarm.android.ui.formatTime
+import com.preludealarm.android.ui.showRingsIn
 import com.preludealarm.android.ui.week
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -136,6 +137,11 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
+    fun save() = vm.save { id ->
+        showRingsIn(context, id)
+        onDone()
+    }
+
     BackHandler { if (vm.isDirty) dialog = EditorDialog.Discard else onDone() }
 
     Scaffold(
@@ -153,7 +159,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                     }
                     Button(
                         enabled = vm.canSave,
-                        onClick = { if (vm.savingSkipsCues()) dialog = EditorDialog.CuesSkipped else vm.save(onDone) },
+                        onClick = { if (vm.savingSkipsCues()) dialog = EditorDialog.CuesSkipped else save() },
                         modifier = Modifier.padding(end = 8.dp),
                     ) { Text(stringResource(R.string.save)) }
                 },
@@ -229,7 +235,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
             title = stringResource(R.string.no_cues_title),
             text = stringResource(R.string.no_cues_text),
             confirm = stringResource(R.string.save_anyway),
-            onConfirm = { dialog = null; vm.save(onDone) },
+            onConfirm = { dialog = null; save() },
             onDismiss = { dialog = null },
         )
         EditorDialog.SkipSeveral -> SkipSeveralDialog(vm, onDismiss = { dialog = null }, onConfirm = { vm.resumeOn(it); dialog = null })
