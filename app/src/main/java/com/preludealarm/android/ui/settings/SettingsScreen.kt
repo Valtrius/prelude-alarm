@@ -31,10 +31,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.preludealarm.android.app
 import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.settings.KeypadKind
@@ -83,6 +87,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 fun SettingsScreen(onBack: () -> Unit) {
     val app = LocalContext.current.app
     val settings by app.settings.state.collectAsStateWithLifecycle()
+    val backup: BackupViewModel = viewModel { BackupViewModel(app) }
+    val snackbar = remember { SnackbarHostState() }
     // Writes outlive the screen.
     fun update(transform: (Settings) -> Settings) {
         app.scope.launch { app.settings.update(transform) }
@@ -95,6 +101,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -120,7 +127,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 onSelect = { kind -> update { it.copy(keypad = kind) } },
             )
 
-            HomeAssistantSection(settings, ::update)
+            key(backup.imports) { HomeAssistantSection(settings, ::update) }
+            BackupSection(backup, snackbar)
             if (app.updater.enabled) UpdateSection(
                 app.updater,
                 onSwitch = { channel -> app.scope.launch { app.updater.switchTo(channel) } },
@@ -131,7 +139,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(icon: ImageVector, title: String, action: @Composable () -> Unit = {}) {
+internal fun SectionTitle(icon: ImageVector, title: String, action: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))

@@ -99,6 +99,19 @@ class Planner(
     )
 
     /**
+     * Replaces every alarm by the [imported] ones, under new ids. Those that ring once and whose time passed
+     * since [exportedAt] are turned off rather than planned again.
+     */
+    fun replaceAll(state: SchedulerState, imported: List<Alarm>, exportedAt: Long, now: Long): SchedulerState {
+        val alarms = imported.mapIndexed { index, alarm ->
+            val passed = !alarm.repeats && nextDate(alarm, exportedAt)?.let { alarmTimeOn(alarm, it) <= now } == true
+            alarm.copy(id = state.lastId + 1 + index, enabled = alarm.enabled && !passed)
+        }
+        val replaced = SchedulerState(alarms = alarms, lastId = state.lastId + alarms.size)
+        return alarms.fold(replaced) { current, alarm -> replan(current, alarm.id, now) }
+    }
+
+    /**
      * Recomputes the next occurrence of an alarm. Cues of occurrences whose alarm time has passed stay,
      * since only the next occurrence is affected.
      */

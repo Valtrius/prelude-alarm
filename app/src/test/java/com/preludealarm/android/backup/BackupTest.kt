@@ -1,0 +1,56 @@
+package com.preludealarm.android.backup
+
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.Cue
+import com.preludealarm.android.settings.Settings
+import com.preludealarm.android.timer.RecentTimer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+
+class BackupTest {
+    private val settings = Settings(host = "broker.local", username = "prelude", password = "secret", device = "pixel")
+    private val alarm = Alarm(
+        id = 4, hour = 6, minute = 30, label = "Work", days = setOf(1, 2), resumeOn = LocalDate.of(2026, 12, 28),
+        cues = listOf(Cue(1, "heating", Anchor.ALARM_TIME, -45)),
+    )
+    private val backup = Backup(1_000, listOf(alarm), listOf(RecentTimer(240_000, "Tea")), settings)
+
+    @Test
+    fun `an export gives everything back but the password`() {
+        val text = backup.encode()
+        assertFalse("secret" in text)
+        assertEquals(backup.copy(settings = settings.copy(password = "")), Backup.decode(text))
+    }
+
+    @Test
+    fun `refuses files that are not a backup`() {
+        listOf("", "{}", "[]", "not json", backup.encode().dropLast(5)).forEach { assertNull(it, Backup.decode(it)) }
+    }
+
+    @Test
+    fun `refuses values the app cannot use`() {
+        val unusable = listOf(
+            alarm.copy(hour = 24),
+            alarm.copy(minute = -1),
+            alarm.copy(days = setOf(8)),
+            alarm.copy(snoozeMinutes = 0),
+            alarm.copy(ringMinutes = 0),
+            alarm.copy(cues = listOf(Cue(1, "Not a topic", Anchor.ALARM_TIME, 0))),
+        )
+        unusable.forEach { assertNull(it.toString(), Backup.decode(backup.copy(alarms = listOf(it)).encode())) }
+        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(0))).encode()))
+    }
+
+    @Test
+    fun `keeps the current password only for the same broker and user`() {
+        val imported = backup.copy(settings = settings.copy(password = "", device = "old-phone"))
+        assertEquals(settings.copy(device = "old-phone"), imported.settingsOver(settings))
+        listOf(settings.copy(host = "other.local"), settings.copy(port = 1884), settings.copy(username = "other")).forEach {
+            assertEquals("", imported.settingsOver(it).password)
+        }
+    }
+}

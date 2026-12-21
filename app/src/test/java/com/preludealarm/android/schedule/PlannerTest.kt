@@ -294,4 +294,25 @@ class PlannerTest {
         assertEquals(at(21, 7, 40), planner.snooze(ringing, 1, at(21, 7, 30)).nextRingAt)
         assertNull(SchedulerState().nextRingAt)
     }
+
+    @Test
+    fun `importing replaces every alarm and turns off the ones that rang once meanwhile`() {
+        val before = planner.reconcile(saved(now = at(20, 22)), at(21, 7, 30)).state
+        val imported = listOf(work, Alarm(2, 9, 0), Alarm(3, 21, 0), Alarm(4, 6, 0, enabled = false))
+        val state = planner.replaceAll(before.copy(lastId = 5), imported, exportedAt = at(20, 8), now = at(21, 7, 35))
+
+        assertEquals(listOf(6L, 7L, 8L, 9L), state.alarms.map { it.id })
+        assertEquals(listOf(true, false, false, false), state.alarms.map { it.enabled })
+        assertEquals(LocalDate.of(2026, 12, 22), state.occurrence(6)!!.date)
+        assertEquals(listOf(6L), state.occurrences.map { it.alarmId })
+        assertTrue(state.rings.isEmpty())
+        assertTrue(state.jobs.isNotEmpty() && state.jobs.all { it.alarmId == 6L })
+        assertEquals(9L, state.lastId)
+    }
+
+    @Test
+    fun `importing keeps an alarm that rings once and is still to come`() {
+        val state = planner.replaceAll(SchedulerState(), listOf(Alarm(2, 9, 0)), exportedAt = at(21, 7), now = at(21, 8))
+        assertEquals(at(21, 9), state.occurrence(1)!!.alarmTime)
+    }
 }
