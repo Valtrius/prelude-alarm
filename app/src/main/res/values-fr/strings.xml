@@ -19,15 +19,17 @@
     <string name="settings">Réglages</string>
     <string name="new_alarm">Nouvelle alarme</string>
     <string name="silent">Silencieuse</string>
-    <plurals name="cue_count">
-        <item quantity="one">%d signal</item>
-        <item quantity="many">%d signaux</item>
-        <item quantity="other">%d signaux</item>
-    </plurals>
     <string name="status_ringing">Sonne</string>
     <string name="status_snoozed">Sonne de nouveau à %s</string>
     <string name="status_skipped">Ignorée, prochaine %s</string>
     <string name="status_no_cues">La prochaine occurrence n\'enverra aucun signal</string>
+    <string name="first_cue_at">%1$s à %2$s</string>
+    <string name="first_cue_at_dismissal">%s à l\'arrêt</string>
+    <plurals name="first_cue_and_others">
+        <item quantity="one">%1$s, puis %2$d autre signal</item>
+        <item quantity="many">%1$s, puis %2$d autres signaux</item>
+        <item quantity="other">%1$s, puis %2$d autres signaux</item>
+    </plurals>
 
     <string name="setup_notifications">Notifications</string>
     <string name="setup_notifications_reason">Nécessaires pour l\'écran de sonnerie et la répétition.</string>
@@ -89,11 +91,11 @@
     <string name="skip_next">Ignorer la prochaine</string>
     <string name="skip_several">Ignorer plusieurs</string>
     <string name="skip_until">Ignorer jusqu\'au…</string>
-    <string name="cues">Signaux</string>
-    <string name="add">Ajouter</string>
+    <string name="alarm_rings">L\'alarme sonne</string>
+    <string name="summary_fade_in">Montée %s</string>
+    <string name="summary_snooze">Répétition %s</string>
+    <string name="add_cue">Ajouter un signal</string>
     <string name="dismissal_needs_ringing">Les signaux à l\'arrêt nécessitent une alarme qui sonne</string>
-    <string name="send_now">Envoyer maintenant en test</string>
-    <string name="sent_test">%s envoyé en test</string>
     <string name="not_sent">Non envoyé : %s</string>
     <string name="sound">Sonnerie</string>
     <string name="default_alarm_sound">Sonnerie d\'alarme par défaut</string>
@@ -110,7 +112,11 @@
     <string name="cue_after_alarm_time">%s après l\'heure de l\'alarme</string>
     <string name="cue_at_dismissal">À l\'arrêt</string>
     <string name="cue_after_dismissal">%s après l\'arrêt</string>
-    <string name="cue_summary">%1$s · réessai %2$s</string>
+    <string name="offset_before">%s avant</string>
+    <string name="offset_after">%s après</string>
+    <string name="offset_at_once">Aussitôt</string>
+    <string name="offset_on_time">À l\'heure</string>
+    <string name="offset_other">Autre</string>
     <string name="discard_title">Abandonner les modifications ?</string>
     <string name="discard">Abandonner</string>
     <string name="delete_title">Supprimer cette alarme ?</string>
@@ -125,25 +131,24 @@
     <string name="skip">Ignorer</string>
     <string name="skip_until_title">Ignorer jusqu\'au</string>
 
-    <string name="new_cue">Nouveau signal</string>
-    <string name="edit_cue">Modifier le signal</string>
     <string name="done">OK</string>
     <string name="name">Nom</string>
     <string name="name_rule">Minuscules, chiffres, - et _ uniquement</string>
     <string name="name_duplicate">Déjà utilisé par un autre signal de cette alarme</string>
     <string name="topic_hint">Topic : %s</string>
-    <string name="anchor">Référence</string>
-    <string name="anchor_alarm_time">Heure de l\'alarme</string>
-    <string name="anchor_dismissal">Arrêt</string>
+    <string name="dismissal">Arrêt</string>
+    <string name="once_dismissed">Dès que vous arrêtez l\'alarme</string>
     <string name="silent_never_dismissed">Une alarme silencieuse n\'est jamais arrêtée</string>
-    <string name="offset">Décalage</string>
     <string name="before">Avant</string>
     <string name="after">Après</string>
     <string name="hours">Heures</string>
     <string name="minutes">Minutes</string>
-    <string name="offset_invalid">Décalage invalide</string>
+    <string name="offset_invalid">Durée invalide</string>
     <string name="offset_too_large">12 h maximum</string>
-    <string name="retry_window">Fenêtre de réessai (min)</string>
+    <string name="retry_window">Réessayer si le broker ne répond pas</string>
+    <string name="send_test">Envoyer un test</string>
+    <string name="sending_test">Envoi…</string>
+    <string name="sent">Envoyé</string>
 
     <string name="mqtt_broker">Broker MQTT</string>
     <string name="address">Adresse</string>
@@ -169,7 +174,7 @@
     </string-array>
     <string name="ha_automation">Automatisation Home Assistant</string>
     <string name="ha_automation_steps">Dans Home Assistant, créez une automatisation, ouvrez ⋮ › Modifier en YAML, collez-la, puis ajoutez ses actions.</string>
-    <string name="ha_automation_test">Les tests, envoyés avec le bouton à côté d\'un signal, apparaissent dans les traces de l\'automatisation sans exécuter ses actions.</string>
+    <string name="ha_automation_test">Les tests envoyés depuis un signal apparaissent dans les traces de l\'automatisation sans exécuter ses actions.</string>
     <string name="copy">Copier</string>
     <string name="input">Saisie</string>
     <string name="time_entry">Heure des alarmes</string>

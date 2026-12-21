@@ -16,6 +16,7 @@ import java.time.LocalDate
 
 sealed interface EditorDialog {
     data object Time : EditorDialog
+    data object Label : EditorDialog
     data object Discard : EditorDialog
     data object Delete : EditorDialog
     data object CuesSkipped : EditorDialog

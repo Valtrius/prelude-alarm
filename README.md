@@ -11,11 +11,17 @@ Android alarm clock, timer and stopwatch whose alarms can fire Home Assistant au
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarm-dark.png">
-    <img src="docs/screenshots/alarm-light.png" width="200" alt="Cues of an alarm">
+    <img src="docs/screenshots/alarm-light.png" width="200" alt="Timeline of an alarm and its cues">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cue-dark.png">
     <img src="docs/screenshots/cue-light.png" width="200" alt="Cue editor">
+  </picture>
+</p>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-options-dark.png">
+    <img src="docs/screenshots/ringing-options-light.png" width="200" alt="Ringing options of an alarm">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-dark.png">
@@ -24,12 +30,6 @@ Android alarm clock, timer and stopwatch whose alarms can fire Home Assistant au
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/timers-dark.png">
     <img src="docs/screenshots/timers-light.png" width="200" alt="Timers">
-  </picture>
-</p>
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-landscape-dark.png">
-    <img src="docs/screenshots/ringing-landscape-light.png" width="436" alt="Ringing alarm in landscape">
   </picture>
 </p>
 
@@ -58,7 +58,7 @@ Each cue is published over MQTT to the topic `prelude/<device>/<cue name>`, and 
 
 The connection is not encrypted. To send cues away from home, reach Home Assistant through a VPN such as Tailscale or WireGuard rather than opening port 1883 to the internet.
 
-Then add a cue to an alarm, for instance `heating` 45 min before alarm time. The send button next to the cue publishes it at once as a test, and tells why if it fails.
+Then add a cue to an alarm, for instance `heating` 45 min before alarm time. **Send a test** publishes it at once, and tells why if it fails.
 
 ### 3. Automation, in Home Assistant
 

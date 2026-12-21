@@ -75,6 +75,12 @@ fun Alarm.cueProblems(cue: Cue): List<CueProblem> = buildList {
     if (cue.retryWindowMinutes < 1) add(CueProblem.INVALID_RETRY_WINDOW)
 }
 
+/** In the order they are sent, as far as it is known: only the ringing tells when an alarm is dismissed. */
+fun Alarm.cuesInOrder(): List<Cue> = cues.sortedWith(compareBy({ it.anchor }, { it.offsetMinutes }))
+
+/** The time of day an alarm-time cue is sent at. */
+fun Alarm.cueTime(cue: Cue): LocalTime = time.plusMinutes(cue.offsetMinutes.toLong())
+
 fun Alarm.isValid(): Boolean = cues.all { cueProblems(it).isEmpty() }
 
 object LocalDateSerializer : KSerializer<LocalDate> {

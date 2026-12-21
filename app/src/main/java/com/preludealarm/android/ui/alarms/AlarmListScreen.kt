@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +57,7 @@ import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.rememberCurrentTime
 import com.preludealarm.android.ui.ringsIn
 import com.preludealarm.android.ui.showRingsIn
+import com.preludealarm.android.ui.summarizeCues
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import android.content.Context
@@ -165,11 +164,10 @@ private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClic
     val context = LocalContext.current
     val active = alarm.enabled
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    val container = if (active) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainer
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = if (active) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = container),
     ) {
         Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -188,27 +186,21 @@ private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClic
                 val summary = listOfNotNull(alarm.label.ifBlank { null }, formatDays(context, alarm.days)).joinToString(" · ")
                 Text(summary, style = MaterialTheme.typography.bodyMedium, color = content)
                 val status = status(alarm, occurrence, ring, context)
-                if (status != null || alarm.cues.isNotEmpty()) {
+                if (status != null) {
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (alarm.cues.isNotEmpty()) {
-                            Icon(Icons.Outlined.Sensors, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                pluralStringResource(R.plurals.cue_count, alarm.cues.size, alarm.cues.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            if (status != null) Spacer(Modifier.width(12.dp))
-                        }
-                        if (status != null) {
-                            Icon(status.icon, contentDescription = null, tint = status.color, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(status.text, style = MaterialTheme.typography.labelMedium, color = status.color)
-                        }
+                        Icon(status.icon, contentDescription = null, tint = status.color, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(status.text, style = MaterialTheme.typography.labelMedium, color = status.color)
                     }
                 }
             }
             Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+        }
+        summarizeCues(context, alarm)?.let { cues ->
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CueStrip(alarm, background = container)
+                Text(cues, style = MaterialTheme.typography.labelMedium, color = content)
+            }
         }
         if (ring?.state == RingState.SNOOZED) {
             FilledTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
