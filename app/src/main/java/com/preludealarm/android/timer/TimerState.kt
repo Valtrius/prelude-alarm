@@ -129,6 +129,8 @@ data class TimerState(
     /** Pinned timers missing from [order] go to the end. */
     fun arrangePinned(order: List<RecentTimer>) = copy(pinned = order.filter { it in pinned } + (pinned - order.toSet()))
 
+    fun replacePinned(pinned: List<RecentTimer>) = copy(pinned = pinned.distinct(), recents = recents - pinned.toSet())
+
     fun forget(recent: RecentTimer) = copy(recents = recents - recent)
 
     fun remove(id: Long) = copy(timers = timers.filterNot { it.id == id })

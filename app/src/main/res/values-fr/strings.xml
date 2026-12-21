@@ -179,6 +179,23 @@
     <string name="keypad_system">Clavier du téléphone</string>
     <string name="back">Retour</string>
 
+    <string name="backup">Sauvegarde</string>
+    <string name="export">Exporter</string>
+    <string name="import_action">Importer</string>
+    <string name="exported">Exporté</string>
+    <string name="export_failed">Le fichier n\'a pas pu être écrit</string>
+    <string name="imported">Importé</string>
+    <string name="import_unreadable">Ce fichier n\'est pas une sauvegarde de Prelude Alarm</string>
+    <string name="import_title">Importer cette sauvegarde ?</string>
+    <plurals name="alarm_count">
+        <item quantity="one">%d alarme</item>
+        <item quantity="many">%d alarmes</item>
+        <item quantity="other">%d alarmes</item>
+    </plurals>
+    <string name="import_replaces">Elle remplace les alarmes, les minuteurs épinglés et les réglages de ce téléphone.</string>
+    <string name="import_password_missing">Les sauvegardes ne contiennent pas le mot de passe du broker : saisissez-le de nouveau ensuite.</string>
+    <string name="import_sounds_missing">Les sonneries absentes de ce téléphone sont remplacées par celle par défaut.</string>
+    <string name="replace">Remplacer</string>
     <string name="updates">Mises à jour</string>
     <string name="update_channel">Canal</string>
     <string name="channel_stable">Stable</string>

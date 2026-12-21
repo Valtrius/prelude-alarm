@@ -181,6 +181,22 @@
     <string name="keypad_system">Phone keyboard</string>
     <string name="back">Back</string>
 
+    <string name="backup">Backup</string>
+    <string name="export">Export</string>
+    <string name="import_action">Import</string>
+    <string name="exported">Exported</string>
+    <string name="export_failed">The file could not be written</string>
+    <string name="imported">Imported</string>
+    <string name="import_unreadable">This file is not a Prelude Alarm backup</string>
+    <string name="import_title">Import this backup?</string>
+    <plurals name="alarm_count">
+        <item quantity="one">%d alarm</item>
+        <item quantity="other">%d alarms</item>
+    </plurals>
+    <string name="import_replaces">It replaces the alarms, pinned timers and settings of this phone.</string>
+    <string name="import_password_missing">Backups leave out the broker password: enter it again afterwards.</string>
+    <string name="import_sounds_missing">Sounds missing from this phone are replaced by the default one.</string>
+    <string name="replace">Replace</string>
     <string name="updates">Updates</string>
     <string name="update_channel">Channel</string>
     <string name="channel_stable">Stable</string>

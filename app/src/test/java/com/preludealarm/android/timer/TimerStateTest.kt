@@ -108,6 +108,14 @@ class TimerStateTest {
     }
 
     @Test
+    fun `replacing the pinned timers does not leave them among the recent ones`() {
+        val (a, b, c) = listOf("A", "B", "C").map { RecentTimer(MINUTE, it) }
+        val state = running.pin(a).start(MINUTE, "B", start).replacePinned(listOf(b, c, b))
+        assertEquals(listOf(b, c), state.pinned)
+        assertFalse(b in state.recents)
+    }
+
+    @Test
     fun `renaming one of the timers started from a pinned one leaves it for the others`() {
         val tea = RecentTimer(5 * MINUTE, "Tea")
         val renamed = running.pin(tea).start(5 * MINUTE, "Tea", start).rename(2, "Second tea")

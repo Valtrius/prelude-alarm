@@ -96,6 +96,7 @@ import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.cueProblems
+import com.preludealarm.android.ui.ConfirmDialog
 import com.preludealarm.android.ui.dayInitial
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDuration
@@ -567,17 +568,6 @@ private fun MenuChoiceItem(choice: Choice) {
         },
         modifier = Modifier.clickable { open = true },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-    )
-}
-
-@Composable
-private fun ConfirmDialog(title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = text?.let { { Text(it) } },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
