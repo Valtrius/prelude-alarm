@@ -461,6 +461,39 @@ class PlannerTest {
     }
 
     @Test
+    fun `finds the alarms still to ring by time, label or order`() {
+        val now = at(20, 22)
+        val train = Alarm(2, 19, 0, label = "Train")
+        val off = Alarm(3, 7, 30, label = "Old work", enabled = false)
+        val night = Alarm(4, 5, 0, silent = true)
+        val state = listOf(work, train, off, night).fold(SchedulerState(lastId = 4)) { current, alarm -> planner.save(current, alarm, now) }
+        fun find(search: AlarmSearch, from: SchedulerState = state) = planner.find(from, search).map { it.id }
+
+        assertEquals(listOf(1L, 2L), find(AlarmSearch.Any))
+        assertEquals(listOf(1L), find(AlarmSearch.Next))
+        assertEquals(listOf(1L), find(AlarmSearch.At(LocalTime.of(7, 30))))
+        assertEquals(listOf(2L), find(AlarmSearch.Labelled("train")))
+        assertEquals(listOf(1L), find(AlarmSearch.Next, planner.reconcile(state, at(21, 7, 30)).state))
+        assertEquals(listOf(2L), find(AlarmSearch.Next, planner.cancelNext(planner.cancelNext(state, 1, now), 1, at(21, 7))))
+    }
+
+    @Test
+    fun `cancelling turns off an alarm that rings once, and skips one more occurrence of the others`() {
+        val now = at(20, 22)
+        val once = saved(work.copy(days = emptySet()), now)
+        assertFalse(planner.cancelNext(once, 1, now).alarm(1)!!.enabled)
+
+        val skipped = planner.cancelNext(saved(now = now), 1, now)
+        assertEquals(LocalDate.of(2026, 12, 22), skipped.occurrence(1)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 23), planner.cancelNext(skipped, 1, now).occurrence(1)!!.date)
+
+        val ringing = planner.reconcile(saved(now = now), at(21, 7, 30)).state
+        val dismissed = planner.cancelNext(ringing, 1, at(21, 7, 31))
+        assertNull(dismissed.ring(1))
+        assertEquals(LocalDate.of(2026, 12, 22), dismissed.occurrence(1)!!.date)
+    }
+
+    @Test
     fun `a silent alarm does not answer a request to ring`() {
         val state = saved(work.copy(silent = true), at(20, 22))
         assertEquals(2, request(state, at(20, 22), days = work.days).first.alarms.size)
