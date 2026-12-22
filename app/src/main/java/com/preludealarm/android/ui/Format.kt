@@ -41,6 +41,10 @@ fun formatDateTime(context: Context, epochMillis: Long): String {
     return "${formatDay(context, date)} ${formatTime(context, epochMillis)}"
 }
 
+/** A date such as "January 3". */
+fun formatDate(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMM"), Locale.getDefault()))
+
 /** Days of the week, starting on the locale's first day. */
 fun week(): List<DayOfWeek> {
     val first = java.time.temporal.WeekFields.of(Locale.getDefault()).firstDayOfWeek
