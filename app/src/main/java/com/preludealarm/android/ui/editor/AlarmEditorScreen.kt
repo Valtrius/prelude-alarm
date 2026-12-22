@@ -282,7 +282,7 @@ private fun SkipItem(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () -> Uni
             Text(stringResource(if (skipping) R.string.skipped else R.string.skip_several_title))
         }
         // The menu opens from its parent's bounds: this empty one lines it up with the text.
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 56.dp)) {
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 52.dp)) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 MenuItem(Icons.Filled.SkipNext, R.string.skip_next) { open = false; vm.resumeOn(vm.resumeAfterSkipping(1)) }
                 MenuItem(Icons.Filled.FastForward, R.string.skip_several) { open = false; onSkipSeveral() }
