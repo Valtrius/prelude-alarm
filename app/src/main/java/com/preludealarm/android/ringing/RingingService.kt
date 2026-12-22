@@ -9,8 +9,6 @@ import androidx.lifecycle.lifecycleScope
 import com.preludealarm.android.app
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.notify.startForegroundExempted
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Rings for as long as something is [Ringing]. */
@@ -19,7 +17,6 @@ class RingingService : LifecycleService() {
     private lateinit var wakeLock: PowerManager.WakeLock
 
     private var current: Ringing? = null
-    private var timeout: Job? = null
     private var lastStartId = 0
 
     override fun onCreate() {
@@ -50,25 +47,12 @@ class RingingService : LifecycleService() {
         current = ringing
         if (ringing == null) {
             player.stop()
-            timeout?.cancel()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelfResult(lastStartId)
             return
         }
         if (ringing != previous) getSystemService(NotificationManager::class.java).notify(Notifications.ID_RINGING, Notifications.ringing(this, ringing))
-        if (ringing.id != previous?.id) start(ringing)
-    }
-
-    private fun start(ringing: Ringing) {
-        timeout?.cancel()
-        player.start(ringing.sound)
-        // The end of a timer is a wake-up of its own.
-        if (ringing is Ringing.OfAlarm) {
-            timeout = lifecycleScope.launch {
-                delay(ringing.endsAt - System.currentTimeMillis())
-                app.scheduler.ringTimedOut(ringing.ring.alarmId, ringing.ring.at)
-            }
-        }
+        if (ringing.id != previous?.id) player.start(ringing.sound)
     }
 
     override fun onDestroy() {

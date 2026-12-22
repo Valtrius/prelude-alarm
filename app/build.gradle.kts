@@ -82,6 +82,10 @@ android {
         informational += "OldTargetApi"
     }
 
+    sourceSets {
+        listOf("test", "androidTest").forEach { getByName(it).kotlin.directories += "src/sharedTest/java" }
+    }
+
     testOptions {
         animationsDisabled = true
         // Lets code that logs run in unit tests.

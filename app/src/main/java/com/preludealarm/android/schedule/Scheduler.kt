@@ -4,14 +4,11 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.util.Log
 import com.preludealarm.android.delivery.CueDeliveryService
+import com.preludealarm.android.delivery.CueQueue
 import com.preludealarm.android.delivery.SendFailure
-import com.preludealarm.android.log.LogEntry
-import com.preludealarm.android.log.Outcome
-import com.preludealarm.android.log.plusRecent
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.CueJob
 import com.preludealarm.android.model.SchedulerState
-import com.preludealarm.android.mqtt.cueTopic
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingService
 import com.preludealarm.android.store.JsonFileStore
@@ -31,10 +28,8 @@ import java.time.ZoneId
 class Scheduler(
     private val context: Context,
     private val store: JsonFileStore<SchedulerState>,
-    private val log: JsonFileStore<List<LogEntry>>,
-    private val device: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : CueQueue {
     val state: StateFlow<SchedulerState> = store.state
     private val renderMutex = Mutex()
 
@@ -74,16 +69,16 @@ class Scheduler(
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
     suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =
         change { state, now -> Transition(dismissEarly(state, alarmId, now, cancelledCues)) to Unit }
-    suspend fun ringTimedOut(alarmId: Long, ringingSince: Long) = change { state, now -> ringTimedOut(state, alarmId, ringingSince, now) to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
 
-    suspend fun claimDue(): List<CueJob> = change { state, now -> claimDue(state, now) }
+    override suspend fun claimDue(): ClaimedCues = change { state, now ->
+        val (next, claimed) = claimDue(state, now)
+        Transition(next) to claimed
+    }
 
-    suspend fun reportDelivery(claimed: List<CueJob>, delivered: Set<String>, failure: SendFailure?) =
-        change { state, now -> reportDelivery(state, claimed, delivered, failure, now) to Unit }
-
-    suspend fun logTest(topic: String) {
-        log.update { it.plusRecent(listOf(LogEntry(clock(), topic, Outcome.TEST))) }
+    override suspend fun reportDelivery(claimed: List<CueJob>, delivered: Set<String>, failure: SendFailure?): SettledCues = change { state, now ->
+        val (next, settled) = reportDelivery(state, claimed, delivered, failure, now)
+        Transition(next) to settled
     }
 
     private suspend fun render(before: SchedulerState) = renderMutex.withLock {
@@ -110,32 +105,13 @@ class Scheduler(
     private suspend fun <R> change(operation: Planner.(SchedulerState, Long) -> Pair<Transition, R>): R = withContext(NonCancellable) {
         val now = clock()
         val planner = planner()
-        val (before, events, result) = store.updateAndGet { state ->
+        val (before, missed, result) = store.updateAndGet { state ->
             val caughtUp = planner.reconcile(state, now)
             val (transition, result) = planner.operation(caughtUp.state, now)
-            transition.state to Triple(state, caughtUp.events + transition.events, result)
+            transition.state to Triple(state, caughtUp.missed + transition.missed, result)
         }
-        handle(events)
+        missed.forEach { Notifications.missed(context, it.alarmId, it.label) }
         render(before)
         result
-    }
-
-    private suspend fun handle(events: List<SchedulerEvent>) {
-        val device = device()
-        val entries = events.mapNotNull { event ->
-            when (event) {
-                is SchedulerEvent.Published -> LogEntry(event.at, cueTopic(device, event.job.cueName), Outcome.PUBLISHED)
-                is SchedulerEvent.Dropped -> LogEntry(event.at, cueTopic(device, event.job.cueName), Outcome.DROPPED, event.job.failure)
-                is SchedulerEvent.Missed -> null
-            }
-        }
-        if (entries.isNotEmpty()) log.update { it.plusRecent(entries) }
-        events.forEach { event ->
-            when (event) {
-                is SchedulerEvent.Dropped -> Notifications.dropped(context, event.job)
-                is SchedulerEvent.Missed -> Notifications.missed(context, event.alarmId, event.label)
-                is SchedulerEvent.Published -> Unit
-            }
-        }
     }
 }

@@ -15,7 +15,11 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.preludealarm.android.PreludeApp
+import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.Cue
+import com.preludealarm.android.mqtt.FakeBroker
 import com.preludealarm.android.notify.Notifications
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,7 +34,7 @@ import java.nio.ByteOrder
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Rings for real, from AlarmManager to the sound. The clock is moved forward rather than waited for. */
+/** Rings and sends cues for real, from AlarmManager to the sound and the broker. The clock is moved forward rather than waited for. */
 @RunWith(AndroidJUnit4::class)
 class RingingOnDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -92,6 +96,44 @@ class RingingOnDeviceTest {
     }
 
     @Test
+    fun alarmStopsOnItsOwn() {
+        device.wakeUp()
+        moveClockCloseTo(saveAlarm())
+        awaitSound(playing = true)
+
+        val state = app.scheduler.state.value
+        val ring = checkNotNull(state.ringing)
+        setClock(ring.at + checkNotNull(state.alarm(ring.alarmId)).ringLength - 5_000)
+        awaitSilence()
+        assertTrue(app.scheduler.state.value.rings.isEmpty())
+    }
+
+    @Test
+    fun cuesAreSentAtTheAlarmTimeAndAtTheDismissal() {
+        val settings = app.settings.state.value
+        FakeBroker().use { broker ->
+            fun awaitCue(name: String) = await("the cue $name") { broker.published.any { it.topic == "prelude/test/$name" } }
+            try {
+                runBlocking { app.settings.update { it.copy(host = broker.address.host, port = broker.address.port, device = "test") } }
+                device.sleep()
+                moveClockCloseTo(saveAlarm(listOf(Cue(1, "lights", Anchor.ALARM_TIME, 0), Cue(2, "coffee", Anchor.DISMISSAL, 0))))
+                awaitCue("lights")
+                awaitSound(playing = true)
+                press(RingingAction.DISMISS)
+                awaitCue("coffee")
+                await("the cues to be logged") {
+                    app.publishLog.state.value.take(2).map { it.topic to it.outcome } ==
+                        listOf("prelude/test/coffee" to Outcome.PUBLISHED, "prelude/test/lights" to Outcome.PUBLISHED)
+                }
+                await("the delivery to end") { notifications.activeNotifications.none { it.id == Notifications.ID_DELIVERY } }
+                awaitSilence()
+            } finally {
+                runBlocking { app.settings.update { settings } }
+            }
+        }
+    }
+
+    @Test
     fun timerRingsUntilStopped() {
         device.sleep()
         runBlocking { app.timers.start(2_000, "Tea") }
@@ -102,11 +144,11 @@ class RingingOnDeviceTest {
     }
 
     /** An alarm with a sound of its own, since a new emulator may not have chosen its default one yet. */
-    private fun saveAlarm(): Long {
+    private fun saveAlarm(cues: List<Cue> = emptyList()): Long {
         val time = LocalDateTime.now().plusMinutes(2).withSecond(0).withNano(0)
         val sound = Uri.fromFile(File(app.cacheDir, "alarm.wav").apply { writeBytes(silentWav()) })
         runBlocking {
-            app.scheduler.save(Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2))
+            app.scheduler.save(Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2, cues = cues))
         }
         return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }

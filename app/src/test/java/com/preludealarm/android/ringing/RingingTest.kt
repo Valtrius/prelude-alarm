@@ -30,11 +30,10 @@ class RingingTest {
     }
 
     @Test
-    fun `an alarm rings its own way, until it has rung long enough`() {
+    fun `an alarm rings its own way`() {
         val ringing = ringing(ringingAlarm, TimerState()) as Ringing.OfAlarm
         assertEquals("Work", ringing.label)
         assertEquals(Ringing.Sound("content://sound", vibrate = false, fadeInSeconds = 30), ringing.sound)
-        assertEquals(alarmTime + 5 * MINUTE + 30_000, ringing.endsAt)
         assertEquals(listOf(RingingAction.SNOOZE, RingingAction.DISMISS), ringing.actions)
     }
 

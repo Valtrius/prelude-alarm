@@ -25,9 +25,6 @@ sealed interface Ringing {
         override val label get() = alarm.label
         override val sound get() = Sound(alarm.soundUri, alarm.vibrate, alarm.fadeInSeconds)
         override val actions get() = listOf(RingingAction.SNOOZE, RingingAction.DISMISS)
-
-        /** When it stops ringing on its own. */
-        val endsAt: Long get() = ring.at + alarm.ringLength
     }
 
     data class OfTimer(val timer: Timer) : Ringing {

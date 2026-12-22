@@ -105,6 +105,6 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     }
 
     fun sendTest(cue: Cue, onResult: (SendFailure?) -> Unit) {
-        viewModelScope.launch { onResult(app.cueSender.sendTest(draft.label, cue.name)) }
+        viewModelScope.launch { onResult(app.cueDelivery.sendTest(draft.label, cue.name)) }
     }
 }

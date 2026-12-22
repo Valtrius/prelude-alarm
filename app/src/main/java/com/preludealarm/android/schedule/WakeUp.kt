@@ -17,5 +17,8 @@ val SchedulerState.wakeUps: List<WakeUp>
     get() = buildList {
         occurrences.forEach { add(WakeUp(AlarmReceiver.ACTION_TICK, it.alarmId, it.alarmTime, rings = alarm(it.alarmId)?.silent != true)) }
         rings.filter { it.state == RingState.SNOOZED }.forEach { add(WakeUp(AlarmReceiver.ACTION_SNOOZE_END, it.alarmId, it.at, rings = true)) }
+        ringing?.let { ring ->
+            alarm(ring.alarmId)?.let { add(WakeUp(AlarmReceiver.ACTION_RING_END, it.id, ring.at + it.ringLength, rings = false)) }
+        }
         jobs.minOfOrNull { it.nextAttemptAt }?.let { add(WakeUp(AlarmReceiver.ACTION_DELIVER, 0, it, rings = false)) }
     }
