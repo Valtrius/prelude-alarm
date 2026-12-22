@@ -95,6 +95,77 @@ class PlannerTest {
     }
 
     @Test
+    fun `an occurrence can be dismissed early from two hours before, or from its first cue`() {
+        val state = saved(now = at(20, 22))
+        assertFalse(planner.canDismissEarly(state, 1, at(21, 5, 29)))
+        assertTrue(planner.canDismissEarly(state, 1, at(21, 5, 30)))
+        assertFalse(planner.canDismissEarly(state, 1, at(21, 7, 30)))
+
+        val earlyCue = saved(work.copy(cues = listOf(prepare.copy(offsetMinutes = -180))), at(20, 22))
+        assertFalse(planner.canDismissEarly(earlyCue, 1, at(21, 4, 29)))
+        assertTrue(planner.canDismissEarly(earlyCue, 1, at(21, 4, 30)))
+
+        assertFalse(planner.canDismissEarly(saved(work.copy(silent = true, cues = listOf(prepare)), at(20, 22)), 1, at(21, 7)))
+        assertEquals(state, planner.dismissEarly(state, 1, at(21, 5)))
+    }
+
+    @Test
+    fun `an occurrence dismissed early does not ring, keeps its alarm-time cues and sends its dismissal cues`() {
+        val state = saved(now = at(20, 22))
+        val dismissed = planner.dismissEarly(state, 1, at(21, 6, 45))
+        val today = dismissed.jobs.filter { it.occurrenceAlarmTime == at(21, 7, 30) }
+        assertEquals(mapOf("heating" to at(21, 7), "lights" to at(21, 8, 30), "coffee" to at(21, 6, 55)), today.associate { it.cueName to it.fireAt })
+
+        val next = dismissed.occurrence(1)!!
+        assertEquals(LocalDate.of(2026, 12, 22), next.date)
+        assertTrue(next.cuesEnabled)
+        assertEquals(setOf(at(22, 7), at(22, 8, 30)), (dismissed.jobs - today.toSet()).map { it.fireAt }.toSet())
+
+        val later = planner.reconcile(dismissed, at(21, 7, 30))
+        assertTrue(later.state.rings.isEmpty())
+        assertTrue(later.events.isEmpty())
+        assertEquals(RingState.RINGING, planner.reconcile(dismissed, at(22, 7, 30)).state.ring(1)!!.state)
+    }
+
+    @Test
+    fun `an occurrence scheduled after its occurrence start sends no cue when dismissed early`() {
+        val dismissed = planner.dismissEarly(saved(now = at(21, 7, 10)), 1, at(21, 7, 15))
+        assertTrue(dismissed.jobs.none { it.occurrenceAlarmTime == at(21, 7, 30) })
+    }
+
+    @Test
+    fun `editing or skipping after an early dismissal does not bring the occurrence back`() {
+        val dismissed = planner.dismissEarly(saved(now = at(20, 22)), 1, at(21, 7, 10))
+        val alarm = dismissed.alarm(1)!!
+        val edited = planner.save(dismissed, alarm.copy(label = "Office"), at(21, 7, 15))
+        assertEquals(LocalDate.of(2026, 12, 22), edited.occurrence(1)!!.date)
+        assertEquals(3, edited.jobs.count { it.occurrenceAlarmTime == at(21, 7, 30) })
+        assertEquals(LocalDate.of(2026, 12, 23), planner.resumeAfterSkipping(alarm, 1, at(21, 7, 15)))
+
+        val moved = planner.save(dismissed, alarm.copy(hour = 8, minute = 0), at(21, 7, 15))
+        assertEquals(at(21, 8), moved.occurrence(1)!!.alarmTime)
+    }
+
+    @Test
+    fun `turning an alarm off and on again brings back the occurrence dismissed early`() {
+        val dismissed = planner.dismissEarly(saved(now = at(20, 22)), 1, at(21, 6))
+        val off = planner.setEnabled(dismissed, 1, false, at(21, 6, 5))
+        assertTrue(off.jobs.isEmpty())
+        val on = planner.setEnabled(off, 1, true, at(21, 6, 6))
+        assertEquals(at(21, 7, 30), on.occurrence(1)!!.alarmTime)
+        assertEquals(setOf("heating", "lights"), on.jobs.map { it.cueName }.toSet())
+    }
+
+    @Test
+    fun `a one-time alarm dismissed early is turned off, and rings if turned on again`() {
+        val dismissed = planner.dismissEarly(saved(work.copy(days = emptySet()), at(20, 22)), 1, at(21, 7, 10))
+        assertFalse(dismissed.alarm(1)!!.enabled)
+        assertNull(dismissed.occurrence(1))
+        assertEquals(3, dismissed.jobs.size)
+        assertEquals(at(21, 7, 30), planner.setEnabled(dismissed, 1, true, at(21, 7, 11)).occurrence(1)!!.alarmTime)
+    }
+
+    @Test
     fun `an occurrence that rings out is missed and sends no dismissal cue`() {
         val ringing = planner.reconcile(saved(now = at(20, 22)), at(21, 7, 30))
         val timedOut = planner.ringTimedOut(ringing.state, 1, at(21, 7, 30))

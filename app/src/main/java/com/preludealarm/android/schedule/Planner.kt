@@ -2,6 +2,7 @@ package com.preludealarm.android.schedule
 
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.CueJob
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
@@ -47,7 +48,7 @@ class Planner(
         val resumeOn = alarm.resumeOn
         if (honorPause && resumeOn != null && resumeOn > start) start = resumeOn
         return (0L..7L).map { start.plusDays(it) }
-            .firstOrNull { alarm.ringsOn(it.dayOfWeek) && alarmTimeOn(alarm, it) > after }
+            .firstOrNull { date -> alarm.ringsOn(date.dayOfWeek) && alarmTimeOn(alarm, date).let { it > after && it != alarm.dismissedEarly } }
     }
 
     /** The next [count] occurrence dates, ignoring any pause. */
@@ -73,10 +74,11 @@ class Planner(
         return replan(state.copy(alarms = alarms, rings = rings), alarm.id, now)
     }
 
+    /** Turning an alarm off and on again also brings back the occurrence dismissed early. */
     fun setEnabled(state: SchedulerState, alarmId: Long, enabled: Boolean, now: Long): SchedulerState {
         val alarm = state.alarm(alarmId) ?: return state
         val updated = state.copy(
-            alarms = state.alarms.map { if (it.id == alarmId) alarm.copy(enabled = enabled) else it },
+            alarms = state.alarms.map { if (it.id == alarmId) alarm.copy(enabled = enabled, dismissedEarly = null) else it },
             rings = if (enabled) state.rings else state.rings.filterNot { it.alarmId == alarmId },
         )
         return replan(updated, alarmId, now)
@@ -112,13 +114,14 @@ class Planner(
     }
 
     /**
-     * Recomputes the next occurrence of an alarm. Cues of occurrences whose alarm time has passed stay,
-     * since only the next occurrence is affected.
+     * Recomputes the next occurrence of an alarm. Cues of occurrences whose alarm time has passed or that were
+     * dismissed early stay, since only the next occurrence is affected.
      */
     fun replan(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        val dismissedEarly = state.alarm(alarmId)?.dismissedEarly
         val cleared = state.copy(
             occurrences = state.occurrences.filterNot { it.alarmId == alarmId },
-            jobs = state.jobs.filterNot { it.alarmId == alarmId && it.occurrenceAlarmTime > now },
+            jobs = state.jobs.filterNot { it.alarmId == alarmId && it.occurrenceAlarmTime > now && it.occurrenceAlarmTime != dismissedEarly },
         )
         val alarm = cleared.alarm(alarmId)?.takeIf { it.enabled } ?: return cleared
         val date = nextDate(alarm, now) ?: return cleared
@@ -140,16 +143,16 @@ class Planner(
             }
         }
 
-        val today = localDate(now)
-        val updated = alarm.copy(
-            enabled = alarm.repeats && alarm.enabled,
-            resumeOn = alarm.resumeOn?.takeIf { it > today },
-        )
-        return transition.then { current ->
-            val withAlarm = current.copy(alarms = current.alarms.map { if (it.id == alarmId) updated else it })
-            val date = if (updated.enabled) nextDate(updated, maxOf(now, occurrence.alarmTime), occurrence.date) else null
-            Transition(if (date == null) withAlarm else withAlarm.withOccurrence(updated, occurrence(updated, date, now)))
-        }
+        return transition.then { Transition(planFollowing(it, alarm.copy(dismissedEarly = null), occurrence, now)) }
+    }
+
+    /** Plans the occurrence after [ended], or turns off an alarm that rings once. */
+    private fun planFollowing(state: SchedulerState, alarm: Alarm, ended: Occurrence, now: Long): SchedulerState {
+        // An occurrence is never planned before the resume date, which is thus over.
+        val updated = alarm.copy(enabled = alarm.repeats && alarm.enabled, resumeOn = null)
+        val withAlarm = state.copy(alarms = state.alarms.map { if (it.id == alarm.id) updated else it })
+        val date = if (updated.enabled) nextDate(updated, maxOf(now, ended.alarmTime), ended.date) else null
+        return if (date == null) withAlarm else withAlarm.withOccurrence(updated, occurrence(updated, date, now))
     }
 
     fun snooze(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
@@ -172,15 +175,34 @@ class Planner(
     fun dismiss(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
         val ring = state.ring(alarmId) ?: return state
         val alarm = state.alarm(alarmId)
-        val jobs = if (alarm != null && ring.cuesEnabled) {
-            alarm.cues.filter { it.anchor == Anchor.DISMISSAL }.map { cue ->
-                val fireAt = now + cue.offsetMinutes * MINUTE
-                CueJob(newJobId(), alarmId, ring.alarmTime, alarm.label, cue.name, fireAt, fireAt + cue.retryWindowMinutes * MINUTE)
-            }
-        } else {
-            emptyList()
-        }
+        val jobs = if (alarm != null && ring.cuesEnabled) dismissalJobs(alarm, ring.alarmTime, now) else emptyList()
         return state.copy(rings = state.rings - ring, jobs = state.jobs + jobs)
+    }
+
+    /** Whether the next occurrence is close enough to be dismissed before it rings: it may have begun, or begins soon. */
+    fun canDismissEarly(state: SchedulerState, alarmId: Long, now: Long): Boolean {
+        val alarm = state.alarm(alarmId)?.takeIf { !it.silent } ?: return false
+        val alarmTime = state.occurrence(alarmId)?.alarmTime ?: return false
+        return now < alarmTime && now >= minOf(occurrenceStart(alarm, alarmTime), alarmTime - EARLY_DISMISSAL)
+    }
+
+    /** Dismisses the next occurrence before it rings. Its alarm-time cues still to come keep their time. */
+    fun dismissEarly(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        if (!canDismissEarly(state, alarmId, now)) return state
+        val alarm = state.alarm(alarmId) ?: return state
+        val occurrence = state.occurrence(alarmId) ?: return state
+        val jobs = if (occurrence.cuesEnabled) dismissalJobs(alarm, occurrence.alarmTime, now) else emptyList()
+        val dismissed = state.copy(occurrences = state.occurrences - occurrence, jobs = state.jobs + jobs)
+        // An alarm that rings once is turned off instead, and turning it on again must plan the same occurrence.
+        return planFollowing(dismissed, alarm.copy(dismissedEarly = occurrence.alarmTime.takeIf { alarm.repeats }), occurrence, now)
+    }
+
+    private fun dismissalJobs(alarm: Alarm, alarmTime: Long, now: Long): List<CueJob> =
+        alarm.cues.filter { it.anchor == Anchor.DISMISSAL }.map { job(alarm, it, alarmTime, now) }
+
+    private fun job(alarm: Alarm, cue: Cue, alarmTime: Long, anchorTime: Long): CueJob {
+        val fireAt = anchorTime + cue.offsetMinutes * MINUTE
+        return CueJob(newJobId(), alarm.id, alarmTime, alarm.label, cue.name, fireAt, fireAt + cue.retryWindowMinutes * MINUTE)
     }
 
     fun ringTimedOut(state: SchedulerState, alarmId: Long, ringingSince: Long): Transition {
@@ -261,10 +283,7 @@ class Planner(
         val jobs = if (!occurrence.cuesEnabled) {
             emptyList()
         } else {
-            alarm.cues.filter { it.anchor == Anchor.ALARM_TIME }.map { cue ->
-                val fireAt = occurrence.alarmTime + cue.offsetMinutes * MINUTE
-                CueJob(newJobId(), alarm.id, occurrence.alarmTime, alarm.label, cue.name, fireAt, fireAt + cue.retryWindowMinutes * MINUTE)
-            }
+            alarm.cues.filter { it.anchor == Anchor.ALARM_TIME }.map { job(alarm, it, occurrence.alarmTime, occurrence.alarmTime) }
         }
         return copy(occurrences = occurrences + occurrence, jobs = this.jobs + jobs)
     }
@@ -280,6 +299,9 @@ class Planner(
     companion object {
         const val MINUTE = 60_000L
         const val CLAIM_LEASE = 2 * MINUTE
+
+        /** How long before its alarm time an occurrence can be dismissed, unless its first cue is sent earlier. */
+        const val EARLY_DISMISSAL = 2 * 60 * MINUTE
 
         /** AlarmManager may deliver slightly early; within this margin an alarm time counts as come. */
         const val TOLERANCE = 2_000L
