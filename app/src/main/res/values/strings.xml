@@ -38,10 +38,10 @@
         <item quantity="one">Delete %d alarm?</item>
         <item quantity="other">Delete %d alarms?</item>
     </plurals>
-    <string name="pause_all">Pause every alarm</string>
-    <string name="pause_until_title">Pause until</string>
+    <string name="pause_all">Pause repeating alarms</string>
+    <string name="pause_until_title">Pause repeating alarms until</string>
     <string name="pause_confirm">Pause</string>
-    <string name="paused_until">Paused until %s</string>
+    <string name="paused_until">Repeating alarms paused until %s</string>
     <string name="resume_now">Resume now</string>
     <string name="day_at_time">%1$s at %2$s</string>
     <string name="status_no_cues">Next occurrence sends no cues</string>
@@ -131,6 +131,7 @@
     <string name="snooze_length">Snooze</string>
     <string name="minutes_unit">min</string>
     <string name="ring_for">Ring for</string>
+    <string name="ring_for_supporting">After the fade-in</string>
     <string name="cue_at_alarm_time">At alarm time</string>
     <string name="cue_before_alarm_time">%s before alarm time</string>
     <string name="cue_after_alarm_time">%s after alarm time</string>
@@ -265,8 +266,8 @@
     <string name="changes_not_saved">Changes not saved</string>
     <string name="changes_not_saved_text">Storage may be full. The latest changes will be lost if the phone restarts.</string>
     <string name="cue_not_delivered">Cue not delivered</string>
-    <string name="cue_not_delivered_text">%1$s from %2$s could not be published</string>
-    <string name="cue_not_delivered_text_unlabeled">%1$s could not be published</string>
+    <string name="cue_not_delivered_text">%s could not be published</string>
+    <string name="cue_not_delivered_reason">%1$s: %2$s</string>
 
     <string name="error_not_configured">connection settings are incomplete</string>
     <string name="error_unreachable">cannot reach the broker</string>

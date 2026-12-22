@@ -1,5 +1,6 @@
 package com.preludealarm.android.model
 
+import com.preludealarm.android.delivery.SendFailure
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
@@ -19,7 +20,9 @@ data class SchedulerState(
     fun alarm(id: Long): Alarm? = alarms.firstOrNull { it.id == id }
     fun occurrence(alarmId: Long): Occurrence? = occurrences.firstOrNull { it.alarmId == alarmId }
     fun ring(alarmId: Long): Ring? = rings.firstOrNull { it.alarmId == alarmId }
-    val ringing: Ring? get() = rings.firstOrNull { it.state == RingState.RINGING }
+
+    /** The one the phone sounds for: the last to have started, over those that still ring with it. */
+    val ringing: Ring? get() = rings.lastOrNull { it.state == RingState.RINGING }
 
     /** When the pause of every alarm ends; null once it is over, or once each alarm was resumed on its own. */
     fun pausedUntil(today: LocalDate): LocalDate? =
@@ -72,4 +75,6 @@ data class CueJob(
     val deadline: Long,
     val attempts: Int = 0,
     val nextAttemptAt: Long = fireAt,
+    /** Why the last attempt failed. */
+    val failure: SendFailure? = null,
 )

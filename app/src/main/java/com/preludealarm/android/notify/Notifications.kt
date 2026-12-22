@@ -215,11 +215,9 @@ object Notifications {
     }
 
     fun dropped(context: Context, job: CueJob) {
-        val text = if (job.alarmLabel.isBlank()) {
-            context.getString(R.string.cue_not_delivered_text_unlabeled, job.cueName)
-        } else {
-            context.getString(R.string.cue_not_delivered_text, job.cueName, job.alarmLabel)
-        }
+        val cue = if (job.alarmLabel.isBlank()) job.cueName else "${job.cueName} (${job.alarmLabel})"
+        val text = job.failure?.let { context.getString(R.string.cue_not_delivered_reason, cue, context.getString(it.message)) }
+            ?: context.getString(R.string.cue_not_delivered_text, cue)
         notifyProblem(context, job.id.hashCode(), context.getString(R.string.cue_not_delivered), text)
     }
 
@@ -257,6 +255,7 @@ object Notifications {
             .setSmallIcon(icon)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle())
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

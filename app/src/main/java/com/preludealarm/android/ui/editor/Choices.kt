@@ -50,6 +50,7 @@ class Choice(
     presets: List<Int>,
     val format: (Int) -> String,
     val unit: String? = null,
+    val supporting: String? = null,
     val onChange: (Int) -> Unit,
 ) {
     val options = if (value in presets) presets else (presets + value).sorted()
@@ -86,7 +87,12 @@ private fun ChipsChoiceItem(choice: Choice) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(choice.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(choice.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(choice.title, style = MaterialTheme.typography.bodyLarge)
+                if (choice.supporting != null) {
+                    Text(choice.supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (choice.unit != null) {
                 Text(choice.unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -132,6 +138,7 @@ fun MenuChoiceItem(choice: Choice) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(choice.title) },
+        supportingContent = choice.supporting?.let { { Text(it) } },
         leadingContent = { Icon(choice.icon, contentDescription = null) },
         trailingContent = {
             Box {

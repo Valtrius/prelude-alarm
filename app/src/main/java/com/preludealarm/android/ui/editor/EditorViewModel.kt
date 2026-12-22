@@ -37,7 +37,7 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     /** Kept here with the draft so that recreating the screen neither closes nor reopens a dialog. */
     var dialog by mutableStateOf<EditorDialog?>(if (isNew) EditorDialog.Time else null)
 
-    val isDirty: Boolean get() = isNew || draft != original
+    val isDirty: Boolean get() = draft != original
     val canSave: Boolean get() = draft.isValid()
 
     /** Set once, since saving a new alarm twice would create two. */

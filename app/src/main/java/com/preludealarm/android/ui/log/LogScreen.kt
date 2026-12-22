@@ -3,6 +3,7 @@ package com.preludealarm.android.ui.log
 import com.preludealarm.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -60,7 +61,12 @@ fun LogScreen(onBack: () -> Unit) {
                 }
                 ListItem(
                     headlineContent = { Text(entry.topic) },
-                    supportingContent = { Text(formatDateTime(context, entry.at)) },
+                    supportingContent = {
+                        Column {
+                            Text(formatDateTime(context, entry.at))
+                            entry.failure?.let { Text(stringResource(R.string.not_sent, stringResource(it.message))) }
+                        }
+                    },
                     leadingContent = { Icon(icon, contentDescription = null, tint = color) },
                     trailingContent = { Text(label, style = MaterialTheme.typography.labelLarge, color = color) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),

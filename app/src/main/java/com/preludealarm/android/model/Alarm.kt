@@ -26,6 +26,7 @@ data class Alarm(
     val vibrate: Boolean = true,
     val fadeInSeconds: Int = 0,
     val snoozeMinutes: Int = 10,
+    /** Counted from the end of the fade-in. */
     val ringMinutes: Int = 10,
     /** Occurrences dated before this day are skipped. */
     @Serializable(with = LocalDateSerializer::class)
@@ -36,6 +37,9 @@ data class Alarm(
 ) {
     val time: LocalTime get() = LocalTime.of(hour, minute)
     val repeats: Boolean get() = days.isNotEmpty()
+
+    /** How long it rings when nobody stops it, in milliseconds. */
+    val ringLength: Long get() = fadeInSeconds * 1000L + ringMinutes * 60_000L
 
     fun isPaused(today: LocalDate): Boolean = resumeOn != null && resumeOn > today
 
