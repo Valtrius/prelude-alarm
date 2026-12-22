@@ -125,6 +125,7 @@ Requires JDK 17 and the Android SDK.
 ```sh
 ./gradlew testDebugUnitTest lint   # tests and lint
 ./gradlew installDebug             # install on a connected device or emulator
+./gradlew connectedDebugAndroidTest && scripts/test-reboot.sh   # ringing tests, on an emulator
 ```
 
 Before a release, `scripts/screenshots.sh` refreshes the screenshots above from a running emulator. It erases the debug app's data on it.

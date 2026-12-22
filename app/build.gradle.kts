@@ -39,6 +39,8 @@ android {
         versionCode = semverVersionCode(configuredVersionName)
         versionName = configuredVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Only runs through scripts/screenshots.sh, which captures the screens it shows.
+        testInstrumentationRunnerArguments["notClass"] = "com.preludealarm.android.ReadmeScreenshots"
     }
 
     signingConfigs {
@@ -71,7 +73,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        warningsAsErrors = true
+        // Dependabot tells about new versions, which must not break the build the day they come out.
+        disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+        informational += "OldTargetApi"
+    }
+
     testOptions {
+        animationsDisabled = true
         // Lets code that logs run in unit tests.
         unitTests.isReturnDefaultValues = true
     }
@@ -85,6 +95,7 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
+        allWarningsAsErrors = true
     }
 }
 
@@ -111,6 +122,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(libs.compose.ui.test.junit4)
 
     debugImplementation(libs.compose.ui.test.manifest)
