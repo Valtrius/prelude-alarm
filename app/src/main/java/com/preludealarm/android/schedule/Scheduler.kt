@@ -1,6 +1,9 @@
 package com.preludealarm.android.schedule
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
+import android.util.Log
+import com.preludealarm.android.delivery.CueDeliveryService
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.log.plusRecent
@@ -72,6 +75,16 @@ class Scheduler(
         SystemAlarms.sync(context, before.wakeUps, state.wakeUps)
         Notifications.syncSnoozed(context, state)
         if (state.ringing != null) RingingService.start(context)
+        if (state.jobs.any { it.nextAttemptAt <= clock() }) deliverNow()
+    }
+
+    /** AlarmManager puts off by 5 seconds an alarm set for now. It still makes up for a start refused in the background. */
+    private fun deliverNow() {
+        try {
+            CueDeliveryService.start(context)
+        } catch (e: ForegroundServiceStartNotAllowedException) {
+            Log.w("Scheduler", "Due cues left to the next alarm", e)
+        }
     }
 
     /**
