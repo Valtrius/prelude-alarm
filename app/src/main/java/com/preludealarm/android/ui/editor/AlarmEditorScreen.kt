@@ -21,7 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
@@ -101,9 +103,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (!vm.isNew) {
-                        IconButton(onClick = { dialog = EditorDialog.Delete }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete_alarm)) }
-                    }
+                    if (!vm.isNew) MoreMenu(onDuplicate = vm::duplicate, onDelete = { dialog = EditorDialog.Delete })
                     Button(
                         enabled = vm.canSave,
                         onClick = { if (vm.savingSkipsCues()) dialog = EditorDialog.CuesSkipped else save() },
@@ -186,6 +186,18 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
 }
 
 @Composable
+private fun MoreMenu(onDuplicate: () -> Unit, onDelete: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuItem(Icons.Outlined.ContentCopy, R.string.duplicate) { open = false; onDuplicate() }
+            MenuItem(Icons.Outlined.Delete, R.string.delete) { open = false; onDelete() }
+        }
+    }
+}
+
+@Composable
 private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabel: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -261,16 +273,16 @@ private fun SkipItem(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () -> Uni
         // The menu opens from its parent's bounds: this empty one lines it up with the text.
         Box(Modifier.align(Alignment.BottomStart).padding(start = 56.dp)) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                SkipMenuItem(Icons.Filled.SkipNext, R.string.skip_next) { open = false; vm.resumeOn(vm.resumeAfterSkipping(1)) }
-                SkipMenuItem(Icons.Filled.FastForward, R.string.skip_several) { open = false; onSkipSeveral() }
-                SkipMenuItem(Icons.Outlined.Event, R.string.skip_until) { open = false; onSkipUntil() }
+                MenuItem(Icons.Filled.SkipNext, R.string.skip_next) { open = false; vm.resumeOn(vm.resumeAfterSkipping(1)) }
+                MenuItem(Icons.Filled.FastForward, R.string.skip_several) { open = false; onSkipSeveral() }
+                MenuItem(Icons.Outlined.Event, R.string.skip_until) { open = false; onSkipUntil() }
             }
         }
     }
 }
 
 @Composable
-private fun SkipMenuItem(icon: ImageVector, @StringRes text: Int, onClick: () -> Unit) {
+private fun MenuItem(icon: ImageVector, @StringRes text: Int, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(stringResource(text)) }, leadingIcon = { Icon(icon, contentDescription = null) }, onClick = onClick)
 }
 
