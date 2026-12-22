@@ -27,11 +27,12 @@ sealed interface EditorDialog {
 
 class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() {
     private val scheduler = app.scheduler
-    val isNew = alarmId == 0L
     private val original: Alarm = scheduler.state.value.alarm(alarmId) ?: Alarm(id = 0, hour = 7, minute = 0)
 
     var draft by mutableStateOf(original)
         private set
+
+    val isNew: Boolean get() = draft.id == 0L
 
     /** Kept here with the draft so that recreating the screen neither closes nor reopens a dialog. */
     var dialog by mutableStateOf<EditorDialog?>(if (isNew) EditorDialog.Time else null)
@@ -79,6 +80,12 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
         scheduler.planner().resumeAfterSkipping(toSave.copy(resumeOn = null), count, scheduler.now())
 
     fun resumeOn(date: LocalDate?) = update { it.copy(resumeOn = date) }
+
+    /** Goes on with a new alarm made of the draft, leaving the edited alarm as it was saved. */
+    fun duplicate() {
+        update { it.copy(id = 0, resumeOn = null, dismissedEarly = null) }
+        dialog = EditorDialog.Time
+    }
 
     fun save(onSaved: (Long) -> Unit) {
         if (leaving) return

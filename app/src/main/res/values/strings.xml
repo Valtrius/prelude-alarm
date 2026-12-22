@@ -82,7 +82,8 @@
 
     <string name="edit_alarm">Edit alarm</string>
     <string name="close">Close</string>
-    <string name="delete_alarm">Delete alarm</string>
+    <string name="more_options">More options</string>
+    <string name="duplicate">Duplicate</string>
     <string name="save">Save</string>
     <string name="label">Label</string>
     <string name="silent_supporting">Never rings, only sends cues</string>
