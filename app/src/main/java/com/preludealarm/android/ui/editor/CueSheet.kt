@@ -31,9 +31,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -107,7 +108,7 @@ fun CueSheet(
     )
     val problems = alarm.cueProblems(candidate)
 
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     fun close(then: () -> Unit) {
@@ -309,12 +310,13 @@ private fun ActionItem(
 ) {
     val content = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it, color = supportingColor) } },
         leadingContent = { Icon(icon, contentDescription = null) },
         modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = content, leadingIconColor = content),
-    )
+    ) {
+        Text(title)
+    }
 }
 
 @Composable

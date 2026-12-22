@@ -81,7 +81,7 @@ fun TimerSetupScreen(
         val canStart = entry.millis > 0
         val duration = @Composable { modifier: Modifier ->
             if (keypad == KeypadKind.SYSTEM) {
-                SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it) }, onDone = { if (canStart) start() }, modifier) { DurationDisplay(entry) }
+                SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it); entry.digits }, onDone = { if (canStart) start() }, modifier) { DurationDisplay(entry) }
             } else {
                 DurationDisplay(entry, modifier)
             }

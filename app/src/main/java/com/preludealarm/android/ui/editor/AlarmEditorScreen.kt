@@ -273,13 +273,14 @@ private fun SkipItem(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () -> Uni
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         ListItem(
-            headlineContent = { Text(stringResource(if (skipping) R.string.skipped else R.string.skip_several_title)) },
             supportingContent = if (skipping) ({ NextAlarmText(vm.nextOccurrence()) }) else null,
             leadingContent = { Icon(Icons.Outlined.EventBusy, contentDescription = null) },
             trailingContent = if (skipping) ({ TextButton(onClick = { vm.resumeOn(null) }) { Text(stringResource(R.string.resume)) } }) else null,
             modifier = Modifier.clickable { open = true },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        )
+        ) {
+            Text(stringResource(if (skipping) R.string.skipped else R.string.skip_several_title))
+        }
         // The menu opens from its parent's bounds: this empty one lines it up with the text.
         Box(Modifier.align(Alignment.BottomStart).padding(start = 56.dp)) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

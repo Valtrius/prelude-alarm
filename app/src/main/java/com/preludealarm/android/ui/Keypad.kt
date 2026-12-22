@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.placeCursorAtEnd
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material3.Icon
@@ -18,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.preludealarm.android.R
@@ -63,24 +66,34 @@ fun Keypad(onType: (String) -> Unit, onBackspace: () -> Unit, modifier: Modifier
     }
 }
 
-/** Takes digits from the system keyboard, so its layout stays the one the user knows, and shows them as [display]. */
+/**
+ * Takes digits from the system keyboard, so its layout stays the one the user knows, and shows them as [display].
+ * [onEdit] gets the text after each edit, and returns the digits to keep.
+ */
 @Composable
-fun SystemKeypadField(digits: String, onEdit: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, display: @Composable () -> Unit) {
+fun SystemKeypadField(digits: String, onEdit: (String) -> String, onDone: () -> Unit, modifier: Modifier = Modifier, display: @Composable () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val field = rememberTextFieldState(digits)
+    // The cursor is invisible, so a tap must not move it.
+    val settled = field.text.contentEquals(digits) && field.selection == TextRange(digits.length)
+    SideEffect { if (!settled) field.setTextAndPlaceCursorAtEnd(digits) }
     BasicTextField(
-        value = TextFieldValue(digits, selection = TextRange(digits.length)),
-        onValueChange = { onEdit(it.text) },
+        state = field,
+        inputTransformation = {
+            replace(0, length, onEdit(asCharSequence().toString()))
+            placeCursorAtEnd()
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        singleLine = true,
+        onKeyboardAction = { onDone() },
+        lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Color.Transparent),
         modifier = modifier.focusRequester(focus),
-        decorationBox = { field ->
+        decorator = { innerField ->
             // The field itself is kept invisible.
             Box(contentAlignment = Alignment.Center) {
                 display()
-                Box(Modifier.width(0.dp)) { field() }
+                Box(Modifier.width(0.dp)) { innerField() }
             }
         },
     )

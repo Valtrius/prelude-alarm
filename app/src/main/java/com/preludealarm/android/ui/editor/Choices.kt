@@ -137,7 +137,6 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, container:
 fun MenuChoiceItem(choice: Choice) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(choice.title) },
         supportingContent = choice.supporting?.let { { Text(it) } },
         leadingContent = { Icon(choice.icon, contentDescription = null) },
         trailingContent = {
@@ -158,5 +157,7 @@ fun MenuChoiceItem(choice: Choice) {
         },
         modifier = Modifier.clickable { open = true },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        Text(choice.title)
+    }
 }

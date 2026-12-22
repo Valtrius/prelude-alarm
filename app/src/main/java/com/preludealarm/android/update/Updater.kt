@@ -128,7 +128,7 @@ class Updater(
         if (!force && neededWithin(INSTALL_MARGIN)) return InstallFailure.ALARM_SOON
         val installer = context.packageManager.packageInstaller
         // Left by a download the process did not survive, or by a confirmation the user walked away from.
-        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+        installer.mySessions.forEach { val _ = runCatching { installer.abandonSession(it.sessionId) } }
 
         var sessionId: Int? = null
         val failure = try {
@@ -155,7 +155,9 @@ class Updater(
             Log.w(TAG, "Installation of ${release.version} failed", e)
             InstallFailure.INSTALL
         }
-        if (failure != null && sessionId != null) runCatching { installer.abandonSession(sessionId) }
+        if (failure != null && sessionId != null) {
+            val _ = runCatching { installer.abandonSession(sessionId) }
+        }
         return failure
     }
 

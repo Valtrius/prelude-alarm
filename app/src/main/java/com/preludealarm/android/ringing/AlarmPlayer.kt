@@ -68,7 +68,7 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
 
     private fun releasePlayer() {
         player?.run {
-            runCatching { stop() }
+            val _ = runCatching { stop() }
             release()
         }
         player = null
