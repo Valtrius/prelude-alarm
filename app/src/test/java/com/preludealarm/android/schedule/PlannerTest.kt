@@ -243,6 +243,36 @@ class PlannerTest {
     }
 
     @Test
+    fun `pausing every alarm skips the repeating ones that are on until the date`() {
+        val now = at(20, 22)
+        val sport = Alarm(2, 8, 0, days = setOf(2))
+        val off = Alarm(3, 9, 0, days = setOf(1), enabled = false)
+        val once = Alarm(4, 10, 0)
+        val longer = Alarm(5, 6, 0, days = setOf(1, 2, 3, 4, 5, 6, 7), resumeOn = LocalDate.of(2026, 12, 30))
+        val state = listOf(work, sport, off, once, longer).fold(SchedulerState(lastId = 5)) { current, alarm -> planner.save(current, alarm, now) }
+
+        val paused = planner.pauseAll(state, LocalDate.of(2026, 12, 23), now)
+        val dates = listOf(23, 29, null, 21, 30).map { day -> day?.let { LocalDate.of(2026, 12, it) } }
+        assertEquals(dates, (1L..5L).map { paused.occurrence(it)?.date })
+        assertEquals(LocalDate.of(2026, 12, 23), paused.pausedUntil(LocalDate.of(2026, 12, 22)))
+        assertNull(paused.pausedUntil(LocalDate.of(2026, 12, 23)))
+        assertTrue(paused.jobs.none { it.occurrenceAlarmTime < at(23, 0) })
+
+        val resumed = planner.resumeAll(paused, now)
+        assertEquals(state.occurrences.toSet(), resumed.occurrences.toSet())
+        assertNull(resumed.pausedUntil(LocalDate.of(2026, 12, 20)))
+    }
+
+    @Test
+    fun `the pause of every alarm ends once each was resumed on its own`() {
+        val now = at(20, 22)
+        val resumeOn = LocalDate.of(2026, 12, 23)
+        val paused = planner.pauseAll(saved(now = now), resumeOn, now)
+        val resumed = planner.reconcile(planner.setEnabled(paused, 1, enabled = true, now), now).state
+        assertNull(planner.pause(resumed, 1, resumeOn, now).pausedUntil(LocalDate.of(2026, 12, 20)))
+    }
+
+    @Test
     fun `pause is cleared once its resume date has come`() {
         val paused = planner.pause(saved(now = at(20, 22)), 1, LocalDate.of(2026, 12, 23), at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 23), paused.occurrence(1)!!.date)

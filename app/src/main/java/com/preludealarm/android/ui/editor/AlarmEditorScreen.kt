@@ -28,9 +28,6 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,16 +39,13 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,14 +67,13 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.ui.ConfirmDialog
 import com.preludealarm.android.ui.NameDialog
+import com.preludealarm.android.ui.ResumeDateDialog
 import com.preludealarm.android.ui.dayInitial
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.showRingsIn
 import com.preludealarm.android.ui.week
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -170,7 +163,13 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
             onDismiss = { dialog = null },
         )
         EditorDialog.SkipSeveral -> SkipSeveralDialog(vm, onDismiss = { dialog = null }, onConfirm = { vm.resumeOn(it); dialog = null })
-        EditorDialog.SkipUntil -> SkipUntilDialog(vm, alarm.resumeOn, onDismiss = { dialog = null }, onConfirm = { vm.resumeOn(it); dialog = null })
+        EditorDialog.SkipUntil -> ResumeDateDialog(
+            title = stringResource(R.string.skip_until_title),
+            confirm = stringResource(R.string.skip),
+            current = alarm.resumeOn,
+            onDismiss = { dialog = null },
+            onConfirm = { vm.resumeOn(it); dialog = null },
+        ) { resumeOn -> NextAlarmText(vm.nextOccurrence(resumeOn)) }
         is EditorDialog.EditCue -> CueSheet(
             alarm = alarm,
             cue = current.cue,
@@ -309,41 +308,3 @@ private fun SkipSeveralDialog(vm: EditorViewModel, onDismiss: () -> Unit, onConf
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-/** Skips every occurrence up to and including the picked day. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SkipUntilDialog(vm: EditorViewModel, current: LocalDate?, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
-    val today = LocalDate.now()
-    val initial = current?.minusDays(1)?.takeIf { it >= today } ?: today
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcDate(utcTimeMillis) >= today
-            override fun isSelectableYear(year: Int) = year >= today.year
-        },
-    )
-    val resumeOn = state.selectedDateMillis?.let { utcDate(it).plusDays(1) }
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(enabled = resumeOn != null, onClick = { resumeOn?.let(onConfirm) }) { Text(stringResource(R.string.skip)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    ) {
-        val formatter = remember { DatePickerDefaults.dateFormatter() }
-        DatePicker(
-            state,
-            dateFormatter = formatter,
-            title = { Text(stringResource(R.string.skip_until_title), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
-            headline = {
-                Column(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp)) {
-                    DatePickerDefaults.DatePickerHeadline(state.selectedDateMillis, state.displayMode, formatter)
-                    if (resumeOn != null) NextAlarmText(vm.nextOccurrence(resumeOn))
-                }
-            },
-        )
-    }
-}
-
-private fun utcDate(utcMillis: Long): LocalDate = Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate()

@@ -12,11 +12,18 @@ data class SchedulerState(
     val rings: List<Ring> = emptyList(),
     val jobs: List<CueJob> = emptyList(),
     val lastId: Long = 0,
+    /** The resume date given to every repeating alarm at once. */
+    @Serializable(with = LocalDateSerializer::class)
+    val resumeOn: LocalDate? = null,
 ) {
     fun alarm(id: Long): Alarm? = alarms.firstOrNull { it.id == id }
     fun occurrence(alarmId: Long): Occurrence? = occurrences.firstOrNull { it.alarmId == alarmId }
     fun ring(alarmId: Long): Ring? = rings.firstOrNull { it.alarmId == alarmId }
     val ringing: Ring? get() = rings.firstOrNull { it.state == RingState.RINGING }
+
+    /** When the pause of every alarm ends; null once it is over, or once each alarm was resumed on its own. */
+    fun pausedUntil(today: LocalDate): LocalDate? =
+        resumeOn?.takeIf { it > today && alarms.any { alarm -> alarm.enabled && alarm.resumeOn == it } }
 
     /** When the phone next rings for an alarm, whether at its time or after a snooze. */
     val nextRingAt: Long?

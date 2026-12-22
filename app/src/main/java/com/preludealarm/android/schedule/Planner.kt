@@ -106,6 +106,18 @@ class Planner(
         return save(state, alarm.copy(enabled = true, resumeOn = resumeOn), now)
     }
 
+    /** Pauses every repeating alarm that is on until [resumeOn], or later for those already paused for longer. */
+    fun pauseAll(state: SchedulerState, resumeOn: LocalDate, now: Long): SchedulerState =
+        state.alarms.filter { it.enabled && it.repeats }.fold(state.copy(resumeOn = resumeOn)) { current, alarm ->
+            pause(current, alarm.id, maxOf(resumeOn, alarm.resumeOn ?: resumeOn), now)
+        }
+
+    /** Ends the pause of every alarm, but not the longer one that some of them had. */
+    fun resumeAll(state: SchedulerState, now: Long): SchedulerState =
+        state.alarms.filter { it.enabled && it.resumeOn == state.resumeOn }.fold(state.copy(resumeOn = null)) { current, alarm ->
+            save(current, alarm.copy(resumeOn = null), now)
+        }
+
     /** The resume date that skips the next [count] occurrences. */
     fun resumeAfterSkipping(alarm: Alarm, count: Int, now: Long): LocalDate? =
         nextDates(alarm, now, count).lastOrNull()?.plusDays(1)
@@ -241,7 +253,7 @@ class Planner(
             val withoutItsCues = current.copy(jobs = current.jobs.filterNot { it.alarmId == occurrence.alarmId && it.occurrenceAlarmTime == occurrence.alarmTime })
             replan(withoutItsCues, occurrence.alarmId, now)
         }
-        var transition = Transition(planned)
+        var transition = Transition(planned.copy(resumeOn = planned.pausedUntil(localDate(now))))
         planned.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
             transition = transition.then { tick(it, occurrence.alarmId, now) }
         }

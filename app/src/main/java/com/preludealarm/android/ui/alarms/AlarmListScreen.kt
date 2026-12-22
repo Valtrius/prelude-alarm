@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +29,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -37,6 +39,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +85,10 @@ import androidx.compose.material.icons.outlined.SensorsOff
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.ui.IconText
+import com.preludealarm.android.ui.ResumeDateDialog
+import com.preludealarm.android.ui.formatDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,6 +116,8 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     }
 
     var dismissing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pausing by rememberSaveable { mutableStateOf(false) }
+    val resumeOn = state.pausedUntil(planner.localDate(now))
 
     Scaffold(
         topBar = {
@@ -121,6 +129,9 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     }
                 },
                 actions = {
+                    if (resumeOn == null && alarms.any { it.enabled && it.repeats }) {
+                        IconButton(onClick = { pausing = true }) { Icon(Icons.Outlined.EventBusy, contentDescription = stringResource(R.string.pause_all)) }
+                    }
                     IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = stringResource(R.string.publish_log)) }
                     IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings)) }
                 },
@@ -156,6 +167,9 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     onSettings = onSettings,
                 )
             }
+            if (resumeOn != null) {
+                item { PauseCard(resumeOn, state.firstOccurrenceAfter(resumeOn), onResume = { scope.launch { app.scheduler.resumeAll() } }) }
+            }
             items(alarms, key = { it.id }) { alarm ->
                 AlarmCard(
                     alarm = alarm,
@@ -168,6 +182,19 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                 )
             }
         }
+    }
+
+    if (pausing) {
+        ResumeDateDialog(
+            title = stringResource(R.string.pause_until_title),
+            confirm = stringResource(R.string.pause_confirm),
+            current = null,
+            onDismiss = { pausing = false },
+            onConfirm = { date ->
+                pausing = false
+                scope.launch { app.scheduler.pauseAll(date) }
+            },
+        ) { date -> ResumesText(planner.pauseAll(state, date, now).firstOccurrenceAfter(date)) }
     }
 
     val dismissible = dismissing?.takeIf { planner.canDismissEarly(state, it, now) }
@@ -202,6 +229,36 @@ private fun Notices(needsBroker: Boolean, needsSound: Boolean, onSettings: () ->
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         UpdateCard(includeSkipped = false)
         SetupCard(needsBroker = needsBroker, needsSound = needsSound, onSettings = onSettings)
+    }
+}
+
+/** The occurrence that ends the pause of every alarm, among the alarms it paused. */
+private fun SchedulerState.firstOccurrenceAfter(resumeOn: LocalDate): Occurrence? =
+    alarms.filter { it.resumeOn == resumeOn }.mapNotNull { occurrence(it.id) }.minByOrNull { it.alarmTime }
+
+@Composable
+private fun ResumesText(first: Occurrence?) {
+    if (first == null) return
+    val context = LocalContext.current
+    val moment = stringResource(R.string.day_at_time, formatDay(context, first.date), formatTime(context, first.alarmTime))
+    Text(stringResource(R.string.status_paused, moment), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun PauseCard(resumeOn: LocalDate, first: Occurrence?, onResume: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Text(stringResource(R.string.paused_until, formatDate(resumeOn.minusDays(1))), style = MaterialTheme.typography.titleMedium)
+            ResumesText(first)
+            TextButton(
+                onClick = onResume,
+                modifier = Modifier.align(Alignment.End),
+                colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+            ) { Text(stringResource(R.string.resume_now)) }
+        }
     }
 }
 

@@ -58,6 +58,10 @@ class Scheduler(
 
     suspend fun pause(alarmId: Long, resumeOn: LocalDate) = change { state, now -> Transition(pause(state, alarmId, resumeOn, now)) to Unit }
 
+    suspend fun pauseAll(resumeOn: LocalDate) = change { state, now -> Transition(pauseAll(state, resumeOn, now)) to Unit }
+
+    suspend fun resumeAll() = change { state, now -> Transition(resumeAll(state, now)) to Unit }
+
     suspend fun replaceAll(imported: List<Alarm>, exportedAt: Long) = change { state, now -> Transition(replaceAll(state, imported, exportedAt, now)) to Unit }
 
     suspend fun delete(alarmId: Long) = change { state, _ -> Transition(delete(state, alarmId)) to Unit }
