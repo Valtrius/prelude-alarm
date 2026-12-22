@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 class PlannerTest {
@@ -29,7 +30,7 @@ class PlannerTest {
     private val lights = Cue(3, "lights", Anchor.ALARM_TIME, offsetMinutes = 60)
     private val work = Alarm(1, 7, 30, label = "Work", days = setOf(1, 2, 3, 4, 5), cues = listOf(prepare, coffee, lights))
 
-    private fun saved(alarm: Alarm = work, now: Long) = planner.save(SchedulerState(), alarm, now)
+    private fun saved(alarm: Alarm = work, now: Long) = planner.save(SchedulerState(lastId = alarm.id), alarm, now)
 
     @Test
     fun `plans the next occurrence and its alarm-time cues`() {
@@ -374,6 +375,53 @@ class PlannerTest {
         assertEquals(at(21, 9), ringing.nextRingAt)
         assertEquals(at(21, 7, 40), planner.snooze(ringing, 1, at(21, 7, 30)).nextRingAt)
         assertNull(SchedulerState().nextRingAt)
+    }
+
+    private fun request(state: SchedulerState, now: Long, days: Set<Int> = emptySet(), label: String = "", hour: Int = 7) =
+        planner.request(state, LocalTime.of(hour, 30), days, label, now)
+
+    @Test
+    fun `a requested alarm rings once, or on the days asked for`() {
+        val (once, id) = request(saved(now = at(20, 22)), at(20, 22), label = "Train", hour = 6)
+        assertEquals("Train", once.alarm(id)!!.label)
+        assertEquals(at(21, 6, 30), once.occurrence(id)!!.alarmTime)
+        assertEquals(id, once.lastId)
+        assertEquals(2, once.alarms.size)
+
+        val (weekend, other) = request(once, at(20, 22), days = setOf(6, 7))
+        assertEquals(at(26, 7, 30), weekend.occurrence(other)!!.alarmTime)
+    }
+
+    @Test
+    fun `an alarm that already rings when asked is left as it is, even once its cues began`() {
+        val state = saved(now = at(20, 22))
+        assertEquals(state to 1L, request(state, at(21, 7, 10)))
+        assertEquals(state to 1L, request(state, at(21, 7, 10), days = work.days, label = "work"))
+        assertEquals(2, request(state, at(21, 7, 10), label = "Train").first.alarms.size)
+        // On Friday evening, the alarm next rings on Monday, not on Saturday.
+        assertEquals(2, request(saved(now = at(25, 22)), at(25, 22)).first.alarms.size)
+    }
+
+    @Test
+    fun `an alarm turned off, paused or dismissed early rings again with its cues when asked`() {
+        val now = at(20, 22)
+        val off = planner.setEnabled(saved(now = now), 1, false, now)
+        val paused = planner.setPause(saved(now = now), 1, LocalDate.of(2026, 12, 23), now)
+        listOf(off, paused).forEach {
+            val (state, id) = request(it, now, days = work.days)
+            assertEquals(1L, id)
+            assertEquals(at(21, 7, 30), state.occurrence(1)!!.alarmTime)
+            assertEquals(2, state.jobs.size)
+        }
+
+        val early = planner.dismissEarly(saved(now = now), 1, at(21, 6, 45))
+        assertEquals(at(21, 7, 30), request(early, at(21, 6, 50), days = work.days).first.occurrence(1)!!.alarmTime)
+    }
+
+    @Test
+    fun `a silent alarm does not answer a request to ring`() {
+        val state = saved(work.copy(silent = true), at(20, 22))
+        assertEquals(2, request(state, at(20, 22), days = work.days).first.alarms.size)
     }
 
     @Test

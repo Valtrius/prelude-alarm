@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.AlarmClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,7 +47,9 @@ private object SettingsRoute
 private object LogRoute
 
 class MainActivity : ComponentActivity() {
-    private val requestedTabs = Channel<HomeTab>(Channel.CONFLATED)
+    private class Request(val tab: HomeTab, val newAlarm: Boolean = false)
+
+    private val requests = Channel<Request>(Channel.CONFLATED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,10 +59,12 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 var tab by rememberSaveable { mutableStateOf(HomeTab.ALARMS) }
                 LaunchedEffect(Unit) {
-                    for (requested in requestedTabs) {
-                        tab = requested
+                    for (request in requests) {
+                        tab = request.tab
                         // Leaving the editor would lose its changes.
-                        if (navController.currentDestination?.hasRoute<EditorRoute>() != true) navController.popBackStack<HomeRoute>(inclusive = false)
+                        if (navController.currentDestination?.hasRoute<EditorRoute>() == true) continue
+                        navController.popBackStack<HomeRoute>(inclusive = false)
+                        if (request.newAlarm) navController.navigate(EditorRoute(0))
                     }
                 }
                 // Leaves a screen by its route, so that a second tap while it closes does not also leave the home screen.
@@ -115,20 +120,22 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent) {
         when (intent.action) {
             ACTION_INSTALL_UPDATE -> app.scope.launch { app.updater.installAvailable() }
-            ACTION_SHOW_TIMERS -> requestedTabs.trySend(HomeTab.TIMERS)
-            ACTION_SHOW_STOPWATCH -> requestedTabs.trySend(HomeTab.STOPWATCH)
+            ACTION_NEW_ALARM -> requests.trySend(Request(HomeTab.ALARMS, newAlarm = true))
+            AlarmClock.ACTION_SHOW_ALARMS -> requests.trySend(Request(HomeTab.ALARMS))
+            AlarmClock.ACTION_SHOW_TIMERS -> requests.trySend(Request(HomeTab.TIMERS))
+            ACTION_SHOW_STOPWATCH -> requests.trySend(Request(HomeTab.STOPWATCH))
         }
     }
 
     companion object {
+        const val ACTION_NEW_ALARM = "com.preludealarm.android.NEW_ALARM"
         private const val ACTION_INSTALL_UPDATE = "com.preludealarm.android.INSTALL_UPDATE"
-        private const val ACTION_SHOW_TIMERS = "com.preludealarm.android.SHOW_TIMERS"
         private const val ACTION_SHOW_STOPWATCH = "com.preludealarm.android.SHOW_STOPWATCH"
 
         /** Goes through the activity so that the progress, and what Android asks to confirm, are visible. */
         fun installUpdate(context: Context): PendingIntent = open(context, ACTION_INSTALL_UPDATE)
 
-        fun showTimers(context: Context): PendingIntent = open(context, ACTION_SHOW_TIMERS)
+        fun showTimers(context: Context): PendingIntent = open(context, AlarmClock.ACTION_SHOW_TIMERS)
 
         fun showStopwatch(context: Context): PendingIntent = open(context, ACTION_SHOW_STOPWATCH)
 

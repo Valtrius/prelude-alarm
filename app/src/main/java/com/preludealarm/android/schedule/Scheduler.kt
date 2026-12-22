@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -45,6 +46,12 @@ class Scheduler(
         val saved = if (alarm.id == 0L) alarm.copy(id = state.lastId + 1) else alarm
         val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), saved, now)
         Transition(next) to saved.id
+    }
+
+    /** Makes an alarm ring as asked by another app, and returns its id. */
+    suspend fun request(time: LocalTime, days: Set<Int>, label: String): Long = change { state, now ->
+        val (next, id) = request(state, time, days, label, now)
+        Transition(next) to id
     }
 
     suspend fun setEnabled(alarmId: Long, enabled: Boolean) = change { state, now -> Transition(setEnabled(state, alarmId, enabled, now)) to Unit }

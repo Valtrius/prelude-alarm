@@ -104,6 +104,12 @@ The payload is available as `trigger.payload_json`:
 | `scheduled_at` | Time the cue was due, such as `2026-12-21T06:15:00+01:00` |
 | `test` | `true` for a test |
 
+## Set alarms by voice
+
+Prelude Alarm sets the alarms and starts the timers that an assistant, or another app such as Tasker, asks the phone for. The first time, choose it, then **Always**. An alarm you already have at that time and on those days is turned on with its cues, rather than doubled.
+
+Gemini [chooses the clock app itself](https://support.google.com/gemini/answer/15235441): Google's Clock whenever it is enabled, or the manufacturer's on some brands, such as Samsung and Xiaomi. In the first case, disable Clock in the phone's settings, after moving its alarms to Prelude Alarm.
+
 ## Contribute
 
 Requires JDK 17 and the Android SDK.
