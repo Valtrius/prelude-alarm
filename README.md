@@ -7,29 +7,37 @@ Android alarm clock, timer and stopwatch whose alarms can fire Home Assistant au
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarms-dark.png">
-    <img src="docs/screenshots/alarms-light.png" width="200" alt="Alarm list">
+    <img src="docs/screenshots/alarms-light.png" width="195" alt="Alarm list">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarm-dark.png">
-    <img src="docs/screenshots/alarm-light.png" width="200" alt="Timeline of an alarm and its cues">
+    <img src="docs/screenshots/alarm-light.png" width="195" alt="Timeline of an alarm and its cues">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cue-dark.png">
-    <img src="docs/screenshots/cue-light.png" width="200" alt="Cue editor">
+    <img src="docs/screenshots/cue-light.png" width="195" alt="Cue editor">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-options-dark.png">
+    <img src="docs/screenshots/ringing-options-light.png" width="195" alt="Ringing options of an alarm">
   </picture>
 </p>
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-options-dark.png">
-    <img src="docs/screenshots/ringing-options-light.png" width="200" alt="Ringing options of an alarm">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-dark.png">
+    <img src="docs/screenshots/ringing-light.png" width="195" alt="Ringing alarm">
   </picture>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ringing-dark.png">
-    <img src="docs/screenshots/ringing-light.png" width="200" alt="Ringing alarm">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/early-dismissal-dark.png">
+    <img src="docs/screenshots/early-dismissal-light.png" width="195" alt="Alarm dismissed before it rings, with the cues left to send">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pause-dark.png">
+    <img src="docs/screenshots/pause-light.png" width="195" alt="Every alarm paused until a date">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/timers-dark.png">
-    <img src="docs/screenshots/timers-light.png" width="200" alt="Timers">
+    <img src="docs/screenshots/timers-light.png" width="195" alt="Timers">
   </picture>
 </p>
 

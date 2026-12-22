@@ -9,6 +9,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,10 +23,13 @@ import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
+import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.ringing.Ringing
 import com.preludealarm.android.ringing.RingingContent
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.ui.MainActivity
+import com.preludealarm.android.ui.alarms.AlarmListScreen
+import com.preludealarm.android.ui.alarms.EarlyDismissalSheet
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.theme.PreludeTheme
 import kotlinx.coroutines.runBlocking
@@ -32,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Shows the screens of the README screenshots. Run through scripts/screenshots.sh, which prepares
@@ -70,13 +76,22 @@ class ReadmeScreenshots {
 
             compose.onNodeWithText("heating").performClick()
             compose.waitForIdle()
-            // The sheet opens in a window of its own, which brings the bars back.
-            scenario.onActivity { WindowInspector.getGlobalWindowViews().forEach { it.windowInsetsController?.hide(WindowInsets.Type.systemBars()) } }
+            scenario.onActivity { hideSheetSystemBars() }
             screenshot("cue")
         }
 
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { activity -> showRinging(activity) }
+            val state = app.scheduler.state.value
+            scenario.onActivity { activity -> show(activity) { EarlyDismissal(state) } }
+            compose.waitForIdle()
+            scenario.onActivity { hideSheetSystemBars() }
+            screenshot("early-dismissal")
+
+            runBlocking { app.scheduler.pauseAll(LocalDate.now().plusDays(10)) }
+            scenario.onActivity { activity -> show(activity) { AlarmListScreen(onEdit = {}, onSettings = {}, onLog = {}) } }
+            screenshot("pause")
+
+            scenario.onActivity { activity -> show(activity) { RingingAlarm() } }
             screenshot("ringing")
         }
     }
@@ -117,21 +132,43 @@ class ReadmeScreenshots {
         app.timers.pause(5)
     }
 
-    private fun showRinging(activity: ComponentActivity) {
+    private fun show(activity: ComponentActivity, content: @Composable () -> Unit) {
         activity.enableEdgeToEdge()
         hideSystemBars(activity)
-        activity.setContent {
-            PreludeTheme {
-                val alarm = Alarm(id = 1, hour = 6, minute = 30, label = "Work")
-                val ring = Ring(alarm.id, alarmTime = 0, cuesEnabled = true, state = RingState.RINGING, at = 0)
-                RingingContent(formatTime(activity, 6, 30), alarm.label, Ringing.OfAlarm(alarm, ring), onAction = {})
-            }
-        }
+        activity.setContent { PreludeTheme(content) }
+    }
+
+    @Composable
+    private fun RingingAlarm() {
+        val alarm = Alarm(id = 1, hour = 6, minute = 30, label = "Work")
+        val ring = Ring(alarm.id, alarmTime = 0, cuesEnabled = true, state = RingState.RINGING, at = 0)
+        RingingContent(formatTime(LocalContext.current, 6, 30), alarm.label, Ringing.OfAlarm(alarm, ring), onAction = {})
+    }
+
+    /** The first alarm being dismissed between its first cue and its time, whatever the time is now. */
+    @Composable
+    private fun EarlyDismissal(state: SchedulerState) {
+        AlarmListScreen(onEdit = {}, onSettings = {}, onLog = {})
+        val alarm = state.alarms.first()
+        val occurrence = state.occurrences.first { it.alarmId == alarm.id }
+        EarlyDismissalSheet(
+            alarm = alarm,
+            occurrence = occurrence,
+            next = null,
+            now = occurrence.alarmTime - 25 * 60_000L,
+            onDismiss = {},
+            onConfirm = {},
+        )
     }
 
     /** Keeps the device's own status and notifications out of the screenshots. */
     private fun hideSystemBars(activity: Activity) {
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** A sheet opens in a window of its own, which brings the bars back. */
+    private fun hideSheetSystemBars() {
+        WindowInspector.getGlobalWindowViews().forEach { it.windowInsetsController?.hide(WindowInsets.Type.systemBars()) }
     }
 
     /**
