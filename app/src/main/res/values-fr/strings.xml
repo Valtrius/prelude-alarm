@@ -126,6 +126,7 @@
     <string name="ringtone">Sonnerie…</string>
     <string name="audio_file">Fichier audio…</string>
     <string name="vibrate">Vibreur</string>
+    <string name="vibrate_after_fade_in">Commence après la montée progressive</string>
     <string name="fade_in">Montée progressive</string>
     <string name="off">Non</string>
     <string name="snooze_length">Répétition</string>

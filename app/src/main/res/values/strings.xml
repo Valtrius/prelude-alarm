@@ -125,6 +125,7 @@
     <string name="ringtone">Ringtone…</string>
     <string name="audio_file">Audio file…</string>
     <string name="vibrate">Vibrate</string>
+    <string name="vibrate_after_fade_in">Starts after the fade-in</string>
     <string name="fade_in">Fade in</string>
     <string name="off">Off</string>
     <string name="snooze_length">Snooze</string>

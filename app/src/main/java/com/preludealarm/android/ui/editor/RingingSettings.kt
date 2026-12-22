@@ -51,7 +51,7 @@ import com.preludealarm.android.ui.formatSeconds
 fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
     if (!alarm.silent) {
         SoundItem(alarm, update)
-        SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), null, alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
+        SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), stringResource(R.string.vibrate_after_fade_in), alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
         LengthItems(alarm, update)
     }
     SwitchItem(Icons.Outlined.NotificationsOff, stringResource(R.string.silent), stringResource(R.string.silent_supporting), alarm.silent) { silent -> update { it.copy(silent = silent) } }
