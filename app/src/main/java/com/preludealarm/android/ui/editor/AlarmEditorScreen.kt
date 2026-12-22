@@ -247,14 +247,14 @@ private fun DayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
 /** Opens the ways to skip occurrences, and tells about the ones already skipped. */
 @Composable
 private fun SkipItem(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () -> Unit, onSkipUntil: () -> Unit) {
-    val skipping = alarm.resumeOn != null && alarm.resumeOn > LocalDate.now()
+    val skipping = alarm.isPaused(LocalDate.now())
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         ListItem(
             headlineContent = { Text(stringResource(if (skipping) R.string.skipped else R.string.skip_several_title)) },
             supportingContent = if (skipping) ({ NextAlarmText(vm.nextOccurrence()) }) else null,
             leadingContent = { Icon(Icons.Outlined.EventBusy, contentDescription = null) },
-            trailingContent = if (skipping) ({ TextButton(onClick = { vm.resumeOn(null) }) { Text(stringResource(R.string.cancel_skip)) } }) else null,
+            trailingContent = if (skipping) ({ TextButton(onClick = { vm.resumeOn(null) }) { Text(stringResource(R.string.resume)) } }) else null,
             modifier = Modifier.clickable { open = true },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         )

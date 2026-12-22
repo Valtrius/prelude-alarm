@@ -87,23 +87,23 @@ class Planner(
         val planned = (if (days.isEmpty()) candidates else same).firstOrNull { state.occurrence(it.id)?.alarmTime == alarmTime }
         if (planned != null) return state to planned.id
         val existing = same.firstOrNull() ?: return save(state.copy(lastId = requested.id), requested, now) to requested.id
-        val resumed = state.copy(alarms = state.alarms.map { if (it.id == existing.id) it.copy(resumeOn = null) else it })
-        return setEnabled(resumed, existing.id, enabled = true, now) to existing.id
+        return setEnabled(state, existing.id, enabled = true, now) to existing.id
     }
 
-    /** Turning an alarm off and on again also brings back the occurrence dismissed early. */
+    /** Turning an alarm on also brings back the occurrences skipped or dismissed early. */
     fun setEnabled(state: SchedulerState, alarmId: Long, enabled: Boolean, now: Long): SchedulerState {
         val alarm = state.alarm(alarmId) ?: return state
         val updated = state.copy(
-            alarms = state.alarms.map { if (it.id == alarmId) alarm.copy(enabled = enabled, dismissedEarly = null) else it },
+            alarms = state.alarms.map { if (it.id == alarmId) alarm.copy(enabled = enabled, resumeOn = null, dismissedEarly = null) else it },
             rings = if (enabled) state.rings else state.rings.filterNot { it.alarmId == alarmId },
         )
         return replan(updated, alarmId, now)
     }
 
-    fun setPause(state: SchedulerState, alarmId: Long, resumeOn: LocalDate?, now: Long): SchedulerState {
+    /** Turns an alarm on, its occurrences before [resumeOn] being skipped. */
+    fun pause(state: SchedulerState, alarmId: Long, resumeOn: LocalDate, now: Long): SchedulerState {
         val alarm = state.alarm(alarmId) ?: return state
-        return save(state, alarm.copy(resumeOn = resumeOn), now)
+        return save(state, alarm.copy(enabled = true, resumeOn = resumeOn), now)
     }
 
     /** The resume date that skips the next [count] occurrences. */

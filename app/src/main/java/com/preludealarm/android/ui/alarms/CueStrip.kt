@@ -43,9 +43,9 @@ class CueStripLayout(alarm: Alarm) {
 
 /** The timeline of an alarm's cues in miniature. */
 @Composable
-fun CueStrip(alarm: Alarm, background: Color, modifier: Modifier = Modifier) {
+fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val accent = if (alarm.enabled) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.7f)
+    val accent = if (active) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.7f)
     val alarmColor = if (alarm.silent) colors.outline else accent
     val layout = CueStripLayout(alarm)
     Canvas(modifier.fillMaxWidth().height(12.dp)) {

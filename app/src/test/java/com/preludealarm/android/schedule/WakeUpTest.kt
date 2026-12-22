@@ -27,7 +27,7 @@ class WakeUpTest {
     fun `wakes up for the next occurrence, without an alarm clock when it is silent`() {
         assertEquals(listOf(occurrence(alarmTime)), saved(alarm).wakeUps)
         assertEquals(listOf(occurrence(alarmTime, rings = false)), saved(alarm.copy(silent = true)).wakeUps)
-        assertEquals(listOf(occurrence(at(23, 7, 30))), planner.setPause(saved(alarm), 1, LocalDate.of(2026, 12, 23), evening).wakeUps)
+        assertEquals(listOf(occurrence(at(23, 7, 30))), planner.pause(saved(alarm), 1, LocalDate.of(2026, 12, 23), evening).wakeUps)
         assertEquals(emptyList<WakeUp>(), planner.setEnabled(saved(alarm), 1, false, evening).wakeUps)
         assertEquals(emptyList<WakeUp>(), planner.delete(saved(alarm), 1).wakeUps)
     }
