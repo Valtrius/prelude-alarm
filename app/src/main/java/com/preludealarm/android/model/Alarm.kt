@@ -30,6 +30,8 @@ data class Alarm(
     /** Occurrences dated before this day are skipped. */
     @Serializable(with = LocalDateSerializer::class)
     val resumeOn: LocalDate? = null,
+    /** Alarm time of the occurrence dismissed before it rang, so that planning again does not bring it back. */
+    val dismissedEarly: Long? = null,
     val cues: List<Cue> = emptyList(),
 ) {
     val time: LocalTime get() = LocalTime.of(hour, minute)

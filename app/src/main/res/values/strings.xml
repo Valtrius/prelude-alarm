@@ -31,6 +31,8 @@
         <item quantity="one">%1$s, then %2$d more cue</item>
         <item quantity="other">%1$s, then %2$d more cues</item>
     </plurals>
+    <string name="dismiss_early">I\'m up</string>
+    <string name="dismiss_early_title">Dismiss the %s alarm?</string>
 
     <string name="setup_notifications">Notifications</string>
     <string name="setup_notifications_reason">Needed for the ringing screen and snooze.</string>

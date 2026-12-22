@@ -22,7 +22,7 @@ An occurrence the user paused ahead of time; it neither rings nor sends cues.
 An occurrence that ended without being dismissed, because it stopped ringing on its own or its time passed while the phone was off.
 
 **Dismissal**:
-The user ending a ringing occurrence.
+The user ending an occurrence, when it rings or shortly before if they are already up.
 
 ## Timers
 

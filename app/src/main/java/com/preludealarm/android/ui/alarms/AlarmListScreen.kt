@@ -33,8 +33,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,6 +71,7 @@ import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.SensorsOff
 import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.preludealarm.android.ui.IconText
 
@@ -78,6 +83,9 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     val state by app.scheduler.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val alarms = state.alarms.sortedWith(compareBy({ it.hour }, { it.minute }))
+    val now = rememberCurrentTime()
+    val planner = app.scheduler.planner()
+    var dismissing by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Scaffold(
         topBar = {
@@ -136,9 +144,27 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                         }
                     },
                     onDismiss = { scope.launch { app.scheduler.dismiss(alarm.id) } },
+                    onDismissEarly = if (planner.canDismissEarly(state, alarm.id, now)) ({ dismissing = alarm.id }) else null,
                 )
             }
         }
+    }
+
+    val dismissible = dismissing?.takeIf { planner.canDismissEarly(state, it, now) }
+    // Once the alarm rings, so that the sheet does not open again for the following occurrence.
+    LaunchedEffect(dismissible) { if (dismissible == null) dismissing = null }
+    dismissible?.let { id ->
+        EarlyDismissalSheet(
+            alarm = state.alarm(id) ?: return@let,
+            occurrence = state.occurrence(id) ?: return@let,
+            next = planner.dismissEarly(state, id, now).occurrence(id)?.date,
+            now = now,
+            onDismiss = { dismissing = null },
+            onConfirm = {
+                dismissing = null
+                scope.launch { app.scheduler.dismissEarly(id) }
+            },
+        )
     }
 }
 
@@ -160,7 +186,15 @@ private fun Notices(needsBroker: Boolean, needsSound: Boolean, onSettings: () ->
 }
 
 @Composable
-private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClick: () -> Unit, onToggle: (Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun AlarmCard(
+    alarm: Alarm,
+    occurrence: Occurrence?,
+    ring: Ring?,
+    onClick: () -> Unit,
+    onToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onDismissEarly: (() -> Unit)?,
+) {
     val context = LocalContext.current
     val active = alarm.enabled
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -203,10 +237,17 @@ private fun AlarmCard(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, onClic
             }
         }
         if (ring?.state == RingState.SNOOZED) {
-            FilledTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                IconText(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss))
-            }
+            CardButton(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss), onDismiss)
+        } else if (onDismissEarly != null) {
+            CardButton(Icons.Outlined.WbSunny, stringResource(R.string.dismiss_early), onDismissEarly)
         }
+    }
+}
+
+@Composable
+private fun CardButton(icon: ImageVector, text: String, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        IconText(icon, text)
     }
 }
 

@@ -30,6 +30,8 @@
         <item quantity="many">%1$s, puis %2$d autres signaux</item>
         <item quantity="other">%1$s, puis %2$d autres signaux</item>
     </plurals>
+    <string name="dismiss_early">Je suis debout</string>
+    <string name="dismiss_early_title">Arrêter l\'alarme de %s ?</string>
 
     <string name="setup_notifications">Notifications</string>
     <string name="setup_notifications_reason">Nécessaires pour l\'écran de sonnerie et la répétition.</string>
