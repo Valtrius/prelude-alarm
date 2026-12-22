@@ -5,8 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
-import com.preludealarm.android.delivery.CueAnnouncer
-import com.preludealarm.android.delivery.CueSender
+import com.preludealarm.android.delivery.CueDelivery
 import com.preludealarm.android.delivery.cueNames
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.model.SchedulerState
@@ -47,12 +46,7 @@ class PreludeApp : Application() {
     val publishLog by lazy { store("log.json", ListSerializer(LogEntry.serializer())) { emptyList() } }
 
     val scheduler by lazy {
-        Scheduler(
-            context = this,
-            store = store("scheduler.json", SchedulerState.serializer()) { SchedulerState() },
-            log = publishLog,
-            device = { settings.state.value.device },
-        )
+        Scheduler(this, store("scheduler.json", SchedulerState.serializer()) { SchedulerState() })
     }
 
     val timers by lazy {
@@ -67,9 +61,16 @@ class PreludeApp : Application() {
 
     val ringingNow: Ringing? get() = ringing(scheduler.state.value, timers.state.value)
 
-    val cueSender by lazy { CueSender(this) }
-
-    val cueAnnouncer by lazy { CueAnnouncer(this, store("announced.json", Announcement.serializer().nullable) { null }) }
+    val cueDelivery by lazy {
+        CueDelivery(
+            queue = scheduler,
+            settings = { settings.state.value },
+            cueNames = { scheduler.state.value.cueNames },
+            log = publishLog,
+            announced = store("announced.json", Announcement.serializer().nullable) { null },
+            onDropped = { Notifications.dropped(this, it) },
+        )
+    }
 
     val updater by lazy {
         Updater(
@@ -97,7 +98,7 @@ class PreludeApp : Application() {
         scope.launch { scheduler.reconcile() }
         scope.launch { timers.reconcile() }
         scope.launch { stopwatch.reconcile() }
-        scope.launch { scheduler.state.map { it.cueNames }.distinctUntilChanged().collect { cueAnnouncer.sync() } }
+        scope.launch { scheduler.state.map { it.cueNames }.distinctUntilChanged().collect { cueDelivery.announce() } }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }

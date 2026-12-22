@@ -1,66 +1,35 @@
 package com.preludealarm.android.mqtt
 
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.DataInputStream
 import java.net.ServerSocket
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
 
 class MqttPublisherTest {
-    private class Received(val type: Int, val flags: Int, val body: ByteArray)
+    private var broker: FakeBroker? = null
 
-    /** A broker that answers CONNECT with [connectCode] and acknowledges the first [ackCount] publishes. */
-    private fun broker(connectCode: Int = 0, ackCount: Int = Int.MAX_VALUE, received: MutableList<Received>): ServerSocket {
-        val server = ServerSocket(0)
-        thread(isDaemon = true) {
-            server.accept().use { socket ->
-                val input = DataInputStream(socket.getInputStream())
-                val output = socket.getOutputStream()
-                var acks = 0
-                while (true) {
-                    val header = input.read().takeIf { it >= 0 } ?: break
-                    var length = 0
-                    var multiplier = 1
-                    do {
-                        val byte = input.read()
-                        length += (byte and 0x7F) * multiplier
-                        multiplier *= 128
-                    } while (byte and 0x80 != 0)
-                    val body = ByteArray(length).also(input::readFully)
-                    received += Received(header and 0xF0, header and 0x0F, body)
-                    when (header and 0xF0) {
-                        0x10 -> output.write(byteArrayOf(0x20, 2, 0, connectCode.toByte()))
-                        0x30 -> if (acks++ < ackCount) {
-                            val topicLength = (body[0].toInt() and 0xFF shl 8) or (body[1].toInt() and 0xFF)
-                            output.write(byteArrayOf(0x40, 2, body[2 + topicLength], body[3 + topicLength]))
-                        } else {
-                            break
-                        }
-                        0xE0 -> break
-                    }
-                    output.flush()
-                }
-            }
-        }
-        return server
+    private fun broker(connectCode: Int = 0, ackCount: Int = Int.MAX_VALUE) = FakeBroker(connectCode, ackCount).also { broker = it }
+
+    @After
+    fun tearDown() {
+        broker?.close()
     }
 
     @Test
     fun `publishes with QoS 1, retained only when asked, then disconnects`() {
-        val received = CopyOnWriteArrayList<Received>()
-        val server = broker(received = received)
+        val broker = broker()
         val result = MqttPublisher().publish(
-            Broker("127.0.0.1", server.localPort, "prelude", "secret"),
+            broker.address.copy(username = "prelude", password = "secret"),
             "client",
             listOf(MqttMessage("prelude/phone/coffee", "{}".toByteArray()), MqttMessage("prelude/phone/lights", "{}".toByteArray(), duplicate = true), MqttMessage("t", byteArrayOf(), retained = true)),
         )
         assertNull(result.error)
         assertEquals(3, result.acknowledged)
         Thread.sleep(100)
+        val received = broker.received
         assertEquals(listOf(0x10, 0x30, 0x30, 0x30, 0xE0), received.map { it.type })
         assertEquals(0x02, received[1].flags)
         assertEquals(0x0A, received[2].flags)
@@ -71,34 +40,33 @@ class MqttPublisherTest {
         assertEquals(0xC2, connect[7].toInt() and 0xFF)
         assertTrue(String(connect).contains("secret"))
 
-        val publish = received[1].body
-        val topicLength = publish[1].toInt()
-        assertEquals("prelude/phone/coffee", String(publish, 2, topicLength))
-        assertEquals("{}", String(publish, 4 + topicLength, publish.size - 4 - topicLength))
+        assertEquals("prelude/phone/coffee", received[1].topic)
+        assertEquals("{}", received[1].payload)
     }
 
     @Test
     fun `only connects and disconnects without messages`() {
-        val received = CopyOnWriteArrayList<Received>()
-        val result = MqttPublisher().publish(Broker("127.0.0.1", broker(received = received).localPort, "", ""), "client", emptyList())
+        val broker = broker()
+        val result = MqttPublisher().publish(broker.address, "client", emptyList())
         assertNull(result.error)
         Thread.sleep(100)
+        val received = broker.received
         assertEquals(listOf(0x10, 0xE0), received.map { it.type })
     }
 
     @Test
     fun `reports a refused connection`() {
-        val server = broker(connectCode = 4, received = CopyOnWriteArrayList())
-        val result = MqttPublisher().publish(Broker("127.0.0.1", server.localPort, "u", "p"), "client", listOf(MqttMessage("t", byteArrayOf())))
+        val broker = broker(connectCode = 4)
+        val result = MqttPublisher().publish(broker.address.copy(username = "u", password = "p"), "client", listOf(MqttMessage("t", byteArrayOf())))
         assertEquals(0, result.acknowledged)
         assertEquals(4, (result.error as ConnectionRefused).code)
     }
 
     @Test
     fun `counts the messages acknowledged before the connection dropped`() {
-        val server = broker(ackCount = 1, received = CopyOnWriteArrayList())
+        val broker = broker(ackCount = 1)
         val messages = List(3) { MqttMessage("t/$it", byteArrayOf()) }
-        val result = MqttPublisher(timeoutMillis = 2_000).publish(Broker("127.0.0.1", server.localPort, "", ""), "client", messages)
+        val result = MqttPublisher(timeoutMillis = 2_000).publish(broker.address, "client", messages)
         assertEquals(1, result.acknowledged)
         assertTrue(result.error != null)
     }

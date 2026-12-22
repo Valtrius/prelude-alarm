@@ -161,7 +161,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
 
     // Not as they are typed, which would announce the phone under every partial name.
     val app = LocalContext.current.app
-    DisposableEffect(Unit) { onDispose { app.scope.launch { app.cueAnnouncer.sync() } } }
+    DisposableEffect(Unit) { onDispose { app.scope.launch { app.cueDelivery.announce() } } }
 
     SectionTitle(Icons.Outlined.Home, stringResource(R.string.home_assistant)) {
         IconButton(onClick = { showHelp = true }) {
@@ -280,9 +280,9 @@ private fun ConnectionTest(settings: Settings) {
             onClick = {
                 status = ConnectionStatus.Testing
                 scope.launch {
-                    val failure = app.cueSender.testConnection(settings)
+                    val failure = app.cueDelivery.testConnection(settings)
                     status = failure?.let(ConnectionStatus::Failed) ?: ConnectionStatus.Connected
-                    if (failure == null) app.scope.launch { app.cueAnnouncer.sync(again = true) }
+                    if (failure == null) app.scope.launch { app.cueDelivery.announce(again = true) }
                 }
             },
             enabled = status != ConnectionStatus.Testing,
