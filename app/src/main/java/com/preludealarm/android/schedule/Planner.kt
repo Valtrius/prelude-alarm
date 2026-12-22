@@ -27,6 +27,13 @@ data class Transition(val state: SchedulerState, val events: List<SchedulerEvent
     }
 }
 
+sealed interface AlarmSearch {
+    data object Any : AlarmSearch
+    data object Next : AlarmSearch
+    data class At(val time: LocalTime) : AlarmSearch
+    data class Labelled(val label: String) : AlarmSearch
+}
+
 /** Pure scheduling rules: every function returns the new state for a given moment and time zone. */
 class Planner(
     private val zone: ZoneId,
@@ -98,6 +105,27 @@ class Planner(
             rings = if (enabled) state.rings else state.rings.filterNot { it.alarmId == alarmId },
         )
         return replan(updated, alarmId, now)
+    }
+
+    /** The alarms still to ring, or ringing, that match a [search] made by another app. */
+    fun find(state: SchedulerState, search: AlarmSearch): List<Alarm> {
+        val nextRings = state.alarms.filter { !it.silent }.mapNotNull { alarm ->
+            (state.ring(alarm.id)?.at ?: state.ringsAt(alarm.id))?.let { alarm to it }
+        }
+        return when (search) {
+            AlarmSearch.Any -> nextRings
+            AlarmSearch.Next -> listOfNotNull(nextRings.minByOrNull { it.second })
+            is AlarmSearch.At -> nextRings.filter { it.first.time == search.time }
+            is AlarmSearch.Labelled -> nextRings.filter { it.first.label.contains(search.label, ignoreCase = true) }
+        }.map { it.first }
+    }
+
+    /** Dismisses an alarm that rings or is snoozed. Otherwise skips its next occurrence, or turns it off if it rings once. */
+    fun cancelNext(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        if (state.ring(alarmId) != null) return dismiss(state, alarmId, now)
+        val alarm = state.alarm(alarmId) ?: return state
+        val next = state.occurrence(alarmId) ?: return state
+        return if (alarm.repeats) pause(state, alarmId, next.date.plusDays(1), now) else setEnabled(state, alarmId, enabled = false, now)
     }
 
     /** Turns an alarm on, its occurrences before [resumeOn] being skipped. */

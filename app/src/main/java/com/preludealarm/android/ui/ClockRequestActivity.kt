@@ -4,17 +4,21 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.widget.Toast
+import com.preludealarm.android.R
 import com.preludealarm.android.app
+import com.preludealarm.android.schedule.AlarmSearch
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
-/** Sets the alarms and starts the timers other apps ask for, such as a voice assistant. */
+/** Sets and cancels the alarms and starts the timers other apps ask for, such as a voice assistant. */
 class ClockRequestActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         when (intent.action) {
             AlarmClock.ACTION_SET_ALARM -> setAlarm()
             AlarmClock.ACTION_SET_TIMER -> startTimer()
+            AlarmClock.ACTION_DISMISS_ALARM -> cancelAlarms()
         }
         finish()
     }
@@ -39,6 +43,40 @@ class ClockRequestActivity : Activity() {
         val label = label
         app.scope.launch { app.timers.start(seconds * 1000L, label) }
         if (!skipUi) open(AlarmClock.ACTION_SHOW_TIMERS)
+    }
+
+    private fun cancelAlarms() {
+        val mode = intent.getStringExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE)
+        val search = when (mode) {
+            null, AlarmClock.ALARM_SEARCH_MODE_ALL -> AlarmSearch.Any
+            AlarmClock.ALARM_SEARCH_MODE_NEXT -> AlarmSearch.Next
+            AlarmClock.ALARM_SEARCH_MODE_TIME -> searchedTime()?.let(AlarmSearch::At)
+            AlarmClock.ALARM_SEARCH_MODE_LABEL -> label.ifEmpty { null }?.let(AlarmSearch::Labelled)
+            else -> null
+        }
+        val app = app
+        val found = search?.let { app.scheduler.planner().find(app.scheduler.state.value, it) }.orEmpty()
+        if (found.size != 1) open(AlarmClock.ACTION_SHOW_ALARMS)
+        if (found.isEmpty() || found.size > 1 && mode != AlarmClock.ALARM_SEARCH_MODE_ALL) return
+        app.scope.launch {
+            app.scheduler.cancelNext(found.map { it.id })
+            if (found.size == 1) mainExecutor.execute { showCancelled(found.single().id) }
+        }
+    }
+
+    private fun searchedTime(): LocalTime? {
+        val hour = intent.getIntExtra(AlarmClock.EXTRA_HOUR, -1)
+        val minute = intent.getIntExtra(AlarmClock.EXTRA_MINUTES, 0)
+        if (hour !in 0..23 || minute !in 0..59) return null
+        if (!intent.hasExtra(AlarmClock.EXTRA_IS_PM) || hour > 12) return LocalTime.of(hour, minute)
+        return LocalTime.of(hour % 12 + if (intent.getBooleanExtra(AlarmClock.EXTRA_IS_PM, false)) 12 else 0, minute)
+    }
+
+    private fun showCancelled(alarmId: Long) {
+        val state = app.scheduler.state.value
+        val next = state.occurrence(alarmId)
+        val text = if (next == null) getString(R.string.alarm_turned_off) else getString(R.string.status_paused, formatDay(this, next.date))
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
     private val label: String get() = intent.getStringExtra(AlarmClock.EXTRA_MESSAGE).orEmpty().trim()
