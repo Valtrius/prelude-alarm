@@ -10,6 +10,8 @@ import java.time.temporal.ChronoUnit
 
 @Serializable
 data class CuePayload(
+    /** Read by the event entities of Home Assistant. */
+    @SerialName("event_type") val eventType: String,
     val id: String,
     val alarm: String,
     val cue: String,
@@ -19,7 +21,10 @@ data class CuePayload(
     fun encode(): ByteArray = Json.encodeToString(serializer(), this).toByteArray(Charsets.UTF_8)
 
     companion object {
+        const val SENT = "sent"
+        const val TEST = "test"
         fun of(id: String, alarm: String, cue: String, scheduledAt: Long, zone: ZoneId, test: Boolean) = CuePayload(
+            eventType = if (test) TEST else SENT,
             id = id,
             alarm = alarm,
             cue = cue,

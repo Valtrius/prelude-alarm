@@ -50,20 +50,21 @@ class MqttPublisherTest {
     }
 
     @Test
-    fun `publishes with QoS 1, not retained, then disconnects`() {
+    fun `publishes with QoS 1, retained only when asked, then disconnects`() {
         val received = CopyOnWriteArrayList<Received>()
         val server = broker(received = received)
         val result = MqttPublisher().publish(
             Broker("127.0.0.1", server.localPort, "prelude", "secret"),
             "client",
-            listOf(MqttMessage("prelude/phone/coffee", "{}".toByteArray()), MqttMessage("prelude/phone/lights", "{}".toByteArray(), duplicate = true)),
+            listOf(MqttMessage("prelude/phone/coffee", "{}".toByteArray()), MqttMessage("prelude/phone/lights", "{}".toByteArray(), duplicate = true), MqttMessage("t", byteArrayOf(), retained = true)),
         )
         assertNull(result.error)
-        assertEquals(2, result.acknowledged)
+        assertEquals(3, result.acknowledged)
         Thread.sleep(100)
-        assertEquals(listOf(0x10, 0x30, 0x30, 0xE0), received.map { it.type })
+        assertEquals(listOf(0x10, 0x30, 0x30, 0x30, 0xE0), received.map { it.type })
         assertEquals(0x02, received[1].flags)
         assertEquals(0x0A, received[2].flags)
+        assertEquals(0x03, received[3].flags)
 
         val connect = received[0].body
         assertArrayEquals(byteArrayOf(0, 4, 'M'.code.toByte(), 'Q'.code.toByte(), 'T'.code.toByte(), 'T'.code.toByte(), 4), connect.copyOfRange(0, 7))
@@ -111,10 +112,10 @@ class MqttPublisherTest {
     }
 
     @Test
-    fun `payload carries id, alarm, cue, scheduled time and test flag`() {
+    fun `payload carries event type, id, alarm, cue, scheduled time and test flag`() {
         val payload = CuePayload.of("id-1", "Work", "coffee", 1_798_000_000_000, java.time.ZoneId.of("Europe/Paris"), test = true)
         assertEquals(
-            """{"id":"id-1","alarm":"Work","cue":"coffee","scheduled_at":"2026-12-23T05:26:40+01:00","test":true}""",
+            """{"event_type":"test","id":"id-1","alarm":"Work","cue":"coffee","scheduled_at":"2026-12-23T05:26:40+01:00","test":true}""",
             String(payload.encode()),
         )
     }

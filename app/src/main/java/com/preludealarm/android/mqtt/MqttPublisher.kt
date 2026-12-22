@@ -10,7 +10,7 @@ import java.net.Socket
 
 data class Broker(val host: String, val port: Int, val username: String, val password: String)
 
-data class MqttMessage(val topic: String, val payload: ByteArray, val duplicate: Boolean = false)
+data class MqttMessage(val topic: String, val payload: ByteArray, val duplicate: Boolean = false, val retained: Boolean = false)
 
 /** The messages the broker acknowledged, in order, and why publishing stopped if it did. */
 data class PublishResult(val acknowledged: Int, val error: Exception?)
@@ -21,7 +21,7 @@ open class MqttException(message: String) : IOException(message)
 class ConnectionRefused(val code: Int) : MqttException("Connection refused ($code)")
 
 /**
- * A minimal MQTT 3.1.1 client that connects, publishes with QoS 1, never retained, and disconnects.
+ * A minimal MQTT 3.1.1 client that connects, publishes with QoS 1 and disconnects.
  */
 class MqttPublisher(
     private val timeoutMillis: Int = 10_000,
@@ -44,7 +44,7 @@ class MqttPublisher(
 
                 messages.forEachIndexed { index, message ->
                     val packetId = index + 1
-                    val flags = 0x02 or (if (message.duplicate) 0x08 else 0)
+                    val flags = 0x02 or (if (message.duplicate) 0x08 else 0) or (if (message.retained) 0x01 else 0)
                     output.writePacket(0x30 or flags, publishBody(message, packetId))
                     val puback = input.readPacket()
                     if (puback.type != 0x40 || puback.body.size < 2 || puback.body.readShort(0) != packetId) {

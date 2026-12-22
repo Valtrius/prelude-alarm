@@ -41,6 +41,8 @@ class CueDeliveryService : LifecycleService() {
                     val delivered = app.cueSender.publish(due)
                     app.scheduler.reportDelivery(due, delivered)
                     if (delivered.size < due.size) break
+                    // The broker is reachable, which it may not have been when the cues changed.
+                    app.scope.launch { app.cueAnnouncer.sync() }
                 }
             }
         } finally {

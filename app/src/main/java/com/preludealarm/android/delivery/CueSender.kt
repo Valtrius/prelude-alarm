@@ -9,6 +9,7 @@ import com.preludealarm.android.mqtt.CuePayload
 import com.preludealarm.android.mqtt.MqttException
 import com.preludealarm.android.mqtt.MqttMessage
 import com.preludealarm.android.mqtt.MqttPublisher
+import com.preludealarm.android.mqtt.PublishResult
 import com.preludealarm.android.mqtt.cueTopic
 import com.preludealarm.android.settings.Settings
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,7 @@ class CueSender(private val app: PreludeApp, private val publisher: MqttPublishe
                 duplicate = job.attempts > 0,
             )
         }
-        val result = withContext(Dispatchers.IO) { publisher.publish(settings.broker, clientId(settings), messages) }
+        val result = send(settings, messages)
         result.error?.let { android.util.Log.w("CueSender", "Publishing stopped after ${result.acknowledged} cues", it) }
         return jobs.take(result.acknowledged).mapTo(mutableSetOf()) { it.id }
     }
@@ -39,9 +40,7 @@ class CueSender(private val app: PreludeApp, private val publisher: MqttPublishe
         val settings = configuredSettings() ?: return SendFailure.NOT_CONFIGURED
         val topic = cueTopic(settings.device, cueName)
         val payload = CuePayload.of(UUID.randomUUID().toString(), alarmLabel, cueName, System.currentTimeMillis(), ZoneId.systemDefault(), test = true)
-        val result = withContext(Dispatchers.IO) {
-            publisher.publish(settings.broker, clientId(settings), listOf(MqttMessage(topic, payload.encode())))
-        }
+        val result = send(settings, listOf(MqttMessage(topic, payload.encode())))
         if (result.acknowledged == 1) {
             app.scheduler.logTest(topic)
             return null
@@ -52,9 +51,11 @@ class CueSender(private val app: PreludeApp, private val publisher: MqttPublishe
     /** Connects to the broker of [settings], which may not be saved yet, and returns why it failed if it did. */
     suspend fun testConnection(settings: Settings): SendFailure? {
         if (!settings.isConnectionConfigured) return SendFailure.NOT_CONFIGURED
-        val result = withContext(Dispatchers.IO) { publisher.publish(settings.broker, clientId(settings), emptyList()) }
-        return result.error?.let(SendFailure::of)
+        return send(settings, emptyList()).error?.let(SendFailure::of)
     }
+
+    suspend fun send(settings: Settings, messages: List<MqttMessage>): PublishResult =
+        withContext(Dispatchers.IO) { publisher.publish(settings.broker, clientId(settings), messages) }
 
     private fun configuredSettings(): Settings? = app.settings.state.value.takeIf { it.isConnectionConfigured }
 

@@ -172,7 +172,7 @@
         <item>Créez un utilisateur Home Assistant pour ce téléphone (Paramètres › Personnes › Utilisateurs, visible en mode avancé) et saisissez ici son nom d\'utilisateur et son mot de passe.</item>
         <item>L\'adresse est celle de Home Assistant sur votre réseau, par exemple homeassistant.local, et le port est 1883.</item>
         <item>La connexion n\'est pas chiffrée : pour envoyer des signaux hors de chez vous, passez par un VPN comme Tailscale plutôt que d\'ouvrir le port 1883 sur Internet.</item>
-        <item>Pour chaque signal, l\'éditeur de signal fournit une automatisation Home Assistant à copier.</item>
+        <item>Chaque signal apparaît ensuite dans Home Assistant comme un événement de ce téléphone : dans une automatisation, choisissez-le avec le déclencheur « Un événement a été reçu » et le type d\'événement sent.</item>
     </string-array>
     <string name="ha_automation">Automatisation Home Assistant</string>
     <string name="ha_automation_steps">Dans Home Assistant, créez une automatisation, ouvrez ⋮ › Modifier en YAML, collez-la, puis ajoutez ses actions.</string>
