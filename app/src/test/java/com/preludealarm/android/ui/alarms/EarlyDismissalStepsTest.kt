@@ -32,7 +32,7 @@ class EarlyDismissalStepsTest {
     fun `follows the clock, with dismissal cues counted from now`() {
         assertEquals(
             listOf(
-                CueSent("heating", 55 * MINUTE),
+                CueSent("heating", 55 * MINUTE, past = true),
                 Dismissal(now),
                 CueSent("coffee", now),
                 CueSent("shutters", 85 * MINUTE),

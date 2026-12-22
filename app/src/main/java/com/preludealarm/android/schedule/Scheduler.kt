@@ -53,7 +53,8 @@ class Scheduler(
     suspend fun delete(alarmId: Long) = change { state, _ -> Transition(delete(state, alarmId)) to Unit }
     suspend fun snooze(alarmId: Long) = change { state, now -> Transition(snooze(state, alarmId, now)) to Unit }
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
-    suspend fun dismissEarly(alarmId: Long) = change { state, now -> Transition(dismissEarly(state, alarmId, now)) to Unit }
+    suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =
+        change { state, now -> Transition(dismissEarly(state, alarmId, now, cancelledCues)) to Unit }
     suspend fun ringTimedOut(alarmId: Long, ringingSince: Long) = change { state, _ -> ringTimedOut(state, alarmId, ringingSince) to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
 
