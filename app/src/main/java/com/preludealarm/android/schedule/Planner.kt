@@ -10,6 +10,7 @@ import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
@@ -72,6 +73,22 @@ class Planner(
         val alarms = if (exists) state.alarms.map { if (it.id == alarm.id) alarm else it } else state.alarms + alarm
         val rings = if (alarm.silent) state.rings.filterNot { it.alarmId == alarm.id } else state.rings
         return replan(state.copy(alarms = alarms, rings = rings), alarm.id, now)
+    }
+
+    /**
+     * Makes an alarm ring at the next [time] of [days], and returns its id. An alarm that already does, or did before
+     * it was turned off or paused, is used with its cues rather than doubled, unless another [label] is asked for.
+     */
+    fun request(state: SchedulerState, time: LocalTime, days: Set<Int>, label: String, now: Long): Pair<SchedulerState, Long> {
+        val requested = Alarm(state.lastId + 1, time.hour, time.minute, label, days)
+        val alarmTime = preview(requested, now)?.alarmTime
+        val candidates = state.alarms.filter { !it.silent && (label.isBlank() || it.label.equals(label, ignoreCase = true)) }
+        val same = candidates.filter { it.time == time && it.days == days }
+        val planned = (if (days.isEmpty()) candidates else same).firstOrNull { state.occurrence(it.id)?.alarmTime == alarmTime }
+        if (planned != null) return state to planned.id
+        val existing = same.firstOrNull() ?: return save(state.copy(lastId = requested.id), requested, now) to requested.id
+        val resumed = state.copy(alarms = state.alarms.map { if (it.id == existing.id) it.copy(resumeOn = null) else it })
+        return setEnabled(resumed, existing.id, enabled = true, now) to existing.id
     }
 
     /** Turning an alarm off and on again also brings back the occurrence dismissed early. */
