@@ -1,5 +1,6 @@
 package com.preludealarm.android.schedule
 
+import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
@@ -48,7 +49,7 @@ class WakeUpTest {
         assertEquals(listOf(occurrence(alarmTime), delivery(at(21, 7))), state.wakeUps)
 
         val (claim, due) = planner.claimDue(state, at(21, 7))
-        val failed = planner.reportDelivery(claim.state, due, emptySet(), at(21, 7)).state
+        val failed = planner.reportDelivery(claim.state, due, emptySet(), SendFailure.UNREACHABLE, at(21, 7)).state
         assertEquals(listOf(occurrence(alarmTime), delivery(at(21, 7) + 15_000)), failed.wakeUps)
     }
 }

@@ -40,7 +40,7 @@ _Avoid_: Preset, favorite
 ## Ringing
 
 **Ringing**:
-The one occurrence or timer the phone sounds for at a given moment. It is a new one after a snooze or an added minute.
+The one occurrence or timer the phone sounds for at a given moment. It is a new one after a snooze or an added minute. An occurrence that starts while others ring takes over the sound, and they are snoozed or dismissed with it.
 _Avoid_: Alert
 
 ## Stopwatch

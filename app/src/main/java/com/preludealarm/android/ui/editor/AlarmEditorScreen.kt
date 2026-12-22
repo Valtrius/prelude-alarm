@@ -57,6 +57,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +75,7 @@ import com.preludealarm.android.ui.ConfirmDialog
 import com.preludealarm.android.ui.NameDialog
 import com.preludealarm.android.ui.ResumeDateDialog
 import com.preludealarm.android.ui.dayInitial
+import com.preludealarm.android.ui.dayName
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.showRingsIn
@@ -243,12 +248,17 @@ private fun DayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
     ) {
         week().forEach { day ->
             val selected = day.value in days
+            val name = dayName(day)
             Surface(
-                onClick = { onChange(if (selected) days - day.value else days + day.value) },
+                checked = selected,
+                onCheckedChange = { onChange(if (it) days + day.value else days - day.value) },
                 shape = CircleShape,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(42.dp).semantics {
+                    role = Role.Checkbox
+                    contentDescription = name
+                },
             ) {
                 Box(contentAlignment = Alignment.Center) { Text(dayInitial(day), style = MaterialTheme.typography.labelLarge) }
             }

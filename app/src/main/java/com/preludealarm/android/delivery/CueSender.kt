@@ -14,14 +14,15 @@ import com.preludealarm.android.mqtt.cueTopic
 import com.preludealarm.android.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import java.time.ZoneId
 import java.util.UUID
 
 /** Publishes cues to the broker configured in the settings. */
 class CueSender(private val app: PreludeApp, private val publisher: MqttPublisher = MqttPublisher()) {
-    /** Publishes due cues in one connection and returns the ids of those the broker acknowledged. */
-    suspend fun publish(jobs: List<CueJob>): Set<String> {
-        val settings = configuredSettings() ?: return emptySet()
+    /** Publishes due cues in one connection. */
+    suspend fun publish(jobs: List<CueJob>): Delivery {
+        val settings = configuredSettings() ?: return Delivery(emptySet(), SendFailure.NOT_CONFIGURED)
         val zone = ZoneId.systemDefault()
         val messages = jobs.map { job ->
             MqttMessage(
@@ -32,7 +33,7 @@ class CueSender(private val app: PreludeApp, private val publisher: MqttPublishe
         }
         val result = send(settings, messages)
         result.error?.let { android.util.Log.w("CueSender", "Publishing stopped after ${result.acknowledged} cues", it) }
-        return jobs.take(result.acknowledged).mapTo(mutableSetOf()) { it.id }
+        return Delivery(jobs.take(result.acknowledged).mapTo(mutableSetOf()) { it.id }, result.error?.let(SendFailure::of))
     }
 
     /** Publishes a cue right away with the test flag set, and returns why it failed if it did. */
@@ -62,6 +63,10 @@ class CueSender(private val app: PreludeApp, private val publisher: MqttPublishe
     private fun clientId(settings: Settings) = "prelude-${settings.device}-${UUID.randomUUID().toString().take(8)}"
 }
 
+/** The ids of the cues the broker acknowledged, and why the others failed if some did. */
+data class Delivery(val delivered: Set<String>, val failure: SendFailure?)
+
+@Serializable
 enum class SendFailure(@StringRes val message: Int) {
     NOT_CONFIGURED(R.string.error_not_configured),
     UNREACHABLE(R.string.error_unreachable),

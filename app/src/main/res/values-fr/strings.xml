@@ -38,10 +38,10 @@
         <item quantity="many">Supprimer %d alarmes ?</item>
         <item quantity="other">Supprimer %d alarmes ?</item>
     </plurals>
-    <string name="pause_all">Mettre toutes les alarmes en pause</string>
-    <string name="pause_until_title">Mettre en pause jusqu\'au</string>
+    <string name="pause_all">Mettre les alarmes répétées en pause</string>
+    <string name="pause_until_title">Mettre les alarmes répétées en pause jusqu\'au</string>
     <string name="pause_confirm">Mettre en pause</string>
-    <string name="paused_until">En pause jusqu\'au %s</string>
+    <string name="paused_until">Alarmes répétées en pause jusqu\'au %s</string>
     <string name="resume_now">Reprendre maintenant</string>
     <string name="day_at_time">%1$s à %2$s</string>
     <string name="status_no_cues">La prochaine occurrence n\'enverra aucun signal</string>
@@ -126,7 +126,7 @@
     <string name="ringtone">Sonnerie…</string>
     <string name="audio_file">Fichier audio…</string>
     <string name="vibrate">Vibreur</string>
-    <string name="vibrate_after_fade_in">Commence après la montée progressive</string>
+    <string name="after_fade_in">Après la montée progressive</string>
     <string name="fade_in">Montée progressive</string>
     <string name="off">Non</string>
     <string name="snooze_length">Répétition</string>
@@ -266,8 +266,8 @@
     <string name="changes_not_saved">Modifications non enregistrées</string>
     <string name="changes_not_saved_text">Le stockage est peut-être plein. Les dernières modifications seront perdues si le téléphone redémarre.</string>
     <string name="cue_not_delivered">Signal non envoyé</string>
-    <string name="cue_not_delivered_text">%1$s (%2$s) n\'a pas pu être publié</string>
-    <string name="cue_not_delivered_text_unlabeled">%1$s n\'a pas pu être publié</string>
+    <string name="cue_not_delivered_text">%s n\'a pas pu être publié</string>
+    <string name="cue_not_delivered_reason">%1$s : %2$s</string>
 
     <string name="error_not_configured">les réglages de connexion sont incomplets</string>
     <string name="error_unreachable">broker injoignable</string>

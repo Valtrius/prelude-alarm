@@ -1,5 +1,6 @@
 package com.preludealarm.android.schedule
 
+import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
@@ -179,7 +180,7 @@ class PlannerTest {
     @Test
     fun `an occurrence that rings out is missed and sends no dismissal cue`() {
         val ringing = planner.reconcile(saved(now = at(20, 22)), at(21, 7, 30))
-        val timedOut = planner.ringTimedOut(ringing.state, 1, at(21, 7, 30))
+        val timedOut = planner.ringTimedOut(ringing.state, 1, at(21, 7, 30), at(21, 7, 40))
         assertNull(timedOut.state.ring(1))
         assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), timedOut.events)
         assertTrue(timedOut.state.jobs.none { it.cueName == "coffee" })
@@ -297,12 +298,86 @@ class PlannerTest {
     }
 
     @Test
-    fun `a new ringing occurrence interrupts the one ringing, which is missed`() {
-        val other = Alarm(2, 7, 30, label = "Other", days = setOf(1))
+    fun `alarms that ring together are snoozed and dismissed together, each with its cues`() {
+        val other = Alarm(2, 7, 30, label = "Other", days = setOf(1), snoozeMinutes = 5, cues = listOf(Cue(1, "music", Anchor.DISMISSAL, 0)))
         val state = planner.save(saved(now = at(20, 22)), other, at(20, 22))
         val transition = planner.reconcile(state, at(21, 7, 30))
-        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), transition.events)
-        assertEquals(listOf(2L), transition.state.rings.map { it.alarmId })
+        assertTrue(transition.events.isEmpty())
+        assertEquals(2L, transition.state.ringing!!.alarmId)
+
+        val snoozed = planner.snooze(transition.state, 2, at(21, 7, 31))
+        assertEquals(listOf(at(21, 7, 36), at(21, 7, 36)), snoozed.rings.map { it.at })
+        val again = planner.reconcile(snoozed, at(21, 7, 36)).state
+        assertEquals(2L, again.ringing!!.alarmId)
+
+        val dismissed = planner.dismiss(again, 2, at(21, 7, 37))
+        assertTrue(dismissed.rings.isEmpty())
+        assertEquals(at(21, 7, 47), dismissed.jobs.single { it.cueName == "coffee" }.fireAt)
+        assertEquals(at(21, 7, 37), dismissed.jobs.single { it.cueName == "music" }.fireAt)
+    }
+
+    @Test
+    fun `a snooze that ends while another alarm rings rings with it`() {
+        val backup = Alarm(2, 7, 40, label = "Backup", days = setOf(1), cues = listOf(Cue(1, "music", Anchor.DISMISSAL, 0)))
+        val state = planner.save(saved(now = at(20, 22)), backup, at(20, 22))
+        val snoozed = planner.snooze(planner.reconcile(state, at(21, 7, 30)).state, 1, at(21, 7, 30))
+        val both = planner.reconcile(snoozed, at(21, 7, 40))
+        assertTrue(both.events.isEmpty())
+        val dismissed = planner.dismiss(both.state, both.state.ringing!!.alarmId, at(21, 7, 41))
+        assertTrue(dismissed.rings.isEmpty())
+        assertTrue(dismissed.jobs.map { it.cueName }.containsAll(listOf("coffee", "music")))
+    }
+
+    @Test
+    fun `dismissing a snoozed alarm leaves the one ringing`() {
+        val backup = Alarm(2, 7, 35, label = "Backup", days = setOf(1))
+        val state = planner.save(saved(now = at(20, 22)), backup, at(20, 22))
+        val snoozed = planner.snooze(planner.reconcile(state, at(21, 7, 30)).state, 1, at(21, 7, 30))
+        val ringing = planner.reconcile(snoozed, at(21, 7, 35)).state
+        assertEquals(listOf(2L), planner.dismiss(ringing, 1, at(21, 7, 36)).rings.map { it.alarmId })
+        assertEquals(listOf(1L), planner.dismiss(ringing, 2, at(21, 7, 36)).rings.map { it.alarmId })
+    }
+
+    @Test
+    fun `an alarm under another one is missed with it, or rings again if it has time left`() {
+        val short = Alarm(2, 7, 35, label = "Short", days = setOf(1), ringMinutes = 1)
+        val long = short.copy(label = "Long", ringMinutes = 20)
+        fun ringing(other: Alarm) = planner.reconcile(planner.reconcile(planner.save(saved(now = at(20, 22)), other, at(20, 22)), at(21, 7, 30)).state, at(21, 7, 35)).state
+
+        val leftAlone = planner.reconcile(ringing(short), at(21, 7, 36))
+        assertEquals(listOf(SchedulerEvent.Missed(2, "Short")), leftAlone.events)
+        assertEquals(1L, leftAlone.state.ringing!!.alarmId)
+
+        val underLong = planner.reconcile(ringing(long), at(21, 7, 50))
+        assertTrue(underLong.events.isEmpty())
+        val ended = planner.reconcile(underLong.state, at(21, 7, 55))
+        assertEquals(listOf(SchedulerEvent.Missed(1, "Work"), SchedulerEvent.Missed(2, "Long")), ended.events)
+        assertTrue(ended.state.rings.isEmpty())
+    }
+
+    @Test
+    fun `an alarm rings for its whole length once faded in`() {
+        val ringing = planner.reconcile(saved(work.copy(fadeInSeconds = 300, ringMinutes = 1), at(20, 22)), at(21, 7, 30)).state
+        assertEquals(1L, planner.reconcile(ringing, at(21, 7, 35)).state.ringing!!.alarmId)
+        assertNull(planner.reconcile(ringing, at(21, 7, 36)).state.ringing)
+    }
+
+    @Test
+    fun `an alarm the phone was off for is missed rather than dismissed with a later one`() {
+        val later = Alarm(2, 9, 0, label = "Later", days = setOf(1))
+        val state = planner.reconcile(planner.save(saved(now = at(20, 22)), later, at(20, 22)), at(21, 7, 30)).state
+        val rebooted = planner.reconcile(state, at(21, 9))
+        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), rebooted.events)
+        assertEquals(listOf(2L), rebooted.state.rings.map { it.alarmId })
+    }
+
+    @Test
+    fun `cancelling alarms that ring together skips none of their next occurrences`() {
+        val other = Alarm(2, 7, 30, label = "Other", days = setOf(1, 2))
+        val ringing = planner.reconcile(planner.save(saved(now = at(20, 22)), other, at(20, 22)), at(21, 7, 30)).state
+        val cancelled = planner.cancelNext(ringing, listOf(1, 2), at(21, 7, 31))
+        assertTrue(cancelled.rings.isEmpty())
+        assertEquals(listOf(LocalDate.of(2026, 12, 22), LocalDate.of(2026, 12, 22)), cancelled.occurrences.map { it.date })
     }
 
     @Test
@@ -362,24 +437,25 @@ class PlannerTest {
         assertEquals(listOf(job), due)
         assertEquals(at(21, 7) + Planner.CLAIM_LEASE, claim.state.jobs.single().nextAttemptAt)
         assertTrue(planner.claimDue(claim.state, at(21, 7, 1)).second.isEmpty())
-        val failed = planner.reportDelivery(claim.state, due, emptySet(), at(21, 7)).state.jobs.single()
+        val failed = planner.reportDelivery(claim.state, due, emptySet(), SendFailure.UNREACHABLE, at(21, 7)).state.jobs.single()
         assertEquals(1, failed.attempts)
         assertEquals(at(21, 7) + 15_000, failed.nextAttemptAt)
 
         val late = state.copy(jobs = listOf(failed))
-        val dropped = planner.reportDelivery(late, listOf(failed), emptySet(), job.deadline)
+        val dropped = planner.reportDelivery(late, listOf(failed), emptySet(), SendFailure.CREDENTIALS, job.deadline)
         assertTrue(dropped.state.jobs.isEmpty())
-        assertTrue(dropped.events.single() is SchedulerEvent.Dropped)
+        assertEquals(SendFailure.CREDENTIALS, (dropped.events.single() as SchedulerEvent.Dropped).job.failure)
 
         val expired = planner.claimDue(late, job.deadline + 1)
         assertTrue(expired.second.isEmpty())
         assertTrue(expired.first.state.jobs.isEmpty())
+        assertEquals(SendFailure.UNREACHABLE, (expired.first.events.single() as SchedulerEvent.Dropped).job.failure)
     }
 
     @Test
     fun `published cues leave the queue`() {
         val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
-        val result = planner.reportDelivery(state, state.jobs, setOf(state.jobs.single().id), at(21, 7))
+        val result = planner.reportDelivery(state, state.jobs, setOf(state.jobs.single().id), null, at(21, 7))
         assertTrue(result.state.jobs.isEmpty())
         assertTrue(result.events.single() is SchedulerEvent.Published)
     }
@@ -389,7 +465,7 @@ class PlannerTest {
         val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
         val (claim, due) = planner.claimDue(state, at(21, 7))
         val replanned = claim.state.copy(jobs = emptyList())
-        val result = planner.reportDelivery(replanned, due, setOf(due.single().id), at(21, 7))
+        val result = planner.reportDelivery(replanned, due, setOf(due.single().id), null, at(21, 7))
         assertEquals(listOf(SchedulerEvent.Published(due.single(), at(21, 7))), result.events)
     }
 
@@ -474,21 +550,21 @@ class PlannerTest {
         assertEquals(listOf(1L), find(AlarmSearch.At(LocalTime.of(7, 30))))
         assertEquals(listOf(2L), find(AlarmSearch.Labelled("train")))
         assertEquals(listOf(1L), find(AlarmSearch.Next, planner.reconcile(state, at(21, 7, 30)).state))
-        assertEquals(listOf(2L), find(AlarmSearch.Next, planner.cancelNext(planner.cancelNext(state, 1, now), 1, at(21, 7))))
+        assertEquals(listOf(2L), find(AlarmSearch.Next, planner.cancelNext(planner.cancelNext(state, listOf(1), now), listOf(1), at(21, 7))))
     }
 
     @Test
     fun `cancelling turns off an alarm that rings once, and skips one more occurrence of the others`() {
         val now = at(20, 22)
         val once = saved(work.copy(days = emptySet()), now)
-        assertFalse(planner.cancelNext(once, 1, now).alarm(1)!!.enabled)
+        assertFalse(planner.cancelNext(once, listOf(1), now).alarm(1)!!.enabled)
 
-        val skipped = planner.cancelNext(saved(now = now), 1, now)
+        val skipped = planner.cancelNext(saved(now = now), listOf(1), now)
         assertEquals(LocalDate.of(2026, 12, 22), skipped.occurrence(1)!!.date)
-        assertEquals(LocalDate.of(2026, 12, 23), planner.cancelNext(skipped, 1, now).occurrence(1)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 23), planner.cancelNext(skipped, listOf(1), now).occurrence(1)!!.date)
 
         val ringing = planner.reconcile(saved(now = now), at(21, 7, 30)).state
-        val dismissed = planner.cancelNext(ringing, 1, at(21, 7, 31))
+        val dismissed = planner.cancelNext(ringing, listOf(1), at(21, 7, 31))
         assertNull(dismissed.ring(1))
         assertEquals(LocalDate.of(2026, 12, 22), dismissed.occurrence(1)!!.date)
     }

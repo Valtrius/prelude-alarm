@@ -51,7 +51,7 @@ import com.preludealarm.android.ui.formatSeconds
 fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
     if (!alarm.silent) {
         SoundItem(alarm, update)
-        SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), stringResource(R.string.vibrate_after_fade_in), alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
+        SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), stringResource(R.string.after_fade_in), alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
         LengthItems(alarm, update)
     }
     SwitchItem(Icons.Outlined.NotificationsOff, stringResource(R.string.silent), stringResource(R.string.silent_supporting), alarm.silent) { silent -> update { it.copy(silent = silent) } }
@@ -70,7 +70,7 @@ private fun SoundItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
             update { it.copy(soundUri = uri.toString(), soundTitle = title) }
         }
     }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val filePicker = rememberLauncherForActivityResult(OpenLocalDocument) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         update { it.copy(soundUri = uri.toString(), soundTitle = displayName(context, uri)) }
@@ -143,6 +143,7 @@ private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
                 presets = minutePresets,
                 format = { formatDuration(context, it) },
                 unit = minutes,
+                supporting = stringResource(R.string.after_fade_in),
                 onChange = { length -> update { it.copy(ringMinutes = length) } },
             ),
         ),
@@ -159,6 +160,11 @@ private fun SwitchItem(icon: ImageVector, title: String, supporting: String?, ch
         modifier = Modifier.clickable { onChange(!checked) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
+}
+
+/** Leaves out the files that must be downloaded, which cannot be counted on when the alarm rings. */
+private object OpenLocalDocument : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>): Intent = super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
 }
 
 private fun displayName(context: Context, uri: Uri): String? =

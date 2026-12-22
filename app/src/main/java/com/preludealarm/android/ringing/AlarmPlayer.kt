@@ -8,15 +8,23 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.net.Uri
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Plays the sound and vibration of what rings, from local sources only. */
 class AlarmPlayer(private val context: Context, private val scope: CoroutineScope) {
@@ -27,10 +35,13 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val vibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
-    private var player: MediaPlayer? = null
-    private var effects: Job? = null
 
-    /** Plays [sound], or the default alarm sound when it has none or it is unreadable. */
+    /** Outlives a sound that takes too long to load, to release it. */
+    private val loader = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var player: MediaPlayer? = null
+    private var playing: Job? = null
+
+    /** Plays [sound], or the default alarm sound when it has none, or when it cannot be loaded or fails. */
     fun start(sound: Ringing.Sound) {
         stop()
         audioManager.requestAudioFocus(focus)
@@ -39,26 +50,64 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
             RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM),
             Settings.System.DEFAULT_ALARM_ALERT_URI,
         )
-        player = candidates.firstNotNullOfOrNull(::prepare)
-        effects = scope.launch {
-            val mediaPlayer = player
-            if (mediaPlayer != null) fadeIn(mediaPlayer, sound.fadeInSeconds)
-            // Any earlier, it would wake at once what the fade-in wakes gently.
+        playing = scope.launch {
+            val startedAt = SystemClock.elapsedRealtime()
+            candidates.forEach { uri -> load(uri)?.let { playUntilFailure(it, sound, startedAt) } }
             if (sound.vibrate) vibrate()
-            if (mediaPlayer == null) beep()
+            beep()
         }
     }
 
     fun stop() {
-        effects?.cancel()
-        effects = null
+        playing?.cancel()
+        playing = null
+        releasePlayer()
+        vibrator.cancel()
+        audioManager.abandonAudioFocusRequest(focus)
+    }
+
+    private fun releasePlayer() {
         player?.run {
             runCatching { stop() }
             release()
         }
         player = null
-        vibrator.cancel()
-        audioManager.abandonAudioFocusRequest(focus)
+    }
+
+    /** Gives up on a sound that is not ready soon, such as one whose app does not answer. */
+    private suspend fun load(uri: Uri): MediaPlayer? {
+        val loading = loader.async { prepare(uri) }
+        var loaded: MediaPlayer? = null
+        try {
+            loaded = withTimeoutOrNull(LOAD_TIMEOUT) { loading.await() }
+            return loaded
+        } finally {
+            if (loaded == null) loader.launch { loading.await()?.release() }
+        }
+    }
+
+    private suspend fun playUntilFailure(mediaPlayer: MediaPlayer, sound: Ringing.Sound, startedAt: Long) = coroutineScope {
+        val failure = CompletableDeferred<Unit>()
+        player = mediaPlayer
+        mediaPlayer.setOnErrorListener { _, what, extra ->
+            Log.w("AlarmPlayer", "Playback failed ($what, $extra)")
+            failure.complete(Unit)
+        }
+        val effects = launch {
+            try {
+                fadeIn(mediaPlayer, sound.fadeInSeconds * 1000L, startedAt)
+            } catch (e: IllegalStateException) {
+                if (e is CancellationException) throw e
+                Log.w("AlarmPlayer", "Playback failed", e)
+                failure.complete(Unit)
+                return@launch
+            }
+            // Any earlier, it would wake at once what the fade-in wakes gently.
+            if (sound.vibrate) vibrate()
+        }
+        failure.await()
+        effects.cancel()
+        releasePlayer()
     }
 
     private fun prepare(uri: Uri): MediaPlayer? {
@@ -81,17 +130,18 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
         VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
     )
 
-    private suspend fun fadeIn(mediaPlayer: MediaPlayer, seconds: Int) {
-        if (seconds <= 0) {
-            mediaPlayer.start()
-            return
+    /** Counted from when it [startedAt], so that a sound replacing one that failed goes on from the same volume. */
+    private suspend fun fadeIn(mediaPlayer: MediaPlayer, length: Long, startedAt: Long) {
+        fun level(): Float {
+            val elapsed = SystemClock.elapsedRealtime() - startedAt
+            return if (elapsed >= length) 1f else (elapsed.toFloat() / length).let { it * it }
         }
-        mediaPlayer.setVolume(0f, 0f)
+        var level = level()
+        mediaPlayer.setVolume(level, level)
         mediaPlayer.start()
-        val steps = seconds * 10
-        for (step in 1..steps) {
+        while (level < 1f) {
             delay(100)
-            val level = (step.toFloat() / steps).let { it * it }
+            level = level()
             mediaPlayer.setVolume(level, level)
         }
     }
@@ -107,5 +157,9 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
         } finally {
             tone.release()
         }
+    }
+
+    private companion object {
+        const val LOAD_TIMEOUT = 5_000L
     }
 }

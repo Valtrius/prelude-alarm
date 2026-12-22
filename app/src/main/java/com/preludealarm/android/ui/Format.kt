@@ -53,6 +53,8 @@ fun week(): List<DayOfWeek> {
 
 fun dayInitial(day: DayOfWeek): String = day.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.getDefault())
 
+fun dayName(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
+
 fun formatDays(context: Context, days: Set<Int>): String = when {
     days.isEmpty() -> context.getString(R.string.days_once)
     days.size == 7 -> context.getString(R.string.days_every_day)

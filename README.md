@@ -33,7 +33,7 @@ Android alarm clock, timer and stopwatch whose alarms can fire Home Assistant au
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pause-dark.png">
-    <img src="docs/screenshots/pause-light.png" width="195" alt="Every alarm paused until a date">
+    <img src="docs/screenshots/pause-light.png" width="195" alt="Repeating alarms paused until a date">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/timers-dark.png">

@@ -6,7 +6,6 @@ import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.SchedulerState
-import com.preludealarm.android.schedule.Planner
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.ui.formatDuration
@@ -28,7 +27,7 @@ sealed interface Ringing {
         override val actions get() = listOf(RingingAction.SNOOZE, RingingAction.DISMISS)
 
         /** When it stops ringing on its own. */
-        val endsAt: Long get() = ring.at + alarm.ringMinutes * Planner.MINUTE
+        val endsAt: Long get() = ring.at + alarm.ringLength
     }
 
     data class OfTimer(val timer: Timer) : Ringing {

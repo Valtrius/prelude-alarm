@@ -4,6 +4,7 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.util.Log
 import com.preludealarm.android.delivery.CueDeliveryService
+import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.log.plusRecent
@@ -60,7 +61,7 @@ class Scheduler(
     suspend fun pause(alarmId: Long, resumeOn: LocalDate) = change { state, now -> Transition(pause(state, alarmId, resumeOn, now)) to Unit }
 
     suspend fun cancelNext(alarmIds: List<Long>) =
-        change { state, now -> Transition(alarmIds.fold(state) { current, id -> cancelNext(current, id, now) }) to Unit }
+        change { state, now -> Transition(cancelNext(state, alarmIds, now)) to Unit }
 
     suspend fun pauseAll(resumeOn: LocalDate) = change { state, now -> Transition(pauseAll(state, resumeOn, now)) to Unit }
 
@@ -73,13 +74,13 @@ class Scheduler(
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
     suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =
         change { state, now -> Transition(dismissEarly(state, alarmId, now, cancelledCues)) to Unit }
-    suspend fun ringTimedOut(alarmId: Long, ringingSince: Long) = change { state, _ -> ringTimedOut(state, alarmId, ringingSince) to Unit }
+    suspend fun ringTimedOut(alarmId: Long, ringingSince: Long) = change { state, now -> ringTimedOut(state, alarmId, ringingSince, now) to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
 
     suspend fun claimDue(): List<CueJob> = change { state, now -> claimDue(state, now) }
 
-    suspend fun reportDelivery(claimed: List<CueJob>, delivered: Set<String>) =
-        change { state, now -> reportDelivery(state, claimed, delivered, now) to Unit }
+    suspend fun reportDelivery(claimed: List<CueJob>, delivered: Set<String>, failure: SendFailure?) =
+        change { state, now -> reportDelivery(state, claimed, delivered, failure, now) to Unit }
 
     suspend fun logTest(topic: String) {
         log.update { it.plusRecent(listOf(LogEntry(clock(), topic, Outcome.TEST))) }
@@ -124,7 +125,7 @@ class Scheduler(
         val entries = events.mapNotNull { event ->
             when (event) {
                 is SchedulerEvent.Published -> LogEntry(event.at, cueTopic(device, event.job.cueName), Outcome.PUBLISHED)
-                is SchedulerEvent.Dropped -> LogEntry(event.at, cueTopic(device, event.job.cueName), Outcome.DROPPED)
+                is SchedulerEvent.Dropped -> LogEntry(event.at, cueTopic(device, event.job.cueName), Outcome.DROPPED, event.job.failure)
                 is SchedulerEvent.Missed -> null
             }
         }

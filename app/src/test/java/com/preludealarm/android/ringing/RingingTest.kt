@@ -34,7 +34,7 @@ class RingingTest {
         val ringing = ringing(ringingAlarm, TimerState()) as Ringing.OfAlarm
         assertEquals("Work", ringing.label)
         assertEquals(Ringing.Sound("content://sound", vibrate = false, fadeInSeconds = 30), ringing.sound)
-        assertEquals(alarmTime + 5 * MINUTE, ringing.endsAt)
+        assertEquals(alarmTime + 5 * MINUTE + 30_000, ringing.endsAt)
         assertEquals(listOf(RingingAction.SNOOZE, RingingAction.DISMISS), ringing.actions)
     }
 
