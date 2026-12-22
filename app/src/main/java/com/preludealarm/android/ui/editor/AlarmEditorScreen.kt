@@ -133,6 +133,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
 
             CueTimeline(
                 alarm = alarm,
+                ringingOpen = vm.isNew,
                 onCue = { dialog = EditorDialog.EditCue(it) },
                 onAdd = { dialog = EditorDialog.EditCue(null) },
                 update = vm::update,
