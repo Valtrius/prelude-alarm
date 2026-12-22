@@ -59,8 +59,8 @@ class WakeUpTest {
         val state = saved(alarm.copy(cues = listOf(Cue(1, "heating", Anchor.ALARM_TIME, -30), Cue(2, "lights", Anchor.ALARM_TIME, 5))))
         assertEquals(listOf(occurrence(alarmTime), delivery(at(21, 7))), state.wakeUps)
 
-        val (claim, due) = planner.claimDue(state, at(21, 7))
-        val failed = planner.reportDelivery(claim.state, due, emptySet(), SendFailure.UNREACHABLE, at(21, 7)).state
+        val (claimedState, claimed) = planner.claimDue(state, at(21, 7))
+        val failed = planner.reportDelivery(claimedState, claimed.due, emptySet(), SendFailure.UNREACHABLE, at(21, 7)).first
         assertEquals(listOf(occurrence(alarmTime), delivery(at(21, 7) + 15_000)), failed.wakeUps)
     }
 }

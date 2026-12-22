@@ -15,16 +15,18 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
-sealed interface SchedulerEvent {
-    data class Missed(val alarmId: Long, val label: String) : SchedulerEvent
-    data class Published(val job: CueJob, val at: Long) : SchedulerEvent
-    data class Dropped(val job: CueJob, val at: Long) : SchedulerEvent
-}
+/** An occurrence of an alarm that ended without being dismissed. */
+data class Missed(val alarmId: Long, val label: String)
 
-data class Transition(val state: SchedulerState, val events: List<SchedulerEvent> = emptyList()) {
+/** The cues to publish now, and those whose retry window ended before. */
+data class ClaimedCues(val due: List<CueJob>, val expired: List<CueJob>)
+
+data class SettledCues(val published: List<CueJob>, val dropped: List<CueJob>)
+
+data class Transition(val state: SchedulerState, val missed: List<Missed> = emptyList()) {
     fun then(next: (SchedulerState) -> Transition): Transition {
         val result = next(state)
-        return Transition(result.state, events + result.events)
+        return Transition(result.state, missed + result.missed)
     }
 }
 
@@ -203,7 +205,7 @@ class Planner(
             transition = if (now - occurrence.alarmTime < alarm.ringLength) {
                 Transition(startRinging(transition.state, Ring(alarmId, occurrence.alarmTime, occurrence.cuesEnabled, RingState.RINGING, now)))
             } else {
-                Transition(transition.state, transition.events + SchedulerEvent.Missed(alarmId, alarm.label))
+                Transition(transition.state, transition.missed + Missed(alarmId, alarm.label))
             }
         }
 
@@ -234,7 +236,7 @@ class Planner(
         return if (now - ring.at < alarm.ringLength) {
             Transition(startRinging(others, ring.copy(state = RingState.RINGING, at = now)))
         } else {
-            Transition(others, listOf(SchedulerEvent.Missed(alarmId, alarm.label)))
+            Transition(others, listOf(Missed(alarmId, alarm.label)))
         }
     }
 
@@ -282,7 +284,7 @@ class Planner(
     private fun endRinging(state: SchedulerState, now: Long): Transition {
         if (state.ringing?.let { hasRungLongEnough(state, it, now) } != true) return Transition(state)
         val missed = state.rings.filter { it.state == RingState.RINGING && hasRungLongEnough(state, it, now) }
-        val events = missed.map { SchedulerEvent.Missed(it.alarmId, state.alarm(it.alarmId)?.label.orEmpty()) }
+        val events = missed.map { Missed(it.alarmId, state.alarm(it.alarmId)?.label.orEmpty()) }
         return Transition(state.copy(rings = state.rings - missed.toSet()), events)
     }
 
@@ -317,25 +319,25 @@ class Planner(
      * Drops expired cues and returns the cues to publish now. Claimed cues are put off by [CLAIM_LEASE],
      * so they are tried again if the process dies before reporting their delivery.
      */
-    fun claimDue(state: SchedulerState, now: Long): Pair<Transition, List<CueJob>> {
+    fun claimDue(state: SchedulerState, now: Long): Pair<SchedulerState, ClaimedCues> {
         val due = state.jobs.filter { it.nextAttemptAt <= now }
         val (expired, toPublish) = due.partition { now > it.deadline }
         val claimed = toPublish.mapTo(mutableSetOf()) { it.id }
         val jobs = (state.jobs - expired.toSet()).map { job ->
             if (job.id in claimed) job.copy(nextAttemptAt = minOf(now + CLAIM_LEASE, job.deadline)) else job
         }
-        return Transition(state.copy(jobs = jobs), expired.map { SchedulerEvent.Dropped(it, now) }) to toPublish
+        return state.copy(jobs = jobs) to ClaimedCues(toPublish, expired)
     }
 
-    /** Settles the [claimed] cues: a cue replanned away meanwhile is still logged when it was published. */
-    fun reportDelivery(state: SchedulerState, claimed: List<CueJob>, delivered: Set<String>, failure: SendFailure?, now: Long): Transition {
-        val events = claimed.filter { it.id in delivered }.mapTo(mutableListOf<SchedulerEvent>()) { SchedulerEvent.Published(it, now) }
+    /** Settles the [claimed] cues: a cue replanned away meanwhile still counts as published if it was. */
+    fun reportDelivery(state: SchedulerState, claimed: List<CueJob>, delivered: Set<String>, failure: SendFailure?, now: Long): Pair<SchedulerState, SettledCues> {
+        val dropped = mutableListOf<CueJob>()
         val failed = claimed.mapTo(mutableSetOf()) { it.id } - delivered
         val jobs = state.jobs.mapNotNull { job ->
             when (job.id) {
                 in delivered -> null
                 in failed -> if (now >= job.deadline) {
-                    null.also { events += SchedulerEvent.Dropped(job.copy(failure = failure), now) }
+                    null.also { dropped += job.copy(failure = failure) }
                 } else {
                     val attempts = job.attempts + 1
                     job.copy(attempts = attempts, nextAttemptAt = minOf(now + retryDelay(attempts), job.deadline), failure = failure)
@@ -343,7 +345,7 @@ class Planner(
                 else -> job
             }
         }
-        return Transition(state.copy(jobs = jobs), events)
+        return state.copy(jobs = jobs) to SettledCues(claimed.filter { it.id in delivered }, dropped)
     }
 
     private fun occurrence(alarm: Alarm, date: LocalDate, now: Long): Occurrence {

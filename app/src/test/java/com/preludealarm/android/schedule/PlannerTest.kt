@@ -125,7 +125,7 @@ class PlannerTest {
 
         val later = planner.reconcile(dismissed, at(21, 7, 30))
         assertTrue(later.state.rings.isEmpty())
-        assertTrue(later.events.isEmpty())
+        assertTrue(later.missed.isEmpty())
         assertEquals(RingState.RINGING, planner.reconcile(dismissed, at(22, 7, 30)).state.ring(1)!!.state)
     }
 
@@ -182,7 +182,7 @@ class PlannerTest {
         val ringing = planner.reconcile(saved(now = at(20, 22)), at(21, 7, 30))
         val timedOut = planner.reconcile(ringing.state, at(21, 7, 40))
         assertNull(timedOut.state.ring(1))
-        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), timedOut.events)
+        assertEquals(listOf(Missed(1, "Work")), timedOut.missed)
         assertTrue(timedOut.state.jobs.none { it.cueName == "coffee" })
     }
 
@@ -302,7 +302,7 @@ class PlannerTest {
         val other = Alarm(2, 7, 30, label = "Other", days = setOf(1), snoozeMinutes = 5, cues = listOf(Cue(1, "music", Anchor.DISMISSAL, 0)))
         val state = planner.save(saved(now = at(20, 22)), other, at(20, 22))
         val transition = planner.reconcile(state, at(21, 7, 30))
-        assertTrue(transition.events.isEmpty())
+        assertTrue(transition.missed.isEmpty())
         assertEquals(2L, transition.state.ringing!!.alarmId)
 
         val snoozed = planner.snooze(transition.state, 2, at(21, 7, 31))
@@ -322,7 +322,7 @@ class PlannerTest {
         val state = planner.save(saved(now = at(20, 22)), backup, at(20, 22))
         val snoozed = planner.snooze(planner.reconcile(state, at(21, 7, 30)).state, 1, at(21, 7, 30))
         val both = planner.reconcile(snoozed, at(21, 7, 40))
-        assertTrue(both.events.isEmpty())
+        assertTrue(both.missed.isEmpty())
         val dismissed = planner.dismiss(both.state, both.state.ringing!!.alarmId, at(21, 7, 41))
         assertTrue(dismissed.rings.isEmpty())
         assertTrue(dismissed.jobs.map { it.cueName }.containsAll(listOf("coffee", "music")))
@@ -345,13 +345,13 @@ class PlannerTest {
         fun ringing(other: Alarm) = planner.reconcile(planner.reconcile(planner.save(saved(now = at(20, 22)), other, at(20, 22)), at(21, 7, 30)).state, at(21, 7, 35)).state
 
         val leftAlone = planner.reconcile(ringing(short), at(21, 7, 36))
-        assertEquals(listOf(SchedulerEvent.Missed(2, "Short")), leftAlone.events)
+        assertEquals(listOf(Missed(2, "Short")), leftAlone.missed)
         assertEquals(1L, leftAlone.state.ringing!!.alarmId)
 
         val underLong = planner.reconcile(ringing(long), at(21, 7, 50))
-        assertTrue(underLong.events.isEmpty())
+        assertTrue(underLong.missed.isEmpty())
         val ended = planner.reconcile(underLong.state, at(21, 7, 55))
-        assertEquals(listOf(SchedulerEvent.Missed(1, "Work"), SchedulerEvent.Missed(2, "Long")), ended.events)
+        assertEquals(listOf(Missed(1, "Work"), Missed(2, "Long")), ended.missed)
         assertTrue(ended.state.rings.isEmpty())
     }
 
@@ -376,7 +376,7 @@ class PlannerTest {
         val later = Alarm(2, 9, 0, label = "Later", days = setOf(1))
         val state = planner.reconcile(planner.save(saved(now = at(20, 22)), later, at(20, 22)), at(21, 7, 30)).state
         val rebooted = planner.reconcile(state, at(21, 9))
-        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), rebooted.events)
+        assertEquals(listOf(Missed(1, "Work")), rebooted.missed)
         assertEquals(listOf(2L), rebooted.state.rings.map { it.alarmId })
     }
 
@@ -397,7 +397,7 @@ class PlannerTest {
 
         val tooLate = planner.reconcile(state, at(21, 9))
         assertTrue(tooLate.state.rings.isEmpty())
-        assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), tooLate.events)
+        assertEquals(listOf(Missed(1, "Work")), tooLate.missed)
         assertEquals(LocalDate.of(2026, 12, 22), tooLate.state.occurrence(1)!!.date)
     }
 
@@ -407,7 +407,7 @@ class PlannerTest {
         // Off during a flight, the phone starts in New York where 07:30 is still to come.
         val abroad = Planner(ZoneId.of("America/New_York")) { "job-${++ids}" }
         val landed = abroad.reconcile(state, at(21, 9))
-        assertTrue(landed.events.isEmpty())
+        assertTrue(landed.missed.isEmpty())
         assertEquals(at(21, 13, 30), landed.state.occurrence(1)!!.alarmTime)
         assertEquals(listOf(at(21, 13), at(21, 14, 30)), landed.state.jobs.map { it.fireAt }.sorted())
     }
@@ -440,42 +440,42 @@ class PlannerTest {
     fun `delivery retries until the retry window ends, then drops the cue`() {
         val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
         val job = state.jobs.single()
-        assertTrue(planner.claimDue(state, at(21, 6, 59)).second.isEmpty())
+        assertTrue(planner.claimDue(state, at(21, 6, 59)).second.due.isEmpty())
 
-        val (claim, due) = planner.claimDue(state, at(21, 7))
-        assertEquals(listOf(job), due)
-        assertEquals(at(21, 7) + Planner.CLAIM_LEASE, claim.state.jobs.single().nextAttemptAt)
-        assertTrue(planner.claimDue(claim.state, at(21, 7, 1)).second.isEmpty())
-        val failed = planner.reportDelivery(claim.state, due, emptySet(), SendFailure.UNREACHABLE, at(21, 7)).state.jobs.single()
+        val (claimedState, claimed) = planner.claimDue(state, at(21, 7))
+        assertEquals(listOf(job), claimed.due)
+        assertEquals(at(21, 7) + Planner.CLAIM_LEASE, claimedState.jobs.single().nextAttemptAt)
+        assertTrue(planner.claimDue(claimedState, at(21, 7, 1)).second.due.isEmpty())
+        val failed = planner.reportDelivery(claimedState, claimed.due, emptySet(), SendFailure.UNREACHABLE, at(21, 7)).first.jobs.single()
         assertEquals(1, failed.attempts)
         assertEquals(at(21, 7) + 15_000, failed.nextAttemptAt)
 
         val late = state.copy(jobs = listOf(failed))
         val dropped = planner.reportDelivery(late, listOf(failed), emptySet(), SendFailure.CREDENTIALS, job.deadline)
-        assertTrue(dropped.state.jobs.isEmpty())
-        assertEquals(SendFailure.CREDENTIALS, (dropped.events.single() as SchedulerEvent.Dropped).job.failure)
+        assertTrue(dropped.first.jobs.isEmpty())
+        assertEquals(SendFailure.CREDENTIALS, dropped.second.dropped.single().failure)
 
         val expired = planner.claimDue(late, job.deadline + 1)
-        assertTrue(expired.second.isEmpty())
-        assertTrue(expired.first.state.jobs.isEmpty())
-        assertEquals(SendFailure.UNREACHABLE, (expired.first.events.single() as SchedulerEvent.Dropped).job.failure)
+        assertTrue(expired.second.due.isEmpty())
+        assertTrue(expired.first.jobs.isEmpty())
+        assertEquals(SendFailure.UNREACHABLE, expired.second.expired.single().failure)
     }
 
     @Test
     fun `published cues leave the queue`() {
         val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
         val result = planner.reportDelivery(state, state.jobs, setOf(state.jobs.single().id), null, at(21, 7))
-        assertTrue(result.state.jobs.isEmpty())
-        assertTrue(result.events.single() is SchedulerEvent.Published)
+        assertTrue(result.first.jobs.isEmpty())
+        assertEquals(state.jobs, result.second.published)
     }
 
     @Test
-    fun `a cue replanned away while publishing is still logged`() {
+    fun `a cue replanned away while publishing still counts as published`() {
         val state = saved(work.copy(cues = listOf(prepare)), at(20, 22))
-        val (claim, due) = planner.claimDue(state, at(21, 7))
-        val replanned = claim.state.copy(jobs = emptyList())
-        val result = planner.reportDelivery(replanned, due, setOf(due.single().id), null, at(21, 7))
-        assertEquals(listOf(SchedulerEvent.Published(due.single(), at(21, 7))), result.events)
+        val (claimedState, claimed) = planner.claimDue(state, at(21, 7))
+        val replanned = claimedState.copy(jobs = emptyList())
+        val result = planner.reportDelivery(replanned, claimed.due, setOf(claimed.due.single().id), null, at(21, 7))
+        assertEquals(claimed.due, result.second.published)
     }
 
     @Test
