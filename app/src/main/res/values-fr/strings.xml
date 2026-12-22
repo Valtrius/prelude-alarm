@@ -24,6 +24,20 @@
     <string name="status_paused">Reprise : %s</string>
     <string name="alarm_turned_off">Alarme désactivée</string>
     <string name="only_next">Seulement la prochaine</string>
+    <string name="select">Sélectionner</string>
+    <string name="select_all">Tout sélectionner</string>
+    <string name="turn_on">Activer</string>
+    <string name="turn_off">Désactiver</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d sélectionnée</item>
+        <item quantity="many">%d sélectionnées</item>
+        <item quantity="other">%d sélectionnées</item>
+    </plurals>
+    <plurals name="delete_selected_title">
+        <item quantity="one">Supprimer %d alarme ?</item>
+        <item quantity="many">Supprimer %d alarmes ?</item>
+        <item quantity="other">Supprimer %d alarmes ?</item>
+    </plurals>
     <string name="pause_all">Mettre toutes les alarmes en pause</string>
     <string name="pause_until_title">Mettre en pause jusqu\'au</string>
     <string name="pause_confirm">Mettre en pause</string>

@@ -1,6 +1,7 @@
 package com.preludealarm.android.ui.alarms
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,16 +15,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.outlined.AlarmOn
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
@@ -51,9 +58,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +96,7 @@ import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.ui.ConfirmDialog
 import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.ResumeDateDialog
 import com.preludealarm.android.ui.formatDate
@@ -108,7 +119,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
         snackbar.currentSnackbarData?.dismiss()
         // Counted before turning it off, which forgets that its next occurrence may have been dismissed early.
         val afterNext = if (alarm.repeats && state.ring(alarm.id) == null) planner.resumeAfterSkipping(alarm, 1, app.scheduler.now()) else null
-        app.scheduler.setEnabled(alarm.id, enabled)
+        app.scheduler.setEnabled(listOf(alarm.id), enabled)
         if (enabled) return showRingsIn(context, alarm.id)
         if (afterNext == null) return
         val answer = snackbar.showSnackbar(turnedOff, onlyNext, duration = SnackbarDuration.Long)
@@ -117,10 +128,29 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
 
     var dismissing by rememberSaveable { mutableStateOf<Long?>(null) }
     var pausing by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val selection = alarms.filter { it.id in selectedIds }
+    val selecting = selection.isNotEmpty()
+    BackHandler(enabled = selecting) { selectedIds = emptySet() }
     val resumeOn = state.pausedUntil(planner.localDate(now))
 
     Scaffold(
         topBar = {
+            if (selecting) {
+                SelectionBar(
+                    selection = selection,
+                    onClose = { selectedIds = emptySet() },
+                    onSelectAll = { selectedIds = alarms.mapTo(mutableSetOf()) { it.id } },
+                    onEnable = { enabled ->
+                        val changed = selection.filter { it.enabled != enabled }.map { it.id }
+                        selectedIds = emptySet()
+                        scope.launch { app.scheduler.setEnabled(changed, enabled) }
+                    },
+                    onDelete = { deleting = true },
+                )
+                return@Scaffold
+            }
             TopAppBar(
                 title = {
                     Column {
@@ -139,7 +169,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (alarms.isNotEmpty()) {
+            if (alarms.isNotEmpty() && !selecting) {
                 FloatingActionButton(onClick = { onEdit(0) }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_alarm)) }
             }
         },
@@ -175,6 +205,8 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     alarm = alarm,
                     occurrence = state.occurrence(alarm.id),
                     ring = state.ring(alarm.id),
+                    selected = if (selecting) alarm.id in selectedIds else null,
+                    onSelect = { selected -> selectedIds = if (selected) selectedIds + alarm.id else selectedIds - alarm.id },
                     onClick = { onEdit(alarm.id) },
                     onToggle = { enabled -> scope.launch { toggle(alarm, enabled) } },
                     onDismiss = { scope.launch { app.scheduler.dismiss(alarm.id) } },
@@ -182,6 +214,20 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                 )
             }
         }
+    }
+
+    if (deleting && selecting) {
+        ConfirmDialog(
+            title = pluralStringResource(R.plurals.delete_selected_title, selection.size, selection.size),
+            text = null,
+            confirm = stringResource(R.string.delete),
+            onConfirm = {
+                deleting = false
+                selectedIds = emptySet()
+                scope.launch { app.scheduler.delete(selection.map { it.id }) }
+            },
+            onDismiss = { deleting = false },
+        )
     }
 
     if (pausing) {
@@ -213,6 +259,24 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             },
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionBar(selection: List<Alarm>, onClose: () -> Unit, onSelectAll: () -> Unit, onEnable: (Boolean) -> Unit, onDelete: () -> Unit) {
+    TopAppBar(
+        title = { Text(pluralStringResource(R.plurals.selected_count, selection.size, selection.size)) },
+        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close)) } },
+        actions = {
+            IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.select_all)) }
+            if (selection.any { it.enabled }) {
+                IconButton(onClick = { onEnable(false) }) { Icon(Icons.Outlined.AlarmOff, contentDescription = stringResource(R.string.turn_off)) }
+            } else {
+                IconButton(onClick = { onEnable(true) }) { Icon(Icons.Outlined.AlarmOn, contentDescription = stringResource(R.string.turn_on)) }
+            }
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete)) }
+        },
+    )
 }
 
 @Composable
@@ -267,6 +331,9 @@ private fun AlarmCard(
     alarm: Alarm,
     occurrence: Occurrence?,
     ring: Ring?,
+    /** Null when no alarm is being selected. */
+    selected: Boolean?,
+    onSelect: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -277,9 +344,18 @@ private fun AlarmCard(
     val active = alarm.enabled && !paused
     val status = status(alarm, occurrence, ring, context)
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-    val container = if (active) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainer
+    val container = when {
+        selected == true -> MaterialTheme.colorScheme.secondaryContainer
+        active -> MaterialTheme.colorScheme.surfaceContainerLowest
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+    val press = if (selected == null) {
+        Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.select), onLongClick = { onSelect(true) }, onClick = onClick)
+    } else {
+        Modifier.toggleable(selected, role = Role.Checkbox, onValueChange = onSelect)
+    }
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clip(CardDefaults.shape).then(press),
         colors = CardDefaults.cardColors(containerColor = container),
     ) {
         Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -306,7 +382,11 @@ private fun AlarmCard(
                     }
                 }
             }
-            if (paused) PausedSwitch(status?.text.orEmpty(), onResume = { onToggle(true) }) else Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+            when {
+                selected != null -> Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                paused -> PausedSwitch(status?.text.orEmpty(), onResume = { onToggle(true) })
+                else -> Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+            }
         }
         summarizeCues(context, alarm)?.let { cues ->
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -315,9 +395,9 @@ private fun AlarmCard(
             }
         }
         if (ring?.state == RingState.SNOOZED) {
-            CardButton(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss), onDismiss)
+            CardButton(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss), enabled = selected == null, onDismiss)
         } else if (onDismissEarly != null) {
-            CardButton(Icons.Outlined.WbSunny, stringResource(R.string.dismiss_early), onDismissEarly)
+            CardButton(Icons.Outlined.WbSunny, stringResource(R.string.dismiss_early), enabled = selected == null, onDismissEarly)
         }
     }
 }
@@ -341,8 +421,8 @@ private fun PausedSwitch(state: String, onResume: () -> Unit) {
 }
 
 @Composable
-private fun CardButton(icon: ImageVector, text: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+private fun CardButton(icon: ImageVector, text: String, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         IconText(icon, text)
     }
 }
