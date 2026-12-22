@@ -31,8 +31,8 @@ fun formatDay(context: Context, date: LocalDate, today: LocalDate = LocalDate.no
     today.plusDays(1) -> context.getString(R.string.tomorrow)
     else -> {
         val skeleton = if (date.year == today.year) "EEEdMMM" else "EEEdMMMy"
-        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
-        date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+        val locale = context.resources.configuration.locales[0]
+        date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
     }
 }
 
