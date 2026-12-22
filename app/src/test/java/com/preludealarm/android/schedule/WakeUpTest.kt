@@ -37,9 +37,20 @@ class WakeUpTest {
     fun `wakes up at the end of a snooze besides the next occurrence`() {
         val ringing = planner.reconcile(saved(alarm), alarmTime).state
         val next = occurrence(at(22, 7, 30))
-        assertEquals(listOf(next), ringing.wakeUps)
         val snoozed = planner.snooze(ringing, 1, alarmTime)
         assertEquals(listOf(next, WakeUp(AlarmReceiver.ACTION_SNOOZE_END, 1, alarmTime + 10 * MINUTE, rings = true)), snoozed.wakeUps)
+    }
+
+    @Test
+    fun `wakes up when an alarm has rung long enough, then for the one under it`() {
+        fun ringEnd(alarmId: Long, at: Long) = WakeUp(AlarmReceiver.ACTION_RING_END, alarmId, at, rings = false)
+        val long = Alarm(2, 7, 25, ringMinutes = 20)
+        val before = planner.reconcile(planner.save(saved(alarm.copy(days = emptySet())), long, evening), at(21, 7, 25)).state
+        val both = planner.reconcile(before, alarmTime).state
+        assertEquals(listOf(ringEnd(1, at(21, 7, 40))), both.wakeUps)
+        val under = planner.reconcile(both, at(21, 7, 40)).state
+        assertEquals(listOf(ringEnd(2, at(21, 7, 45))), under.wakeUps)
+        assertEquals(emptyList<WakeUp>(), planner.reconcile(under, at(21, 7, 45)).state.wakeUps)
     }
 
     @Test

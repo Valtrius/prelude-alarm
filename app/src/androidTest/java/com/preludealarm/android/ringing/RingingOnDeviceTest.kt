@@ -92,6 +92,19 @@ class RingingOnDeviceTest {
     }
 
     @Test
+    fun alarmStopsOnItsOwn() {
+        device.wakeUp()
+        moveClockCloseTo(saveAlarm())
+        awaitSound(playing = true)
+
+        val state = app.scheduler.state.value
+        val ring = checkNotNull(state.ringing)
+        setClock(ring.at + checkNotNull(state.alarm(ring.alarmId)).ringLength - 5_000)
+        awaitSilence()
+        assertTrue(app.scheduler.state.value.rings.isEmpty())
+    }
+
+    @Test
     fun timerRingsUntilStopped() {
         device.sleep()
         runBlocking { app.timers.start(2_000, "Tea") }
