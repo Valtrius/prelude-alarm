@@ -23,7 +23,9 @@
     <string name="silent">Silent</string>
     <string name="status_ringing">Ringing</string>
     <string name="status_snoozed">Snoozed until %s</string>
-    <string name="status_skipped">Skipped, next %s</string>
+    <string name="status_paused">Resumes: %s</string>
+    <string name="alarm_turned_off">Alarm turned off</string>
+    <string name="only_next">Only the next one</string>
     <string name="status_no_cues">Next occurrence sends no cues</string>
     <string name="first_cue_at">%1$s at %2$s</string>
     <string name="first_cue_at_dismissal">%s at dismissal</string>
@@ -90,7 +92,6 @@
     <string name="next_alarm">Next alarm: %s</string>
     <string name="pause">Pause</string>
     <string name="skipped">Occurrences skipped</string>
-    <string name="cancel_skip">Cancel skip</string>
     <string name="skip_next">Skip next</string>
     <string name="skip_several">Skip several</string>
     <string name="skip_until">Skip until…</string>

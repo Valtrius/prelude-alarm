@@ -218,21 +218,33 @@ class PlannerTest {
         val state = saved(now = at(20, 22))
         val resumeOn = planner.resumeAfterSkipping(work, 1, at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 22), resumeOn)
-        val skipped = planner.setPause(state, 1, resumeOn, at(20, 22))
+        val skipped = planner.pause(state, 1, resumeOn!!, at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 22), skipped.occurrence(1)!!.date)
         assertTrue(skipped.jobs.none { it.occurrenceAlarmTime == at(21, 7, 30) })
+    }
+
+    @Test
+    fun `turning an alarm off can become skipping only its next occurrence, and turning it on brings that one back`() {
+        val now = at(26, 10) // Saturday, before a Monday off
+        val alarm = saved(now = now).alarm(1)!!
+        val off = planner.setEnabled(saved(now = now), 1, false, now)
+        val skipped = planner.pause(off, 1, planner.resumeAfterSkipping(alarm, 1, now)!!, now)
+        assertEquals(LocalDate.of(2026, 12, 29), skipped.occurrence(1)!!.date)
+        assertTrue(skipped.alarm(1)!!.isPaused(LocalDate.of(2026, 12, 28)))
+        assertFalse(skipped.alarm(1)!!.isPaused(LocalDate.of(2026, 12, 29)))
+        assertEquals(LocalDate.of(2026, 12, 28), planner.setEnabled(skipped, 1, true, now).occurrence(1)!!.date)
     }
 
     @Test
     fun `skipping several occurrences counts only days the alarm rings on`() {
         val resumeOn = planner.resumeAfterSkipping(work, 5, at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 26), resumeOn)
-        assertEquals(LocalDate.of(2026, 12, 28), planner.setPause(saved(now = at(20, 22)), 1, resumeOn, at(20, 22)).occurrence(1)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 28), planner.pause(saved(now = at(20, 22)), 1, resumeOn!!, at(20, 22)).occurrence(1)!!.date)
     }
 
     @Test
     fun `pause is cleared once its resume date has come`() {
-        val paused = planner.setPause(saved(now = at(20, 22)), 1, LocalDate.of(2026, 12, 23), at(20, 22))
+        val paused = planner.pause(saved(now = at(20, 22)), 1, LocalDate.of(2026, 12, 23), at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 23), paused.occurrence(1)!!.date)
         val result = planner.reconcile(paused, at(23, 7, 30)).state
         assertNull(result.alarm(1)!!.resumeOn)
@@ -406,7 +418,7 @@ class PlannerTest {
     fun `an alarm turned off, paused or dismissed early rings again with its cues when asked`() {
         val now = at(20, 22)
         val off = planner.setEnabled(saved(now = now), 1, false, now)
-        val paused = planner.setPause(saved(now = now), 1, LocalDate.of(2026, 12, 23), now)
+        val paused = planner.pause(saved(now = now), 1, LocalDate.of(2026, 12, 23), now)
         listOf(off, paused).forEach {
             val (state, id) = request(it, now, days = work.days)
             assertEquals(1L, id)

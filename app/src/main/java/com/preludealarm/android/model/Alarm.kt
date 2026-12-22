@@ -37,6 +37,8 @@ data class Alarm(
     val time: LocalTime get() = LocalTime.of(hour, minute)
     val repeats: Boolean get() = days.isNotEmpty()
 
+    fun isPaused(today: LocalDate): Boolean = resumeOn != null && resumeOn > today
+
     fun ringsOn(day: DayOfWeek): Boolean = days.isEmpty() || day.value in days
 }
 
