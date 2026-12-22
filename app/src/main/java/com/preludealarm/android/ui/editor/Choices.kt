@@ -85,7 +85,7 @@ fun ChoiceItems(choices: List<Choice>) {
 @Composable
 private fun ChipsChoiceItem(choice: Choice) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(choice.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)) {
                 Text(choice.title, style = MaterialTheme.typography.bodyLarge)
@@ -137,7 +137,6 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, container:
 fun MenuChoiceItem(choice: Choice) {
     var open by rememberSaveable { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(choice.title) },
         supportingContent = choice.supporting?.let { { Text(it) } },
         leadingContent = { Icon(choice.icon, contentDescription = null) },
         trailingContent = {
@@ -158,5 +157,7 @@ fun MenuChoiceItem(choice: Choice) {
         },
         modifier = Modifier.clickable { open = true },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        Text(choice.title)
+    }
 }

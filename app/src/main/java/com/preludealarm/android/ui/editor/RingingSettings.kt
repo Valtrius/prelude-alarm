@@ -79,12 +79,13 @@ private fun SoundItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
 
     Box {
         ListItem(
-            headlineContent = { Text(stringResource(R.string.sound)) },
             supportingContent = { Text(alarm.soundTitle ?: stringResource(R.string.default_alarm_sound)) },
             leadingContent = { Icon(Icons.Outlined.MusicNote, contentDescription = null) },
             modifier = Modifier.clickable { soundMenu = true },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
+        ) {
+            Text(stringResource(R.string.sound))
+        }
         // The menu opens from its parent's bounds: this empty one keeps it at the end of the row.
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp)) {
             DropdownMenu(expanded = soundMenu, onDismissRequest = { soundMenu = false }) {
@@ -153,13 +154,14 @@ private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
 @Composable
 private fun SwitchItem(icon: ImageVector, title: String, supporting: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = { Icon(icon, contentDescription = null) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
         modifier = Modifier.clickable { onChange(!checked) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) {
+        Text(title)
+    }
 }
 
 /** Leaves out the files that must be downloaded, which cannot be counted on when the alarm rings. */

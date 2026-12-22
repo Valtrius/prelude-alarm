@@ -64,7 +64,7 @@ fun UpdateCard(includeSkipped: Boolean, modifier: Modifier = Modifier) {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                         TextButton(
-                            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, release.notesUrl.toUri())) } },
+                            onClick = { val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, release.notesUrl.toUri())) } },
                             colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
                         ) {
                             Text(stringResource(R.string.release_notes))

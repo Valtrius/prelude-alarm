@@ -81,7 +81,7 @@ private fun KeypadDialog(hour: Int, minute: Int, is24Hour: Boolean, keypad: Keyp
             val time = @Composable {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (keypad == KeypadKind.SYSTEM) {
-                        SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it) }, onDone = { if (valid) confirm() }) { KeypadDisplay(entry, valid) }
+                        SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it); entry.digits }, onDone = { if (valid) confirm() }) { KeypadDisplay(entry, valid) }
                     } else {
                         KeypadDisplay(entry, valid)
                     }

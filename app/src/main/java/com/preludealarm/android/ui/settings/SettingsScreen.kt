@@ -15,6 +15,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -37,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -50,8 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -66,6 +68,7 @@ import com.preludealarm.android.update.UpdateChannel
 import com.preludealarm.android.update.UpdateStatus
 import com.preludealarm.android.update.Updater
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Dialpad
@@ -154,7 +157,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
     var host by rememberSaveable { mutableStateOf(settings.host) }
     var port by rememberSaveable { mutableStateOf(settings.port.toString()) }
     var username by rememberSaveable { mutableStateOf(settings.username) }
-    var password by rememberSaveable { mutableStateOf(settings.password) }
+    val password = rememberTextFieldState(settings.password)
     var device by rememberSaveable { mutableStateOf(settings.device) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
@@ -207,17 +210,14 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedTextField(
-        value = password,
-        onValueChange = { value ->
-            password = value
-            update { it.copy(password = value) }
-        },
+    LaunchedEffect(password) {
+        snapshotFlow { password.text.toString() }.drop(1).collect { value -> update { it.copy(password = value) } }
+    }
+    OutlinedSecureTextField(
+        state = password,
         label = { Text(stringResource(R.string.password)) },
         leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
-        singleLine = true,
-        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         trailingIcon = {
             IconButton(onClick = { showPassword = !showPassword }) {
                 Icon(
@@ -245,7 +245,7 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
-    ConnectionTest(settings.copy(host = host, port = port.toIntOrNull() ?: 0, username = username, password = password, device = device))
+    ConnectionTest(settings.copy(host = host, port = port.toIntOrNull() ?: 0, username = username, password = password.text.toString(), device = device))
     Text(
         stringResource(R.string.away_reminder),
         style = MaterialTheme.typography.bodySmall,

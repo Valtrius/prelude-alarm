@@ -60,7 +60,6 @@ fun LogScreen(onBack: () -> Unit) {
                     Outcome.TEST -> Triple(Icons.Outlined.Science, stringResource(R.string.outcome_test), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ListItem(
-                    headlineContent = { Text(entry.topic) },
                     supportingContent = {
                         Column {
                             Text(formatDateTime(context, entry.at))
@@ -70,7 +69,9 @@ fun LogScreen(onBack: () -> Unit) {
                     leadingContent = { Icon(icon, contentDescription = null, tint = color) },
                     trailingContent = { Text(label, style = MaterialTheme.typography.labelLarge, color = color) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                )
+                ) {
+                    Text(entry.topic)
+                }
             }
         }
     }

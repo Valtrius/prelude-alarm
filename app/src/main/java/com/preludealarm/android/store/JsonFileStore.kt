@@ -55,7 +55,7 @@ class JsonFileStore<T>(
         // Kept aside, since the next write replaces it.
         val copy = File(file.path + ".unreadable")
         Log.e("JsonFileStore", "Unreadable $file, starting empty and keeping it as $copy", e)
-        runCatching { file.copyTo(copy, overwrite = true) }
+        val _ = runCatching { file.copyTo(copy, overwrite = true) }
         null
     }
 
