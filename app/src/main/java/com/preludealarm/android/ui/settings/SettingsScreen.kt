@@ -36,6 +36,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -158,6 +159,10 @@ private fun HomeAssistantSection(settings: Settings, update: ((Settings) -> Sett
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
+    // Not as they are typed, which would announce the phone under every partial name.
+    val app = LocalContext.current.app
+    DisposableEffect(Unit) { onDispose { app.scope.launch { app.cueAnnouncer.sync() } } }
+
     SectionTitle(Icons.Outlined.Home, stringResource(R.string.home_assistant)) {
         IconButton(onClick = { showHelp = true }) {
             Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.ha_help_title))
@@ -258,7 +263,7 @@ private sealed interface ConnectionStatus {
 /** Tests the connection of [settings] as typed. Changing it clears the result. */
 @Composable
 private fun ConnectionTest(settings: Settings) {
-    val sender = LocalContext.current.app.cueSender
+    val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     var status by remember(settings.broker, settings.device) { mutableStateOf<ConnectionStatus?>(null) }
 
@@ -274,7 +279,11 @@ private fun ConnectionTest(settings: Settings) {
         OutlinedButton(
             onClick = {
                 status = ConnectionStatus.Testing
-                scope.launch { status = sender.testConnection(settings)?.let(ConnectionStatus::Failed) ?: ConnectionStatus.Connected }
+                scope.launch {
+                    val failure = app.cueSender.testConnection(settings)
+                    status = failure?.let(ConnectionStatus::Failed) ?: ConnectionStatus.Connected
+                    if (failure == null) app.scope.launch { app.cueAnnouncer.sync(again = true) }
+                }
             },
             enabled = status != ConnectionStatus.Testing,
         ) { Text(stringResource(R.string.test_connection)) }

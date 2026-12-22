@@ -5,9 +5,12 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
+import com.preludealarm.android.delivery.CueAnnouncer
 import com.preludealarm.android.delivery.CueSender
+import com.preludealarm.android.delivery.cueNames
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.mqtt.Announcement
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.Ringing
 import com.preludealarm.android.ringing.ringing
@@ -28,9 +31,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
 import java.io.File
 
 class PreludeApp : Application() {
@@ -64,6 +69,8 @@ class PreludeApp : Application() {
 
     val cueSender by lazy { CueSender(this) }
 
+    val cueAnnouncer by lazy { CueAnnouncer(this, store("announced.json", Announcement.serializer().nullable) { null }) }
+
     val updater by lazy {
         Updater(
             context = this,
@@ -90,6 +97,7 @@ class PreludeApp : Application() {
         scope.launch { scheduler.reconcile() }
         scope.launch { timers.reconcile() }
         scope.launch { stopwatch.reconcile() }
+        scope.launch { scheduler.state.map { it.cueNames }.distinctUntilChanged().collect { cueAnnouncer.sync() } }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }

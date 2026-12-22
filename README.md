@@ -41,7 +41,7 @@ On first launch, allow what the alarm list asks for. Disabling battery optimizat
 
 ## Set up
 
-Each cue is published over MQTT to the topic `prelude/<device>/<cue name>`, and a Home Assistant automation triggered on that topic does the rest. The **?** button of the app's settings repeats these steps.
+Each cue is published over MQTT and shows up by itself in Home Assistant, as an event of the phone. An automation triggered on it does the rest. The **?** button of the app's settings repeats these steps.
 
 ### 1. Broker, in Home Assistant
 
@@ -54,7 +54,7 @@ Each cue is published over MQTT to the topic `prelude/<device>/<cue name>`, and 
 - **Address**: Home Assistant's address on your network, such as `homeassistant.local` or `192.168.1.10`.
 - **Port**: `1883`.
 - **Username** and **Password**: the user created above.
-- **Device name**: the `<device>` part of topics, set from the phone's name.
+- **Device name**: how the phone is called in Home Assistant and in MQTT topics. Changing it later means choosing the cues again in your automations.
 
 The connection is not encrypted. To send cues away from home, reach Home Assistant through a VPN such as Tailscale or WireGuard rather than opening port 1883 to the internet.
 
@@ -62,7 +62,20 @@ Then add a cue to an alarm, for instance `heating` 45 min before alarm time. **S
 
 ### 3. Automation, in Home Assistant
 
-In the cue editor, **Home Assistant automation** gives an automation to copy. In Home Assistant, create an automation, open **⋮ › Edit in YAML**, paste it and add its actions:
+The phone is listed in **Settings › Devices & services › MQTT**, with an event for each cue of its alarms. In a new automation:
+
+1. Add the trigger **Event received** and choose the cue as its target.
+2. Set **Event type** to `sent`. Tests have the type `test`: add it to try the actions for real.
+3. Add the actions.
+
+- Alarms with a cue of the same name share one event, so one automation serves them all.
+- A cue can rarely arrive twice: prefer actions that are harmless when repeated, like `turn_on` rather than `toggle`.
+- Cues are also sent away from home. For an action meant for home only, add a condition on the phone's presence.
+- A cue no alarm has any more disappears from Home Assistant, and comes back under the same name if you add it again.
+
+### Without the event
+
+To use the MQTT message itself, for instance to read the alarm's label or when Home Assistant has no **Event received** trigger, trigger on the topic `prelude/<device>/<cue name>`. **Home Assistant automation**, in the cue editor, gives an automation to copy: in Home Assistant, create an automation, open **⋮ › Edit in YAML**, paste it and add its actions.
 
 ```yaml
 alias: "Prelude: heating"
@@ -78,15 +91,13 @@ actions:
       entity_id: climate.living_room
 ```
 
-- The condition ignores tests: they show up in the automation's traces without running its actions. Remove the condition to try the actions for real.
-- Alarms with a cue of the same name publish on the same topic, so one automation serves them all.
-- A cue can rarely arrive twice: prefer actions that are harmless when repeated, like `turn_on` rather than `toggle`.
-- Cues are also sent away from home. For an action meant for home only, add a condition on the phone's presence.
+The condition ignores tests: they show up in the automation's traces without running its actions.
 
 The payload is available as `trigger.payload_json`:
 
 | Field | |
 | --- | --- |
+| `event_type` | `sent`, or `test` for a test |
 | `id` | Unique per sending, the same on a duplicate delivery |
 | `alarm` | Alarm label |
 | `cue` | Cue name |

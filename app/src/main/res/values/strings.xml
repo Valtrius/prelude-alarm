@@ -174,7 +174,7 @@
         <item>Create a Home Assistant user for this phone (Settings › People › Users, shown in advanced mode) and enter its username and password here.</item>
         <item>The address is Home Assistant\'s on your network, such as homeassistant.local, and the port is 1883.</item>
         <item>The connection is not encrypted: to send cues away from home, use a VPN such as Tailscale rather than opening port 1883 to the internet.</item>
-        <item>For each cue, the cue editor gives a Home Assistant automation to copy.</item>
+        <item>Each cue then shows up in Home Assistant as an event of this phone: in an automation, use the “Event received” trigger on it, with the event type sent.</item>
     </string-array>
     <string name="ha_automation">Home Assistant automation</string>
     <string name="ha_automation_steps">In Home Assistant, create an automation, open ⋮ › Edit in YAML, paste it, then add its actions.</string>
