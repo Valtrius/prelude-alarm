@@ -186,13 +186,19 @@ class Planner(
         return now < alarmTime && now >= minOf(occurrenceStart(alarm, alarmTime), alarmTime - EARLY_DISMISSAL)
     }
 
-    /** Dismisses the next occurrence before it rings. Its alarm-time cues still to come keep their time. */
-    fun dismissEarly(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+    /**
+     * Dismisses the next occurrence before it rings. Its alarm-time cues still to come keep their time,
+     * and the cues named in [cancelledCues] are not sent.
+     */
+    fun dismissEarly(state: SchedulerState, alarmId: Long, now: Long, cancelledCues: Set<String> = emptySet()): SchedulerState {
         if (!canDismissEarly(state, alarmId, now)) return state
         val alarm = state.alarm(alarmId) ?: return state
         val occurrence = state.occurrence(alarmId) ?: return state
         val jobs = if (occurrence.cuesEnabled) dismissalJobs(alarm, occurrence.alarmTime, now) else emptyList()
-        val dismissed = state.copy(occurrences = state.occurrences - occurrence, jobs = state.jobs + jobs)
+        val dismissed = state.copy(
+            occurrences = state.occurrences - occurrence,
+            jobs = (state.jobs + jobs).filterNot { it.alarmId == alarmId && it.occurrenceAlarmTime == occurrence.alarmTime && it.cueName in cancelledCues },
+        )
         // An alarm that rings once is turned off instead, and turning it on again must plan the same occurrence.
         return planFollowing(dismissed, alarm.copy(dismissedEarly = occurrence.alarmTime.takeIf { alarm.repeats }), occurrence, now)
     }

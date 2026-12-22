@@ -128,6 +128,16 @@ class PlannerTest {
     }
 
     @Test
+    fun `cues cancelled with an early dismissal are not sent, except for the following occurrences`() {
+        val dismissed = planner.dismissEarly(saved(now = at(20, 22)), 1, at(21, 7, 10), cancelledCues = setOf("lights", "coffee"))
+        assertEquals(listOf("heating"), dismissed.jobs.filter { it.occurrenceAlarmTime == at(21, 7, 30) }.map { it.cueName })
+        assertEquals(setOf("heating", "lights"), dismissed.jobs.filter { it.occurrenceAlarmTime == at(22, 7, 30) }.map { it.cueName }.toSet())
+
+        val edited = planner.save(dismissed, dismissed.alarm(1)!!.copy(label = "Office"), at(21, 7, 15))
+        assertEquals(1, edited.jobs.count { it.occurrenceAlarmTime == at(21, 7, 30) })
+    }
+
+    @Test
     fun `an occurrence scheduled after its occurrence start sends no cue when dismissed early`() {
         val dismissed = planner.dismissEarly(saved(now = at(21, 7, 10)), 1, at(21, 7, 15))
         assertTrue(dismissed.jobs.none { it.occurrenceAlarmTime == at(21, 7, 30) })

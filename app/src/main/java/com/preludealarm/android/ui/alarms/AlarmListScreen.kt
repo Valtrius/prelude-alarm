@@ -160,9 +160,9 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             next = planner.dismissEarly(state, id, now).occurrence(id)?.date,
             now = now,
             onDismiss = { dismissing = null },
-            onConfirm = {
+            onConfirm = { cancelledCues ->
                 dismissing = null
-                scope.launch { app.scheduler.dismissEarly(id) }
+                scope.launch { app.scheduler.dismissEarly(id, cancelledCues) }
             },
         )
     }
