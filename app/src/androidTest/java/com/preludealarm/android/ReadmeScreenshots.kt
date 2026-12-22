@@ -1,17 +1,17 @@
 package com.preludealarm.android
 
 import android.app.Activity
+import android.os.Bundle
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
-import androidx.core.os.bundleOf
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -179,7 +179,7 @@ class ReadmeScreenshots {
         compose.waitForIdle()
         Thread.sleep(SETTLE_MILLIS)
         val taken = File(app.filesDir, TAKEN_FILE).apply { delete() }
-        instrumentation.sendStatus(0, bundleOf("screenshot" to name))
+        instrumentation.sendStatus(0, Bundle().apply { putString("screenshot", name) })
         val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
         while (!taken.exists()) {
             check(System.currentTimeMillis() < deadline) { "No screenshot of $name: run scripts/screenshots.sh" }

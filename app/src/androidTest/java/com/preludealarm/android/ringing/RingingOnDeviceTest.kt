@@ -1,0 +1,183 @@
+package com.preludealarm.android.ringing
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.net.Uri
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.preludealarm.android.PreludeApp
+import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.notify.Notifications
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** Rings for real, from AlarmManager to the sound. The clock is moved forward rather than waited for. */
+@RunWith(AndroidJUnit4::class)
+class RingingOnDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val app = instrumentation.targetContext.applicationContext as PreludeApp
+    private val notifications = app.getSystemService(NotificationManager::class.java)
+    private val audio = app.getSystemService(AudioManager::class.java)
+
+    private var bootedAt = 0L
+    private var automaticTime = 0
+
+    @Before
+    fun setUp() {
+        check(device.executeShellCommand("getprop ro.boot.qemu").trim() == "1") { "Changes the clock and erases the alarms: emulators only" }
+        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        automaticTime = Settings.Global.getInt(app.contentResolver, Settings.Global.AUTO_TIME, 0)
+        setAutomaticTime(0)
+        bootedAt = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        clear()
+    }
+
+    @After
+    fun tearDown() {
+        clear()
+        setClock(bootedAt + SystemClock.elapsedRealtime())
+        setAutomaticTime(automaticTime)
+        device.wakeUp()
+    }
+
+    @Test
+    fun alarmWakesThePhoneAndRingsAgainAfterItsSnooze() {
+        device.sleep()
+        val alarmTime = saveAlarm()
+
+        moveClockCloseTo(alarmTime)
+        awaitSound(playing = true)
+        await("the screen to turn on") { app.getSystemService(PowerManager::class.java).isInteractive }
+        press(RingingAction.SNOOZE)
+        awaitSound(playing = false)
+
+        device.sleep()
+        val snoozeEnd = checkNotNull(app.scheduler.state.value.nextRingAt)
+        moveClockCloseTo(snoozeEnd)
+        awaitSound(playing = true)
+        press(RingingAction.DISMISS)
+        awaitSilence()
+    }
+
+    @Test
+    fun alarmIsSnoozedThenDismissedFromItsNotifications() {
+        device.wakeUp()
+        moveClockCloseTo(saveAlarm())
+        awaitSound(playing = true)
+
+        pressInNotification(RingingAction.SNOOZE)
+        awaitSilence()
+        pressInNotification(RingingAction.DISMISS)
+        await("the alarm to be over") { app.scheduler.state.value.nextRingAt == null }
+    }
+
+    @Test
+    fun timerRingsUntilStopped() {
+        device.sleep()
+        runBlocking { app.timers.start(2_000, "Tea") }
+
+        await("the timer to ring") { app.timers.state.value.ringing != null }
+        press(RingingAction.STOP)
+        awaitSilence()
+    }
+
+    /** An alarm with a sound of its own, since a new emulator may not have chosen its default one yet. */
+    private fun saveAlarm(): Long {
+        val time = LocalDateTime.now().plusMinutes(2).withSecond(0).withNano(0)
+        val sound = Uri.fromFile(File(app.cacheDir, "alarm.wav").apply { writeBytes(silentWav()) })
+        runBlocking {
+            app.scheduler.save(Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2))
+        }
+        return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+
+    /** Stops short of [time], for AlarmManager to be what makes the phone ring. */
+    private fun moveClockCloseTo(time: Long) {
+        await("the system to know the alarm") {
+            app.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime == time
+        }
+        setClock(time - 5_000)
+    }
+
+    private fun setClock(time: Long) {
+        device.executeShellCommand("cmd alarm set-time $time")
+        await("the clock to change") { System.currentTimeMillis() in time..time + TIMEOUT }
+    }
+
+    private fun setAutomaticTime(value: Int) {
+        device.executeShellCommand("settings put global ${Settings.Global.AUTO_TIME} $value")
+    }
+
+    private fun press(action: RingingAction) {
+        val button = device.wait(Until.findObject(By.pkg(app.packageName).textStartsWith(app.getString(action.label))), TIMEOUT)
+        if (button == null) {
+            val screen = ByteArrayOutputStream().also(device::dumpWindowHierarchy)
+            throw AssertionError("No $action on the screen, which shows: $screen")
+        }
+        button.click()
+    }
+
+    private fun pressInNotification(action: RingingAction) {
+        val name = app.getString(action.label)
+        fun find() = notifications.activeNotifications.flatMap { it.notification.actions.orEmpty().asList() }.firstOrNull { it.title.startsWith(name) }
+        await("a notification to offer $action") { find() != null }
+        checkNotNull(find()).actionIntent.send()
+    }
+
+    private fun awaitSound(playing: Boolean) = await(if (playing) "the alarm sound" else "the alarm sound to stop") {
+        audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM } == playing
+    }
+
+    private fun awaitSilence() {
+        awaitSound(playing = false)
+        await("the ringing notification to go") { notifications.activeNotifications.none { it.id == Notifications.ID_RINGING } }
+        assertTrue("The ringing screen is still there", device.wait(Until.gone(By.pkg(app.packageName)), TIMEOUT))
+    }
+
+    /** One second in 8-bit mono, which makes 128 the silence. */
+    private fun silentWav(): ByteArray {
+        val rate = 8_000
+        return ByteBuffer.allocate(44 + rate).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".encodeToByteArray()).putInt(36 + rate).put("WAVE".encodeToByteArray())
+            .put("fmt ".encodeToByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate).putShort(1).putShort(8)
+            .put("data".encodeToByteArray()).putInt(rate).put(ByteArray(rate) { 128.toByte() })
+            .array()
+    }
+
+    private fun await(what: String, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + TIMEOUT
+        while (!condition()) {
+            check(SystemClock.elapsedRealtime() < deadline) { "Waited in vain for $what" }
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun clear() = runBlocking {
+        app.scheduler.delete(app.scheduler.state.value.alarms.map { it.id })
+        app.timers.state.value.timers.forEach { app.timers.remove(it.id) }
+    }
+
+    private companion object {
+        const val TIMEOUT = 30_000L
+    }
+}
