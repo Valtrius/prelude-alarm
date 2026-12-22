@@ -279,15 +279,15 @@ class Planner(
     }
 
     /** An alarm that rings under another one can still be dismissed with it, so it is only missed once that one stops. */
-    fun ringTimedOut(state: SchedulerState, alarmId: Long, ringingSince: Long, now: Long): Transition {
-        val ring = state.ringing?.takeIf { it.alarmId == alarmId && it.at == ringingSince } ?: return Transition(state)
-        val missed = state.rings.filter { it == ring || it.state == RingState.RINGING && hasRungLongEnough(state, it, now) }
+    private fun endRinging(state: SchedulerState, now: Long): Transition {
+        if (state.ringing?.let { hasRungLongEnough(state, it, now) } != true) return Transition(state)
+        val missed = state.rings.filter { it.state == RingState.RINGING && hasRungLongEnough(state, it, now) }
         val events = missed.map { SchedulerEvent.Missed(it.alarmId, state.alarm(it.alarmId)?.label.orEmpty()) }
         return Transition(state.copy(rings = state.rings - missed.toSet()), events)
     }
 
     private fun hasRungLongEnough(state: SchedulerState, ring: Ring, now: Long): Boolean =
-        state.alarm(ring.alarmId).let { it == null || now - ring.at >= it.ringLength }
+        state.alarm(ring.alarmId).let { it == null || now + TOLERANCE - ring.at >= it.ringLength }
 
     /** Catches up with everything that came since the last change: alarm times, snooze ends, time zone and clock changes. */
     fun reconcile(state: SchedulerState, now: Long): Transition {
@@ -296,11 +296,9 @@ class Planner(
             val withoutItsCues = current.copy(jobs = current.jobs.filterNot { it.alarmId == occurrence.alarmId && it.occurrenceAlarmTime == occurrence.alarmTime })
             replan(withoutItsCues, occurrence.alarmId, now)
         }
-        var transition = Transition(planned.copy(resumeOn = planned.pausedUntil(localDate(now))))
+        val rings = planned.rings.map { if (it.state == RingState.RINGING && now < it.at - CLOCK_CORRECTION) it.copy(at = now) else it }
         // Before anything else rings, which would keep it from being missed.
-        planned.ringing?.takeIf { hasRungLongEnough(planned, it, now) }?.let { ring ->
-            transition = transition.then { ringTimedOut(it, ring.alarmId, ring.at, now) }
-        }
+        var transition = endRinging(planned.copy(rings = rings, resumeOn = planned.pausedUntil(localDate(now))), now)
         planned.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
             transition = transition.then { tick(it, occurrence.alarmId, now) }
         }
@@ -376,7 +374,7 @@ class Planner(
         /** AlarmManager may deliver slightly early; within this margin an alarm time counts as come. */
         const val TOLERANCE = 2_000L
 
-        /** The clock being set back by less is a synchronization, which must not ring an alarm again. */
+        /** The clock being set back by less is a synchronization, which must neither ring an alarm again nor start its sound over. */
         const val CLOCK_CORRECTION = MINUTE
 
         fun retryDelay(attempts: Int): Long = minOf(15_000L shl (attempts - 1).coerceIn(0, 2), 60_000L)

@@ -74,7 +74,6 @@ class Scheduler(
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
     suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =
         change { state, now -> Transition(dismissEarly(state, alarmId, now, cancelledCues)) to Unit }
-    suspend fun ringTimedOut(alarmId: Long, ringingSince: Long) = change { state, now -> ringTimedOut(state, alarmId, ringingSince, now) to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
 
     suspend fun claimDue(): List<CueJob> = change { state, now -> claimDue(state, now) }

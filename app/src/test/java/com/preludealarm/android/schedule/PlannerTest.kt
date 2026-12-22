@@ -180,7 +180,7 @@ class PlannerTest {
     @Test
     fun `an occurrence that rings out is missed and sends no dismissal cue`() {
         val ringing = planner.reconcile(saved(now = at(20, 22)), at(21, 7, 30))
-        val timedOut = planner.ringTimedOut(ringing.state, 1, at(21, 7, 30), at(21, 7, 40))
+        val timedOut = planner.reconcile(ringing.state, at(21, 7, 40))
         assertNull(timedOut.state.ring(1))
         assertEquals(listOf(SchedulerEvent.Missed(1, "Work")), timedOut.events)
         assertTrue(timedOut.state.jobs.none { it.cueName == "coffee" })
@@ -360,6 +360,15 @@ class PlannerTest {
         val ringing = planner.reconcile(saved(work.copy(fadeInSeconds = 300, ringMinutes = 1), at(20, 22)), at(21, 7, 30)).state
         assertEquals(1L, planner.reconcile(ringing, at(21, 7, 35)).state.ringing!!.alarmId)
         assertNull(planner.reconcile(ringing, at(21, 7, 36)).state.ringing)
+    }
+
+    @Test
+    fun `setting the clock back while an alarm rings does not make it ring for longer`() {
+        val ringing = planner.reconcile(saved(now = at(20, 22)), at(21, 7, 30)).state
+        assertEquals(ringing.rings, planner.reconcile(ringing, at(21, 7, 30) - 30_000).state.rings)
+        val setBack = planner.reconcile(ringing, at(21, 6)).state
+        assertEquals(1L, setBack.ringing!!.alarmId)
+        assertNull(planner.reconcile(setBack, at(21, 6, 10)).state.ringing)
     }
 
     @Test
