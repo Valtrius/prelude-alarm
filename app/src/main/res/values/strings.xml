@@ -26,6 +26,18 @@
     <string name="status_paused">Resumes: %s</string>
     <string name="alarm_turned_off">Alarm turned off</string>
     <string name="only_next">Only the next one</string>
+    <string name="select">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="delete_selected_title">
+        <item quantity="one">Delete %d alarm?</item>
+        <item quantity="other">Delete %d alarms?</item>
+    </plurals>
     <string name="pause_all">Pause every alarm</string>
     <string name="pause_until_title">Pause until</string>
     <string name="pause_confirm">Pause</string>

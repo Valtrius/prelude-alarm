@@ -54,7 +54,8 @@ class Scheduler(
         Transition(next) to id
     }
 
-    suspend fun setEnabled(alarmId: Long, enabled: Boolean) = change { state, now -> Transition(setEnabled(state, alarmId, enabled, now)) to Unit }
+    suspend fun setEnabled(alarmIds: Collection<Long>, enabled: Boolean) =
+        change { state, now -> Transition(alarmIds.fold(state) { current, id -> setEnabled(current, id, enabled, now) }) to Unit }
 
     suspend fun pause(alarmId: Long, resumeOn: LocalDate) = change { state, now -> Transition(pause(state, alarmId, resumeOn, now)) to Unit }
 
@@ -67,7 +68,7 @@ class Scheduler(
 
     suspend fun replaceAll(imported: List<Alarm>, exportedAt: Long) = change { state, now -> Transition(replaceAll(state, imported, exportedAt, now)) to Unit }
 
-    suspend fun delete(alarmId: Long) = change { state, _ -> Transition(delete(state, alarmId)) to Unit }
+    suspend fun delete(alarmIds: Collection<Long>) = change { state, _ -> Transition(alarmIds.fold(state, ::delete)) to Unit }
     suspend fun snooze(alarmId: Long) = change { state, now -> Transition(snooze(state, alarmId, now)) to Unit }
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
     suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =

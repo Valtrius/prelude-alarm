@@ -99,7 +99,7 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
         if (leaving) return
         leaving = true
         viewModelScope.launch {
-            if (!isNew) scheduler.delete(original.id)
+            if (!isNew) scheduler.delete(listOf(original.id))
             onDeleted()
         }
     }
