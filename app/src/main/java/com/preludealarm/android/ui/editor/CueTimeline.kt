@@ -62,9 +62,9 @@ import java.time.LocalTime
 
 private val CardMargin = 4.dp
 
-/** The cues of an alarm around the moment it rings, in the order they are sent, with what happens then. */
+/** The cues of an alarm around the moment it rings, in the order they are sent, with what happens then, shown at first if [ringingOpen]. */
 @Composable
-fun CueTimeline(alarm: Alarm, onCue: (Cue) -> Unit, onAdd: () -> Unit, update: ((Alarm) -> Alarm) -> Unit) {
+fun CueTimeline(alarm: Alarm, ringingOpen: Boolean, onCue: (Cue) -> Unit, onAdd: () -> Unit, update: ((Alarm) -> Alarm) -> Unit) {
     val context = LocalContext.current
     val (atDismissal, timed) = alarm.cuesInOrder().partition { it.anchor == Anchor.DISMISSAL }
     val (before, after) = timed.partition { it.offsetMinutes < 0 }
@@ -78,6 +78,7 @@ fun CueTimeline(alarm: Alarm, onCue: (Cue) -> Unit, onAdd: () -> Unit, update: (
         }
         RingingStep(
             alarm = alarm,
+            initiallyOpen = ringingOpen,
             time = format(alarm.time),
             gutter = gutter,
             above = if (before.isEmpty()) null else Link.SOLID,
@@ -127,6 +128,7 @@ private fun CueRow(alarm: Alarm, cue: Cue, time: String?, gutter: Dp, above: Lin
 @Composable
 private fun RingingStep(
     alarm: Alarm,
+    initiallyOpen: Boolean,
     time: String,
     gutter: Dp,
     above: Link?,
@@ -134,7 +136,7 @@ private fun RingingStep(
     update: ((Alarm) -> Alarm) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
     val opening by animateFloatAsState(if (open) 1f else 0f)
     var headerHeight by remember { mutableFloatStateOf(0f) }
     val container = if (alarm.silent) colors.surfaceContainerHigh else colors.secondaryContainer
