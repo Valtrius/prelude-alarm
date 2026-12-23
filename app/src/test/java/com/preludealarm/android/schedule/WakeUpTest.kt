@@ -54,6 +54,17 @@ class WakeUpTest {
     }
 
     @Test
+    fun `wakes up to ask whether the user is up, and from the dismissal on to ring again`() {
+        val ringing = planner.reconcile(saved(alarm.copy(wakeUpCheckMinutes = 5)), alarmTime).state
+        val waiting = planner.dismiss(ringing, 1, alarmTime)
+        val ring = WakeUp(AlarmReceiver.ACTION_CHECK_END, 1, at(21, 7, 37), rings = true)
+        val next = occurrence(at(22, 7, 30))
+        assertEquals(listOf(next, WakeUp(AlarmReceiver.ACTION_CHECK, 1, at(21, 7, 35), rings = false), ring), waiting.wakeUps)
+        assertEquals(listOf(next, ring), planner.reconcile(waiting, at(21, 7, 35)).state.wakeUps)
+        assertEquals(listOf(next), planner.confirmUp(waiting).state.wakeUps)
+    }
+
+    @Test
     fun `wakes up once for the first cue to send or to retry`() {
         fun delivery(at: Long) = WakeUp(AlarmReceiver.ACTION_DELIVER, 0, at, rings = false)
         val state = saved(alarm.copy(cues = listOf(Cue(1, "heating", Anchor.ALARM_TIME, -30), Cue(2, "lights", Anchor.ALARM_TIME, 5))))

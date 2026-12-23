@@ -36,6 +36,6 @@ data class Backup(
         }
 
         private fun Alarm.isUsable() = hour in 0..23 && minute in 0..59 && days.all { it in 1..7 } &&
-            snoozeMinutes > 0 && ringMinutes > 0 && fadeInSeconds >= 0 && isValid()
+            snoozeMinutes > 0 && ringMinutes > 0 && fadeInSeconds >= 0 && wakeUpCheckMinutes >= 0 && isValid()
     }
 }

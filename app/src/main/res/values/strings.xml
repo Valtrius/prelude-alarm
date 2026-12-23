@@ -17,12 +17,14 @@
 
     <string name="alarms">Alarms</string>
     <string name="rings_in">Rings in %s</string>
-    <string name="publish_log">Publish log</string>
+    <string name="publish_log">Activity log</string>
     <string name="settings">Settings</string>
     <string name="new_alarm">New alarm</string>
     <string name="silent">Silent</string>
     <string name="status_ringing">Ringing</string>
     <string name="status_snoozed">Snoozed until %s</string>
+    <string name="wake_up_check_at">Wake-up check at %s</string>
+    <string name="rings_again_at">Rings again at %s</string>
     <string name="status_paused">Resumes: %s</string>
     <string name="alarm_turned_off">Alarm turned off</string>
     <string name="only_next">Only the next one</string>
@@ -51,7 +53,7 @@
         <item quantity="one">%1$s, then %2$d more cue</item>
         <item quantity="other">%1$s, then %2$d more cues</item>
     </plurals>
-    <string name="dismiss_early">I\'m up</string>
+    <string name="im_up">I\'m up</string>
     <string name="dismiss_early_title">Dismiss the %s alarm?</string>
 
     <string name="setup_notifications">Notifications</string>
@@ -117,6 +119,7 @@
     <string name="alarm_rings">The alarm rings</string>
     <string name="summary_fade_in">Fade in %s</string>
     <string name="summary_snooze">Snooze %s</string>
+    <string name="summary_wake_up_check">Wake-up check %s</string>
     <string name="add_cue">Add a cue</string>
     <string name="dismissal_needs_ringing">Dismissal cues need a ringing alarm</string>
     <string name="not_sent">Not sent: %s</string>
@@ -131,6 +134,8 @@
     <string name="snooze_length">Snooze</string>
     <string name="minutes_unit">min</string>
     <string name="ring_for">Ring for</string>
+    <string name="wake_up_check">Wake-up check</string>
+    <string name="wake_up_check_supporting">After dismissal, rings again if you are not up</string>
     <string name="cue_at_alarm_time">At alarm time</string>
     <string name="cue_before_alarm_time">%s before alarm time</string>
     <string name="cue_after_alarm_time">%s after alarm time</string>
@@ -246,14 +251,18 @@
     <string name="update_error_download">The download failed.</string>
     <string name="update_error_install">Android refused the installation.</string>
 
-    <string name="log_empty">Nothing published yet</string>
+    <string name="log_empty">Nothing yet</string>
     <string name="outcome_published">Published</string>
     <string name="outcome_dropped">Dropped</string>
+    <string name="outcome_up">Up</string>
+    <string name="outcome_not_up">No answer</string>
     <string name="outcome_test">Test</string>
 
     <string name="alarm">Alarm</string>
     <string name="snooze">Snooze</string>
     <string name="dismiss">Dismiss</string>
+
+    <string name="are_you_up">Are you up?</string>
 
     <string name="channel_ringing">Ringing alarms</string>
     <string name="channel_snoozed">Snoozed alarms</string>

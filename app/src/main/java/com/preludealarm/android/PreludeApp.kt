@@ -46,7 +46,7 @@ class PreludeApp : Application() {
     val publishLog by lazy { store("log.json", ListSerializer(LogEntry.serializer())) { emptyList() } }
 
     val scheduler by lazy {
-        Scheduler(this, store("scheduler.json", SchedulerState.serializer()) { SchedulerState() })
+        Scheduler(this, store("scheduler.json", SchedulerState.serializer()) { SchedulerState() }, publishLog)
     }
 
     val timers by lazy {

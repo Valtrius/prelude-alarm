@@ -26,9 +26,10 @@ class AlarmReceiver : BroadcastReceiver() {
         context.app.scope.launch {
             try {
                 when (intent.action) {
-                    ACTION_TICK, ACTION_SNOOZE_END, ACTION_RING_END -> scheduler.reconcile()
+                    ACTION_TICK, ACTION_SNOOZE_END, ACTION_RING_END, ACTION_CHECK, ACTION_CHECK_END -> scheduler.reconcile()
                     ACTION_SNOOZE -> scheduler.snooze(alarmId)
                     ACTION_DISMISS -> scheduler.dismiss(alarmId)
+                    ACTION_UP -> scheduler.confirmUp()
                 }
             } finally {
                 pending.finish()
@@ -40,9 +41,12 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_TICK = "com.preludealarm.android.TICK"
         const val ACTION_SNOOZE_END = "com.preludealarm.android.SNOOZE_END"
         const val ACTION_RING_END = "com.preludealarm.android.RING_END"
+        const val ACTION_CHECK = "com.preludealarm.android.CHECK"
+        const val ACTION_CHECK_END = "com.preludealarm.android.CHECK_END"
         const val ACTION_DELIVER = "com.preludealarm.android.DELIVER"
         const val ACTION_SNOOZE = "com.preludealarm.android.SNOOZE"
         const val ACTION_DISMISS = "com.preludealarm.android.DISMISS"
+        const val ACTION_UP = "com.preludealarm.android.UP"
 
         /** One distinct PendingIntent per action and alarm, so each can be replaced or cancelled alone. */
         fun intent(context: Context, action: String, alarmId: Long): PendingIntent = PendingIntent.getBroadcast(

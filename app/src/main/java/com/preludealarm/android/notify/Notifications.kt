@@ -36,6 +36,7 @@ import com.preludealarm.android.update.SkipReceiver
 object Notifications {
     private const val CHANNEL_RINGING = "ringing"
     private const val CHANNEL_SNOOZED = "snoozed"
+    private const val CHANNEL_WAKE_UP_CHECK = "wake_up_check"
     private const val CHANNEL_TIMERS = "timers"
     private const val CHANNEL_STOPWATCH = "stopwatch"
     private const val CHANNEL_DELIVERY = "delivery"
@@ -47,6 +48,7 @@ object Notifications {
     private const val ID_UPDATE = 3
     private const val ID_STOPWATCH = 4
     private const val ID_UNSAVED = 5
+    private const val ID_WAKE_UP_CHECK = 6
     private const val SNOOZED_BASE = 10_000
     private const val MISSED_BASE = 20_000
     private const val TIMER_BASE = 30_000
@@ -59,6 +61,7 @@ object Notifications {
                 enableVibration(false)
             },
             NotificationChannel(CHANNEL_SNOOZED, context.getString(R.string.channel_snoozed), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_WAKE_UP_CHECK, context.getString(R.string.wake_up_check), NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
             NotificationChannel(CHANNEL_TIMERS, context.getString(R.string.channel_timers), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_STOPWATCH, context.getString(R.string.stopwatch), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_DELIVERY, context.getString(R.string.channel_delivery), NotificationManager.IMPORTANCE_MIN),
@@ -127,6 +130,32 @@ object Notifications {
                 .build()
             manager.notify(SNOOZED_BASE + ring.alarmId.toInt(), notification)
         }
+    }
+
+    /** Asks whether the user is up once it is time to, and removes the question once it is over. */
+    fun syncWakeUpCheck(context: Context, state: SchedulerState) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val check = state.wakeUpCheck?.takeIf { it.asked }
+        if (check == null) {
+            manager.cancel(ID_WAKE_UP_CHECK)
+            return
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_WAKE_UP_CHECK)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.are_you_up))
+            .setContentText(context.getString(R.string.rings_again_at, formatTime(context, check.ringsAt)))
+            // Lets it through Do Not Disturb like the alarm that follows.
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setWhen(check.ringsAt)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setContentIntent(openApp(context))
+            .addAction(0, context.getString(R.string.im_up), AlarmReceiver.intent(context, AlarmReceiver.ACTION_UP, check.alarmId))
+            .build()
+        manager.notify(ID_WAKE_UP_CHECK, notification)
     }
 
     /** Shows one notification per running or paused timer and removes the others. */

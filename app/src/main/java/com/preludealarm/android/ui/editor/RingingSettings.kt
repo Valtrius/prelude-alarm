@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
         SoundItem(alarm, update)
         SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), stringResource(R.string.after_fade_in), alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
         LengthItems(alarm, update)
+        WakeUpCheckItem(alarm, update)
     }
     SwitchItem(Icons.Outlined.NotificationsOff, stringResource(R.string.silent), stringResource(R.string.silent_supporting), alarm.silent) { silent -> update { it.copy(silent = silent) } }
 }
@@ -146,6 +148,27 @@ private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
                 unit = minutes,
                 supporting = stringResource(R.string.after_fade_in),
                 onChange = { length -> update { it.copy(ringMinutes = length) } },
+            ),
+        ),
+    )
+}
+
+@Composable
+private fun WakeUpCheckItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
+    val context = LocalContext.current
+    val off = stringResource(R.string.off)
+    // On its own, since it has more options than the lengths, which may still fit as chips when it does not.
+    ChoiceItems(
+        listOf(
+            Choice(
+                icon = Icons.Outlined.WbSunny,
+                title = stringResource(R.string.wake_up_check),
+                value = alarm.wakeUpCheckMinutes,
+                presets = listOf(0, 1, 5, 10, 15, 20, 30),
+                format = { if (it == 0) off else formatDuration(context, it) },
+                unit = stringResource(R.string.minutes_unit),
+                supporting = stringResource(R.string.wake_up_check_supporting),
+                onChange = { delay -> update { it.copy(wakeUpCheckMinutes = delay) } },
             ),
         ),
     )

@@ -15,12 +15,14 @@
 
     <string name="alarms">Alarmes</string>
     <string name="rings_in">Sonne dans %s</string>
-    <string name="publish_log">Journal des envois</string>
+    <string name="publish_log">Journal d\'activité</string>
     <string name="settings">Réglages</string>
     <string name="new_alarm">Nouvelle alarme</string>
     <string name="silent">Silencieuse</string>
     <string name="status_ringing">Sonne</string>
     <string name="status_snoozed">Sonne de nouveau à %s</string>
+    <string name="wake_up_check_at">Vérification du réveil à %s</string>
+    <string name="rings_again_at">Sonne de nouveau à %s</string>
     <string name="status_paused">Reprise : %s</string>
     <string name="alarm_turned_off">Alarme désactivée</string>
     <string name="only_next">Seulement la prochaine</string>
@@ -52,7 +54,7 @@
         <item quantity="many">%1$s, puis %2$d autres signaux</item>
         <item quantity="other">%1$s, puis %2$d autres signaux</item>
     </plurals>
-    <string name="dismiss_early">Je suis debout</string>
+    <string name="im_up">Je suis debout</string>
     <string name="dismiss_early_title">Arrêter l\'alarme de %s ?</string>
 
     <string name="setup_notifications">Notifications</string>
@@ -118,6 +120,7 @@
     <string name="alarm_rings">L\'alarme sonne</string>
     <string name="summary_fade_in">Montée %s</string>
     <string name="summary_snooze">Répétition %s</string>
+    <string name="summary_wake_up_check">Vérification du réveil %s</string>
     <string name="add_cue">Ajouter un signal</string>
     <string name="dismissal_needs_ringing">Les signaux à l\'arrêt nécessitent une alarme qui sonne</string>
     <string name="not_sent">Non envoyé : %s</string>
@@ -132,6 +135,8 @@
     <string name="snooze_length">Répétition</string>
     <string name="minutes_unit">min</string>
     <string name="ring_for">Durée de sonnerie</string>
+    <string name="wake_up_check">Vérification du réveil</string>
+    <string name="wake_up_check_supporting">Après l\'arrêt, sonne de nouveau si vous n\'êtes pas debout</string>
     <string name="cue_at_alarm_time">À l\'heure de l\'alarme</string>
     <string name="cue_before_alarm_time">%s avant l\'heure de l\'alarme</string>
     <string name="cue_after_alarm_time">%s après l\'heure de l\'alarme</string>
@@ -247,14 +252,18 @@
     <string name="update_error_download">Le téléchargement a échoué.</string>
     <string name="update_error_install">Android a refusé l\'installation.</string>
 
-    <string name="log_empty">Aucun envoi pour l\'instant</string>
+    <string name="log_empty">Rien pour l\'instant</string>
     <string name="outcome_published">Publié</string>
     <string name="outcome_dropped">Abandonné</string>
+    <string name="outcome_up">Debout</string>
+    <string name="outcome_not_up">Sans réponse</string>
     <string name="outcome_test">Test</string>
 
     <string name="alarm">Alarme</string>
     <string name="snooze">Répéter</string>
     <string name="dismiss">Arrêter</string>
+
+    <string name="are_you_up">Êtes-vous debout ?</string>
 
     <string name="channel_ringing">Alarmes qui sonnent</string>
     <string name="channel_snoozed">Alarmes répétées</string>

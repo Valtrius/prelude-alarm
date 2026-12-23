@@ -4,10 +4,20 @@ import com.preludealarm.android.delivery.SendFailure
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class LogEntry(val at: Long, val topic: String, val outcome: Outcome, val failure: SendFailure? = null)
+data class LogEntry(
+    val at: Long,
+    /** The label of the alarm for a wake-up check. */
+    val topic: String,
+    val outcome: Outcome,
+    val failure: SendFailure? = null,
+)
 
 @Serializable
-enum class Outcome { PUBLISHED, DROPPED, TEST }
+enum class Outcome {
+    PUBLISHED, DROPPED, TEST, UP, NOT_UP;
+
+    val isWakeUpCheck: Boolean get() = this == UP || this == NOT_UP
+}
 
 const val LOG_SIZE = 200
 

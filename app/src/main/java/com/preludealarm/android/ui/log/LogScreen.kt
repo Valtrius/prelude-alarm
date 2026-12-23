@@ -31,7 +31,9 @@ import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.ui.formatDateTime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.WbSunny
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,6 +59,8 @@ fun LogScreen(onBack: () -> Unit) {
                 val (icon, label, color) = when (entry.outcome) {
                     Outcome.PUBLISHED -> Triple(Icons.Outlined.CheckCircle, stringResource(R.string.outcome_published), MaterialTheme.colorScheme.primary)
                     Outcome.DROPPED -> Triple(Icons.Outlined.ErrorOutline, stringResource(R.string.outcome_dropped), MaterialTheme.colorScheme.error)
+                    Outcome.UP -> Triple(Icons.Outlined.WbSunny, stringResource(R.string.outcome_up), MaterialTheme.colorScheme.primary)
+                    Outcome.NOT_UP -> Triple(Icons.Outlined.NotificationsActive, stringResource(R.string.outcome_not_up), MaterialTheme.colorScheme.error)
                     Outcome.TEST -> Triple(Icons.Outlined.Science, stringResource(R.string.outcome_test), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ListItem(
@@ -70,7 +74,7 @@ fun LogScreen(onBack: () -> Unit) {
                     trailingContent = { Text(label, style = MaterialTheme.typography.labelLarge, color = color) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
-                    Text(entry.topic)
+                    Text(if (entry.outcome.isWakeUpCheck) listOf(stringResource(R.string.wake_up_check), entry.topic).filter { it.isNotBlank() }.joinToString(" · ") else entry.topic)
                 }
             }
         }
