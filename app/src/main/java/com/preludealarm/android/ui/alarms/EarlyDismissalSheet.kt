@@ -82,7 +82,7 @@ fun EarlyDismissalSheet(alarm: Alarm, occurrence: Occurrence, next: LocalDate?, 
             steps.forEachIndexed { index, step ->
                 StepRow(
                     step = step,
-                    cancelled = step is DismissedStep.Ringing || step is DismissedStep.CueSent && !step.past && step.name in cancelledCues,
+                    cancelled = step is DismissedStep.Ringing || step is DismissedStep.EarlyRing && !step.past || step is DismissedStep.CueSent && !step.past && step.name in cancelledCues,
                     onToggle = { name, sent -> cancelledCues = if (sent) cancelledCues - name else cancelledCues + name },
                     gutter = gutter,
                     above = if (index == 0) null else Link.SOLID,
@@ -104,7 +104,7 @@ fun EarlyDismissalSheet(alarm: Alarm, occurrence: Occurrence, next: LocalDate?, 
 @Composable
 private fun StepRow(step: DismissedStep, cancelled: Boolean, onToggle: (String, Boolean) -> Unit, gutter: Dp, above: Link?, below: Link?) {
     val colors = MaterialTheme.colorScheme
-    val past = step is DismissedStep.CueSent && step.past
+    val past = step is DismissedStep.CueSent && step.past || step is DismissedStep.EarlyRing && step.past
     val cancellable = (step as? DismissedStep.CueSent)?.takeUnless { it.past }
     val color = when {
         step is DismissedStep.Dismissal -> colors.primary
@@ -116,7 +116,11 @@ private fun StepRow(step: DismissedStep, cancelled: Boolean, onToggle: (String, 
     val mark = StepMark(
         color = if (cancelled) colors.outline else colors.primary,
         fill = if (past || step is DismissedStep.Dismissal) colors.primary else BottomSheetDefaults.ContainerColor,
-        radius = if (step is DismissedStep.CueSent) 5.dp else 9.dp,
+        radius = when (step) {
+            is DismissedStep.CueSent -> 5.dp
+            is DismissedStep.EarlyRing -> 7.dp
+            else -> 9.dp
+        },
     )
     TimelineRow(
         time = formatTime(LocalContext.current, step.at),
@@ -129,6 +133,7 @@ private fun StepRow(step: DismissedStep, cancelled: Boolean, onToggle: (String, 
     ) {
         val text = when (step) {
             is DismissedStep.Dismissal -> stringResource(R.string.dismissal)
+            is DismissedStep.EarlyRing -> stringResource(R.string.early_ring)
             is DismissedStep.Ringing -> stringResource(R.string.alarm_rings)
             is DismissedStep.CueSent -> step.name
         }

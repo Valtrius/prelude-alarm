@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
@@ -107,6 +108,7 @@ class ReadmeScreenshots {
                     Cue(2, "lights", Anchor.ALARM_TIME, 0),
                     Cue(3, "coffee", Anchor.DISMISSAL, 0),
                 ),
+                earlyRings = listOf(EarlyRing(1, minutesBefore = 20), EarlyRing(2, minutesBefore = 10)),
             ),
         )
         app.scheduler.save(Alarm(id = 0, hour = 7, minute = 15, label = "Gym", days = setOf(2, 4), enabled = false))

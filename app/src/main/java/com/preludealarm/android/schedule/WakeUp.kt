@@ -16,9 +16,12 @@ data class WakeUp(
 val SchedulerState.wakeUps: List<WakeUp>
     get() = buildList {
         occurrences.forEach { add(WakeUp(AlarmReceiver.ACTION_TICK, it.alarmId, it.alarmTime, rings = alarm(it.alarmId)?.silent != true)) }
+        occurrences.forEach { occurrence ->
+            earlyRingsLeft(occurrence.alarmId).firstOrNull()?.let { (_, at) -> add(WakeUp(AlarmReceiver.ACTION_EARLY_RING, occurrence.alarmId, at, rings = true)) }
+        }
         rings.filter { it.state == RingState.SNOOZED }.forEach { add(WakeUp(AlarmReceiver.ACTION_SNOOZE_END, it.alarmId, it.at, rings = true)) }
         ringing?.let { ring ->
-            alarm(ring.alarmId)?.let { add(WakeUp(AlarmReceiver.ACTION_RING_END, it.id, ring.at + it.ringLength, rings = false)) }
+            ringingOptions(ring)?.let { add(WakeUp(AlarmReceiver.ACTION_RING_END, ring.alarmId, ring.at + it.ringLength, rings = false)) }
         }
         wakeUpCheck?.let { check ->
             if (!check.asked) {

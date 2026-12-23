@@ -76,7 +76,7 @@ object Notifications {
     /** Without [ringing], stands in for a service that starts after the ringing stopped. */
     fun ringing(context: Context, ringing: Ringing?): Notification {
         val title = when (ringing) {
-            is Ringing.OfAlarm -> formatTime(context, ringing.alarm.hour, ringing.alarm.minute)
+            is Ringing.OfAlarm -> formatTime(context, ringing.time.hour, ringing.time.minute)
             is Ringing.OfTimer -> context.getString(R.string.timer_finished)
             null -> context.getString(R.string.alarm)
         }

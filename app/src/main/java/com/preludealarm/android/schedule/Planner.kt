@@ -6,6 +6,7 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.CueJob
+import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
@@ -187,9 +188,15 @@ class Planner(
 
     /**
      * Recomputes the next occurrence of an alarm. Cues of occurrences whose alarm time has passed or that were
-     * dismissed early stay, since only the next occurrence is affected.
+     * dismissed early stay, since only the next occurrence is affected. An early ring stops with the occurrence it announces.
      */
     fun replan(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        val planned = replanOccurrence(state, alarmId, now)
+        val alarmTime = planned.occurrence(alarmId)?.alarmTime
+        return planned.copy(rings = planned.rings.filterNot { it.alarmId == alarmId && it.isEarly && (it.alarmTime != alarmTime || planned.ringingOptions(it) == null) })
+    }
+
+    private fun replanOccurrence(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
         val dismissedEarly = state.alarm(alarmId)?.dismissedEarly
         val cleared = state.copy(
             occurrences = state.occurrences.filterNot { it.alarmId == alarmId },
@@ -206,9 +213,9 @@ class Planner(
         val alarm = state.alarm(alarmId)
             ?: return Transition(state.copy(occurrences = state.occurrences - occurrence))
 
-        var transition = Transition(state.copy(occurrences = state.occurrences - occurrence))
+        var transition = Transition(state.copy(occurrences = state.occurrences - occurrence).withoutEarlyRingOf(alarmId))
         if (!alarm.silent) {
-            transition = if (now - occurrence.alarmTime < alarm.ringLength) {
+            transition = if (now - occurrence.alarmTime < alarm.ringingOptions.ringLength) {
                 Transition(startRinging(transition.state, Ring(alarmId, occurrence.alarmTime, occurrence.cuesEnabled, RingState.RINGING, now)))
             } else {
                 Transition(transition.state, transition.missed + Missed(alarmId, alarm.label))
@@ -217,6 +224,17 @@ class Planner(
 
         return transition.then { Transition(planFollowing(it, alarm.copy(dismissedEarly = null), occurrence, now)) }
     }
+
+    /** Rings for the last early ring that came, which replaces any earlier one. Nothing is missed without it, since the alarm is still to ring. */
+    private fun ringEarly(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
+        val occurrence = state.occurrence(alarmId) ?: return state
+        val (ring, at) = state.earlyRingsLeft(alarmId).lastOrNull { (_, at) -> at <= now + TOLERANCE } ?: return state
+        val rung = state.copy(occurrences = state.occurrences.map { if (it == occurrence) it.copy(earlyRingsAfter = maxOf(now, at)) else it })
+        if (now - at >= ring.options.ringLength) return rung.withoutEarlyRingOf(alarmId)
+        return startRinging(rung, Ring(alarmId, occurrence.alarmTime, cuesEnabled = false, RingState.RINGING, now, earlyRingId = ring.id))
+    }
+
+    private fun SchedulerState.withoutEarlyRingOf(alarmId: Long) = copy(rings = rings.filterNot { it.alarmId == alarmId && it.isEarly })
 
     /** Plans the occurrence after [ended], or turns off an alarm that rings once. */
     private fun planFollowing(state: SchedulerState, alarm: Alarm, ended: Occurrence, now: Long): SchedulerState {
@@ -227,24 +245,29 @@ class Planner(
         return if (date == null) withAlarm else withAlarm.withOccurrence(updated, occurrence(updated, date, now))
     }
 
-    /** Snoozes an alarm that rings, and those that ring with it for as long. */
+    /** Snoozes an alarm that rings, and those that ring with it for as long, or until the ring that replaces an early one. */
     fun snooze(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
         val ring = state.ring(alarmId)?.takeIf { it.state == RingState.RINGING } ?: return state
-        val alarm = state.alarm(alarmId) ?: return state.copy(rings = state.rings - ring)
-        val until = now + alarm.snoozeMinutes * MINUTE
-        return state.copy(rings = state.rings.map { if (it.state == RingState.RINGING) it.copy(state = RingState.SNOOZED, at = until) else it })
+        val options = state.ringingOptions(ring) ?: return state.copy(rings = state.rings - ring)
+        val until = now + options.snoozeMinutes * MINUTE
+        fun end(ring: Ring) = if (ring.isEarly) minOf(until, state.ringsAt(ring.alarmId) ?: until) else until
+        return state.copy(rings = state.rings.map { if (it.state == RingState.RINGING) it.copy(state = RingState.SNOOZED, at = end(it)) else it })
     }
 
     private fun endSnooze(state: SchedulerState, alarmId: Long, now: Long): Transition {
         val ring = state.ring(alarmId)?.takeIf { it.state == RingState.SNOOZED && it.at <= now + TOLERANCE } ?: return Transition(state)
-        val alarm = state.alarm(alarmId) ?: return Transition(state.copy(rings = state.rings - ring))
         val others = state.copy(rings = state.rings - ring)
-        return if (now - ring.at < alarm.ringLength) {
+        val options = state.ringingOptions(ring) ?: return Transition(others)
+        return if (now - ring.at < options.ringLength) {
             Transition(startRinging(others, ring.copy(state = RingState.RINGING, at = now)))
         } else {
-            Transition(others, listOf(Missed(alarmId, alarm.label)))
+            Transition(others, listOfNotNull(missed(state, ring)))
         }
     }
+
+    /** An early ring that nobody stopped is not missed, since the alarm is still to ring. */
+    private fun missed(state: SchedulerState, ring: Ring): Missed? =
+        if (ring.isEarly) null else Missed(ring.alarmId, state.alarm(ring.alarmId)?.label.orEmpty())
 
     /** Dismisses an alarm that is snoozed, or that rings and then those that ring with it. */
     fun dismiss(state: SchedulerState, alarmId: Long, now: Long): SchedulerState {
@@ -256,7 +279,7 @@ class Planner(
     }
 
     private fun wakeUpCheck(state: SchedulerState, dismissed: Ring, now: Long): WakeUpCheck? {
-        val alarm = state.alarm(dismissed.alarmId)?.takeIf { it.wakeUpCheckMinutes > 0 } ?: return null
+        val alarm = state.alarm(dismissed.alarmId)?.takeIf { it.wakeUpCheckMinutes > 0 && !dismissed.isEarly } ?: return null
         val askAt = now + alarm.wakeUpCheckMinutes * MINUTE
         return WakeUpCheck(alarm.id, dismissed.alarmTime, askAt, askAt + ANSWER_TIME, since = dismissed.since)
     }
@@ -282,7 +305,7 @@ class Planner(
         return when {
             // Edited to ring again meanwhile, which is a new occurrence with its own cues.
             state.ring(alarm.id) != null -> Transition(ended, checked = checked)
-            now - check.ringsAt < alarm.ringLength ->
+            now - check.ringsAt < alarm.ringingOptions.ringLength ->
                 Transition(startRinging(ended, Ring(alarm.id, check.alarmTime, cuesEnabled = false, RingState.RINGING, now)), checked = checked)
             else -> Transition(ended, listOf(Missed(alarm.id, alarm.label)), checked)
         }
@@ -298,7 +321,7 @@ class Planner(
     }
 
     /**
-     * Dismisses the next occurrence before it rings. Its alarm-time cues still to come keep their time,
+     * Dismisses the next occurrence before its alarm time, with its early rings. Its alarm-time cues still to come keep their time,
      * and the cues named in [cancelledCues] are not sent.
      */
     fun dismissEarly(state: SchedulerState, alarmId: Long, now: Long, cancelledCues: Set<String> = emptySet()): SchedulerState {
@@ -309,7 +332,7 @@ class Planner(
         val dismissed = state.copy(
             occurrences = state.occurrences - occurrence,
             jobs = (state.jobs + jobs).filterNot { it.alarmId == alarmId && it.occurrenceAlarmTime == occurrence.alarmTime && it.cueName in cancelledCues },
-        )
+        ).withoutEarlyRingOf(alarmId)
         // An alarm that rings once is turned off instead, and turning it on again must plan the same occurrence.
         return planFollowing(dismissed, alarm.copy(dismissedEarly = occurrence.alarmTime.takeIf { alarm.repeats }), occurrence, now)
     }
@@ -326,12 +349,11 @@ class Planner(
     private fun endRinging(state: SchedulerState, now: Long): Transition {
         if (state.ringing?.let { hasRungLongEnough(state, it, now) } != true) return Transition(state)
         val missed = state.rings.filter { it.state == RingState.RINGING && hasRungLongEnough(state, it, now) }
-        val events = missed.map { Missed(it.alarmId, state.alarm(it.alarmId)?.label.orEmpty()) }
-        return Transition(state.copy(rings = state.rings - missed.toSet()), events)
+        return Transition(state.copy(rings = state.rings - missed.toSet()), missed.mapNotNull { missed(state, it) })
     }
 
     private fun hasRungLongEnough(state: SchedulerState, ring: Ring, now: Long): Boolean =
-        state.alarm(ring.alarmId).let { it == null || now + TOLERANCE - ring.at >= it.ringLength }
+        state.ringingOptions(ring).let { it == null || now + TOLERANCE - ring.at >= it.ringLength }
 
     /** Catches up with everything that came since the last change: alarm times, snooze ends, time zone and clock changes. */
     fun reconcile(state: SchedulerState, now: Long): Transition {
@@ -341,10 +363,18 @@ class Planner(
             replan(withoutItsCues, occurrence.alarmId, now)
         }
         val rings = planned.rings.map { if (it.state == RingState.RINGING && now < it.at - CLOCK_CORRECTION) it.copy(at = now, since = minOf(it.since, now)) else it }
+        val occurrences = planned.occurrences.map {
+            val setBack = now < it.earlyRingsAfter - CLOCK_CORRECTION && planned.alarm(it.alarmId)?.earlyRings?.isNotEmpty() == true
+            if (setBack) it.copy(earlyRingsAfter = now) else it
+        }
         // Before anything else rings, which would keep it from being missed.
-        var transition = endRinging(planned.copy(rings = rings, resumeOn = planned.pausedUntil(localDate(now))), now)
+        var transition = endRinging(planned.copy(occurrences = occurrences, rings = rings, resumeOn = planned.pausedUntil(localDate(now))), now)
         planned.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
             transition = transition.then { tick(it, occurrence.alarmId, now) }
+        }
+        // Those of the occurrences just planned are still to come.
+        occurrences.filter { it.alarmTime > now + TOLERANCE }.forEach { occurrence ->
+            transition = transition.then { Transition(ringEarly(it, occurrence.alarmId, now)) }
         }
         transition.state.rings.forEach { ring -> transition = transition.then { endSnooze(it, ring.alarmId, now) } }
         return transition.then { followWakeUpCheck(it, now) }
@@ -413,7 +443,7 @@ class Planner(
         const val CLAIM_LEASE = 2 * MINUTE
 
         /** How long before its alarm time an occurrence can be dismissed, unless its first cue is sent earlier. */
-        const val EARLY_DISMISSAL = 2 * 60 * MINUTE
+        const val EARLY_DISMISSAL = EarlyRing.MAX_MINUTES * MINUTE
 
         /** How long the user has to confirm that they are up. */
         const val ANSWER_TIME = 2 * MINUTE

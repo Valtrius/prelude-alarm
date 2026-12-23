@@ -10,26 +10,38 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,9 +53,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.EarlyRing
+import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.ui.formatDuration
 import com.preludealarm.android.ui.formatSeconds
 
@@ -51,16 +66,100 @@ import com.preludealarm.android.ui.formatSeconds
 @Composable
 fun RingingSettings(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
     if (!alarm.silent) {
-        SoundItem(alarm, update)
-        SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), stringResource(R.string.after_fade_in), alarm.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
-        LengthItems(alarm, update)
+        RingingOptionItems(alarm.ringingOptions) { change -> update { it.with(change(it.ringingOptions)) } }
         WakeUpCheckItem(alarm, update)
     }
     SwitchItem(Icons.Outlined.NotificationsOff, stringResource(R.string.silent), stringResource(R.string.silent_supporting), alarm.silent) { silent -> update { it.copy(silent = silent) } }
 }
 
+/** When an early ring of an alarm rings, and how. */
 @Composable
-private fun SoundItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
+fun EarlyRingSettings(ring: EarlyRing, taken: Set<Int>, update: ((EarlyRing) -> EarlyRing) -> Unit, onDelete: () -> Unit) {
+    MinutesBeforeItem(ring.minutesBefore, taken) { minutes -> update { it.copy(minutesBefore = minutes) } }
+    RingingOptionItems(ring.options) { change -> update { it.copy(options = change(it.options)) } }
+    ListItem(
+        leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onDelete),
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = MaterialTheme.colorScheme.error,
+            leadingIconColor = MaterialTheme.colorScheme.error,
+        ),
+    ) {
+        Text(stringResource(R.string.delete))
+    }
+}
+
+@Composable
+private fun RingingOptionItems(options: RingingOptions, update: ((RingingOptions) -> RingingOptions) -> Unit) {
+    SoundItem(options, update)
+    SwitchItem(Icons.Outlined.Vibration, stringResource(R.string.vibrate), stringResource(R.string.after_fade_in), options.vibrate) { vibrate -> update { it.copy(vibrate = vibrate) } }
+    LengthItems(options, update)
+}
+
+private val MinutesBeforePresets = listOf(5, 10, 15, 20, 30, 45, 60)
+
+/** Leaves out the minutes [taken] by other early rings. */
+@Composable
+private fun MinutesBeforeItem(minutes: Int, taken: Set<Int>, onChange: (Int) -> Unit) {
+    val context = LocalContext.current
+    var entering by rememberSaveable { mutableStateOf(false) }
+    val custom = minutes !in MinutesBeforePresets
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipsHeader(Icons.Outlined.Schedule, stringResource(R.string.before_alarm))
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (MinutesBeforePresets + null).chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { preset ->
+                        ChoiceChip(
+                            label = if (preset != null) formatDuration(context, preset) else if (custom) formatDuration(context, minutes) else stringResource(R.string.offset_other),
+                            selected = if (preset == null) custom else preset == minutes,
+                            enabled = preset !in taken,
+                            onClick = { if (preset == null) entering = true else onChange(preset) },
+                            container = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (entering) {
+        MinutesBeforeDialog(minutes, taken, onDismiss = { entering = false }, onConfirm = { entering = false; onChange(it) })
+    }
+}
+
+@Composable
+private fun MinutesBeforeDialog(minutes: Int, taken: Set<Int>, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(minutes.toString()) }
+    val entered = text.toIntOrNull()
+    val error = when {
+        text.isEmpty() -> null
+        entered in taken -> stringResource(R.string.early_ring_taken)
+        entered !in 1..EarlyRing.MAX_MINUTES -> stringResource(R.string.early_ring_range, EarlyRing.MAX_MINUTES)
+        else -> null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.before_alarm)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(R.string.minutes)) },
+                isError = error != null,
+                supportingText = { Text(error.orEmpty()) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        },
+        confirmButton = { TextButton(enabled = entered != null && error == null, onClick = { entered?.let(onConfirm) }) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun SoundItem(options: RingingOptions, update: ((RingingOptions) -> RingingOptions) -> Unit) {
     val context = LocalContext.current
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -81,7 +180,7 @@ private fun SoundItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
 
     Box {
         ListItem(
-            supportingContent = { Text(alarm.soundTitle ?: stringResource(R.string.default_alarm_sound)) },
+            supportingContent = { Text(options.soundTitle ?: stringResource(R.string.default_alarm_sound)) },
             leadingContent = { Icon(Icons.Outlined.MusicNote, contentDescription = null) },
             modifier = Modifier.clickable { soundMenu = true },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -102,7 +201,7 @@ private fun SoundItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
                             .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
                             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
                             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, alarm.soundUri?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, options.soundUri?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
                     )
                 })
                 DropdownMenuItem(text = { Text(stringResource(R.string.audio_file)) }, leadingIcon = { Icon(Icons.Outlined.AudioFile, contentDescription = null) }, onClick = {
@@ -115,7 +214,7 @@ private fun SoundItem(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
 }
 
 @Composable
-private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
+private fun LengthItems(options: RingingOptions, update: ((RingingOptions) -> RingingOptions) -> Unit) {
     val context = LocalContext.current
     val off = stringResource(R.string.off)
     val minutes = stringResource(R.string.minutes_unit)
@@ -125,7 +224,7 @@ private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
             Choice(
                 icon = Icons.AutoMirrored.Outlined.VolumeUp,
                 title = stringResource(R.string.fade_in),
-                value = alarm.fadeInSeconds,
+                value = options.fadeInSeconds,
                 presets = listOf(0, 10, 30, 60, 120, 300),
                 format = { if (it == 0) off else formatSeconds(context, it) },
                 onChange = { seconds -> update { it.copy(fadeInSeconds = seconds) } },
@@ -133,7 +232,7 @@ private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
             Choice(
                 icon = Icons.Outlined.Snooze,
                 title = stringResource(R.string.snooze_length),
-                value = alarm.snoozeMinutes,
+                value = options.snoozeMinutes,
                 presets = minutePresets,
                 format = { formatDuration(context, it) },
                 unit = minutes,
@@ -142,7 +241,7 @@ private fun LengthItems(alarm: Alarm, update: ((Alarm) -> Alarm) -> Unit) {
             Choice(
                 icon = Icons.Outlined.Timelapse,
                 title = stringResource(R.string.ring_for),
-                value = alarm.ringMinutes,
+                value = options.ringMinutes,
                 presets = minutePresets,
                 format = { formatDuration(context, it) },
                 unit = minutes,

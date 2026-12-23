@@ -18,6 +18,10 @@ _Avoid_: Instance, ring
 **Skipped occurrence**:
 An occurrence the user paused ahead of time; it neither rings nor sends cues.
 
+**Early ring**:
+A ringing at an offset before the alarm time of an occurrence, with its own ringing options. Stopping it is not a dismissal: what follows still rings, no cue is sent and no wake-up check begins. Once the occurrence is dismissed, skipped or turned off, its early rings are too.
+_Avoid_: Secondary alarm, pre-alarm
+
 **Missed occurrence**:
 An occurrence that ended without being dismissed, because it stopped ringing on its own or its time passed while the phone was off.
 

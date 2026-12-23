@@ -3,6 +3,7 @@ package com.preludealarm.android.ui.alarms
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.schedule.Planner.Companion.MINUTE
 import com.preludealarm.android.ui.alarms.DismissedStep.CueSent
@@ -41,6 +42,15 @@ class EarlyDismissalStepsTest {
                 CueSent("lights", alarmTime),
             ),
             earlyDismissalSteps(alarm, occurrence(cuesEnabled = true), now),
+        )
+    }
+
+    @Test
+    fun `shows the early rings that rang since the alarm was set, and those prevented`() {
+        val early = alarm.copy(cues = emptyList(), earlyRings = listOf(EarlyRing(1, 10), EarlyRing(2, 30), EarlyRing(3, 50)))
+        assertEquals(
+            listOf(DismissedStep.EarlyRing(70 * MINUTE, past = true), Dismissal(now), DismissedStep.EarlyRing(90 * MINUTE), Ringing(alarmTime)),
+            earlyDismissalSteps(early, occurrence(cuesEnabled = true).copy(plannedAt = 60 * MINUTE), now),
         )
     }
 

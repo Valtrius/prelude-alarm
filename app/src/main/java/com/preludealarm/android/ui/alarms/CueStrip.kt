@@ -16,16 +16,18 @@ import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.cuesInOrder
 
 /**
- * Where cues stand on a line from 0 to 1. The alarm keeps the same place in every card: cues sent before it
- * are spread to scale, and the others follow at a regular pace since a dismissal has no known time.
+ * Where cues and early rings stand on a line from 0 to 1. The alarm keeps the same place in every card: what comes before it
+ * is spread to scale, and the others follow at a regular pace since a dismissal has no known time.
  */
 class CueStripLayout(alarm: Alarm) {
     private val cues = alarm.cuesInOrder()
     private val timed = cues.filter { it.anchor == Anchor.ALARM_TIME }
-    private val earliest = timed.minOfOrNull { it.offsetMinutes } ?: 0
+    private val earliest = maxOf(-(timed.minOfOrNull { it.offsetMinutes } ?: 0), alarm.activeEarlyRings.firstOrNull()?.minutesBefore ?: 0)
 
-    val before: List<Float> = timed.filter { it.offsetMinutes < 0 }
-        .map { (ALARM * (1 - it.offsetMinutes.toFloat() / earliest)).coerceAtMost(ALARM - MIN_GAP) }
+    private fun before(minutes: Int) = (ALARM * (1 - minutes.toFloat() / earliest)).coerceAtMost(ALARM - MIN_GAP)
+
+    val before: List<Float> = timed.filter { it.offsetMinutes < 0 }.map { before(-it.offsetMinutes) }
+    val earlyRings: List<Float> = alarm.activeEarlyRings.map { before(it.minutesBefore) }
 
     private val following = cues.size - before.size
     private val pace = if (following == 0) 0f else minOf(MAX_PACE, (1 - ALARM) / following)
@@ -41,7 +43,7 @@ class CueStripLayout(alarm: Alarm) {
     }
 }
 
-/** The timeline of an alarm's cues in miniature. */
+/** The timeline of an alarm in miniature. */
 @Composable
 fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -55,13 +57,24 @@ fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifie
         val line = 2.dp.toPx()
         drawLine(colors.outlineVariant, point(0f), point(1f), 1.dp.toPx())
         val lastTimed = layout.after.lastOrNull() ?: CueStripLayout.ALARM
-        drawLine(accent.copy(alpha = 0.5f), point(layout.before.firstOrNull() ?: CueStripLayout.ALARM), point(lastTimed), line)
+        drawLine(accent.copy(alpha = 0.5f), point((layout.before + layout.earlyRings + CueStripLayout.ALARM).min()), point(lastTimed), line)
         layout.dismissal.lastOrNull()?.let {
             drawLine(colors.outline, point(lastTimed), point(it), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
         }
         (layout.before + layout.after + layout.dismissal).forEach {
             drawCircle(background, 4.dp.toPx(), point(it))
             drawCircle(accent, 3.dp.toPx(), point(it), style = Stroke(line))
+        }
+        layout.earlyRings.forEach {
+            if (it in layout.before) {
+                // A ring around a dot, for a cue sent as it rings.
+                drawCircle(background, 6.dp.toPx(), point(it))
+                drawCircle(accent, 5.dp.toPx(), point(it), style = Stroke(line))
+                drawCircle(accent, 2.dp.toPx(), point(it))
+            } else {
+                drawCircle(background, 4.5.dp.toPx(), point(it))
+                drawCircle(accent, 4.5.dp.toPx(), point(it))
+            }
         }
         drawCircle(alarmColor, 6.dp.toPx(), point(CueStripLayout.ALARM))
     }

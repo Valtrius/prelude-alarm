@@ -5,10 +5,13 @@ import androidx.annotation.StringRes
 import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Ring
+import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.model.earlyRingTime
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.ui.formatDuration
+import java.time.LocalTime
 
 /** What the phone rings for, and how. */
 sealed interface Ringing {
@@ -21,9 +24,15 @@ sealed interface Ringing {
     val actions: List<RingingAction>
 
     data class OfAlarm(val alarm: Alarm, val ring: Ring) : Ringing {
+        private val early = alarm.earlyRings.firstOrNull { it.id == ring.earlyRingId }
+        val options: RingingOptions get() = early?.options ?: alarm.ringingOptions
+
+        /** The time of day it was set for, before any snooze. */
+        val time: LocalTime get() = early?.let(alarm::earlyRingTime) ?: alarm.time
+
         override val id get() = Id(alarm.id, ring.at, timer = false)
         override val label get() = alarm.label
-        override val sound get() = Sound(alarm.soundUri, alarm.vibrate, alarm.fadeInSeconds)
+        override val sound get() = Sound(options.soundUri, options.vibrate, options.fadeInSeconds)
         override val actions get() = listOf(RingingAction.SNOOZE, RingingAction.DISMISS)
     }
 
@@ -37,7 +46,7 @@ sealed interface Ringing {
     /** The name of an action, with how long it lasts for a snooze. */
     fun name(action: RingingAction, context: Context): String {
         val name = context.getString(action.label)
-        return if (action == RingingAction.SNOOZE && this is OfAlarm) "$name · ${formatDuration(context, alarm.snoozeMinutes)}" else name
+        return if (action == RingingAction.SNOOZE && this is OfAlarm) "$name · ${formatDuration(context, options.snoozeMinutes)}" else name
     }
 
     data class Id(val of: Long, val since: Long, val timer: Boolean)

@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,15 +34,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.preludealarm.android.R
 import com.preludealarm.android.ui.alarms.AlarmListScreen
 import com.preludealarm.android.ui.stopwatch.StopwatchScreen
 import com.preludealarm.android.ui.timers.TimersScreen
 
-enum class HomeTab(@StringRes val title: Int, val icon: ImageVector) {
+enum class HomeTab(@StringRes val title: Int, val icon: ImageVector, @StringRes val shortTitle: Int = title) {
     ALARMS(R.string.alarms, Icons.Outlined.Alarm),
     TIMERS(R.string.timer, Icons.Outlined.HourglassEmpty),
-    STOPWATCH(R.string.stopwatch, Icons.Outlined.Timer),
+    STOPWATCH(R.string.stopwatch, Icons.Outlined.Timer, R.string.stopwatch_short),
 }
 
 @Composable
@@ -59,7 +62,7 @@ fun HomeScreen(tab: HomeTab, onTab: (HomeTab) -> Unit, onEditAlarm: (Long) -> Un
                             selected = it == tab,
                             onClick = { onTab(it) },
                             icon = { Icon(it.icon, contentDescription = null) },
-                            label = { Text(stringResource(it.title)) },
+                            label = { TabLabel(it) },
                         )
                     }
                 }
@@ -75,7 +78,7 @@ fun HomeScreen(tab: HomeTab, onTab: (HomeTab) -> Unit, onEditAlarm: (Long) -> Un
                             selected = it == tab,
                             onClick = { onTab(it) },
                             icon = { Icon(it.icon, contentDescription = null) },
-                            label = { Text(stringResource(it.title)) },
+                            label = { TabLabel(it) },
                         )
                     }
                     Spacer(Modifier.weight(1f))
@@ -92,6 +95,17 @@ fun HomeScreen(tab: HomeTab, onTab: (HomeTab) -> Unit, onEditAlarm: (Long) -> Un
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TabLabel(tab: HomeTab) {
+    val title = stringResource(tab.title)
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current
+    BoxWithConstraints {
+        val fits = measurer.measure(title, style, softWrap = false).size.width <= constraints.maxWidth
+        Text(if (fits) title else stringResource(tab.shortTitle), maxLines = 1)
     }
 }
 

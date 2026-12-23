@@ -54,6 +54,7 @@
         <item quantity="many">%1$s, puis %2$d autres signaux</item>
         <item quantity="other">%1$s, puis %2$d autres signaux</item>
     </plurals>
+    <string name="rings_from">dès %s</string>
     <string name="im_up">Je suis debout</string>
     <string name="dismiss_early_title">Arrêter l\'alarme de %s ?</string>
 
@@ -98,6 +99,7 @@
     <string name="timer_finished">Minuteur terminé</string>
 
     <string name="stopwatch">Chronomètre</string>
+    <string name="stopwatch_short">Chrono</string>
     <string name="lap">Tour</string>
     <string name="fastest_lap">Le plus rapide</string>
     <string name="slowest_lap">Le plus lent</string>
@@ -122,6 +124,11 @@
     <string name="summary_snooze">Répétition %s</string>
     <string name="summary_wake_up_check">Vérification du réveil %s</string>
     <string name="add_cue">Ajouter un signal</string>
+    <string name="early_ring">Pré-sonnerie</string>
+    <string name="add_early_ring">Ajouter une pré-sonnerie</string>
+    <string name="before_alarm">Avant l\'alarme</string>
+    <string name="early_ring_taken">Une autre pré-sonnerie est à cette heure</string>
+    <string name="early_ring_range">Entre 1 et %d min</string>
     <string name="dismissal_needs_ringing">Les signaux à l\'arrêt nécessitent une alarme qui sonne</string>
     <string name="not_sent">Non envoyé : %s</string>
     <string name="sound">Sonnerie</string>

@@ -31,7 +31,7 @@ class AlarmReceiver : BroadcastReceiver() {
         context.app.scope.launch {
             try {
                 when (intent.action) {
-                    ACTION_TICK, ACTION_SNOOZE_END, ACTION_RING_END, ACTION_CHECK, ACTION_CHECK_END -> scheduler.reconcile()
+                    ACTION_TICK, ACTION_EARLY_RING, ACTION_SNOOZE_END, ACTION_RING_END, ACTION_CHECK, ACTION_CHECK_END -> scheduler.reconcile()
                     ACTION_SNOOZE -> scheduler.snooze(alarmId)
                     ACTION_DISMISS -> scheduler.dismiss(alarmId)
                     ACTION_UP -> scheduler.confirmUp()
@@ -44,6 +44,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_TICK = "com.preludealarm.android.TICK"
+        const val ACTION_EARLY_RING = "com.preludealarm.android.EARLY_RING"
         const val ACTION_SNOOZE_END = "com.preludealarm.android.SNOOZE_END"
         const val ACTION_RING_END = "com.preludealarm.android.RING_END"
         const val ACTION_LISTEN = "com.preludealarm.android.LISTEN"

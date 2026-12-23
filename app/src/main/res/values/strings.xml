@@ -53,6 +53,7 @@
         <item quantity="one">%1$s, then %2$d more cue</item>
         <item quantity="other">%1$s, then %2$d more cues</item>
     </plurals>
+    <string name="rings_from">from %s</string>
     <string name="im_up">I\'m up</string>
     <string name="dismiss_early_title">Dismiss the %s alarm?</string>
 
@@ -97,6 +98,7 @@
     <string name="timer_finished">Timer finished</string>
 
     <string name="stopwatch">Stopwatch</string>
+    <string name="stopwatch_short">Stopwatch</string>
     <string name="lap">Lap</string>
     <string name="fastest_lap">Fastest</string>
     <string name="slowest_lap">Slowest</string>
@@ -121,6 +123,11 @@
     <string name="summary_snooze">Snooze %s</string>
     <string name="summary_wake_up_check">Wake-up check %s</string>
     <string name="add_cue">Add a cue</string>
+    <string name="early_ring">Early ring</string>
+    <string name="add_early_ring">Add an early ring</string>
+    <string name="before_alarm">Before the alarm</string>
+    <string name="early_ring_taken">Another early ring is at this time</string>
+    <string name="early_ring_range">Between 1 and %d min</string>
     <string name="dismissal_needs_ringing">Dismissal cues need a ringing alarm</string>
     <string name="not_sent">Not sent: %s</string>
     <string name="sound">Sound</string>
