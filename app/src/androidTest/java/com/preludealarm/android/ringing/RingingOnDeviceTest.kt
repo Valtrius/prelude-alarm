@@ -22,6 +22,7 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.mqtt.FakeBroker
+import com.preludealarm.android.mqtt.confirmationTopic
 import com.preludealarm.android.notify.Notifications
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -34,6 +35,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /** Rings and sends cues for real, from AlarmManager to the sound and the broker. The clock is moved forward rather than waited for. */
@@ -124,6 +126,25 @@ class RingingOnDeviceTest {
     }
 
     @Test
+    fun homeAssistantConfirmsThatTheUserIsUp() = withBroker { broker ->
+        device.sleep()
+        moveClockCloseTo(saveAlarm(wakeUpCheckMinutes = 5))
+        awaitSound(playing = true)
+        val topic = confirmationTopic("test")
+        broker.send(topic, OffsetDateTime.now().minusHours(1).toString())
+        press(RingingAction.DISMISS)
+        awaitSilence()
+
+        device.sleep()
+        setClock(checkNotNull(app.scheduler.state.value.wakeUpCheck).askAt - 20_000)
+        awaitNotificationAction(app.getString(R.string.im_up))
+        broker.send(topic, OffsetDateTime.now().toString())
+        await("the user to be up") { app.scheduler.state.value.wakeUpCheck == null }
+        await("the question and the listening to go") { notifications.activeNotifications.isEmpty() }
+        await("the check to be logged") { app.publishLog.state.value.first().outcome == Outcome.UP_IN_HOME_ASSISTANT }
+    }
+
+    @Test
     fun alarmStopsOnItsOwn() {
         device.wakeUp()
         moveClockCloseTo(saveAlarm())
@@ -137,28 +158,20 @@ class RingingOnDeviceTest {
     }
 
     @Test
-    fun cuesAreSentAtTheAlarmTimeAndAtTheDismissal() {
-        val settings = app.settings.state.value
-        FakeBroker().use { broker ->
-            fun awaitCue(name: String) = await("the cue $name") { broker.published.any { it.topic == "prelude/test/$name" } }
-            try {
-                runBlocking { app.settings.update { it.copy(host = broker.address.host, port = broker.address.port, device = "test") } }
-                device.sleep()
-                moveClockCloseTo(saveAlarm(listOf(Cue(1, "lights", Anchor.ALARM_TIME, 0), Cue(2, "coffee", Anchor.DISMISSAL, 0))))
-                awaitCue("lights")
-                awaitSound(playing = true)
-                press(RingingAction.DISMISS)
-                awaitCue("coffee")
-                await("the cues to be logged") {
-                    app.publishLog.state.value.take(2).map { it.topic to it.outcome } ==
-                        listOf("prelude/test/coffee" to Outcome.PUBLISHED, "prelude/test/lights" to Outcome.PUBLISHED)
-                }
-                await("the delivery to end") { notifications.activeNotifications.none { it.id == Notifications.ID_DELIVERY } }
-                awaitSilence()
-            } finally {
-                runBlocking { app.settings.update { settings } }
-            }
+    fun cuesAreSentAtTheAlarmTimeAndAtTheDismissal() = withBroker { broker ->
+        fun awaitCue(name: String) = await("the cue $name") { broker.published.any { it.topic == "prelude/test/$name" } }
+        device.sleep()
+        moveClockCloseTo(saveAlarm(listOf(Cue(1, "lights", Anchor.ALARM_TIME, 0), Cue(2, "coffee", Anchor.DISMISSAL, 0))))
+        awaitCue("lights")
+        awaitSound(playing = true)
+        press(RingingAction.DISMISS)
+        awaitCue("coffee")
+        await("the cues to be logged") {
+            app.publishLog.state.value.take(2).map { it.topic to it.outcome } ==
+                listOf("prelude/test/coffee" to Outcome.PUBLISHED, "prelude/test/lights" to Outcome.PUBLISHED)
         }
+        await("the delivery to end") { notifications.activeNotifications.none { it.id == Notifications.ID_DELIVERY } }
+        awaitSilence()
     }
 
     @Test
@@ -169,6 +182,18 @@ class RingingOnDeviceTest {
         await("the timer to ring") { app.timers.state.value.ringing != null }
         press(RingingAction.STOP)
         awaitSilence()
+    }
+
+    private fun withBroker(test: (FakeBroker) -> Unit) {
+        val settings = app.settings.state.value
+        FakeBroker().use { broker ->
+            try {
+                runBlocking { app.settings.update { it.copy(host = broker.address.host, port = broker.address.port, device = "test") } }
+                test(broker)
+            } finally {
+                runBlocking { app.settings.update { settings } }
+            }
+        }
     }
 
     /** An alarm with a sound of its own, since a new emulator may not have chosen its default one yet. */

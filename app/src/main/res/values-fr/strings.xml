@@ -201,6 +201,7 @@
         <item>L\'adresse est celle de Home Assistant sur votre réseau, par exemple homeassistant.local, et le port est 1883.</item>
         <item>La connexion n\'est pas chiffrée : pour envoyer des signaux hors de chez vous, passez par un VPN comme Tailscale plutôt que d\'ouvrir le port 1883 sur Internet.</item>
         <item>Chaque signal apparaît ensuite dans Home Assistant comme un événement de ce téléphone : dans une automatisation, choisissez-le avec le déclencheur « Un événement a été reçu » et le type d\'événement sent.</item>
+        <item>Une alarme avec vérification du réveil ajoute aussi un bouton « I\'m up » à ce téléphone : une automatisation peut appuyer dessus, par exemple quand il y a du mouvement dans la salle de bain.</item>
     </string-array>
     <string name="ha_automation">Automatisation Home Assistant</string>
     <string name="ha_automation_steps">Dans Home Assistant, créez une automatisation, ouvrez ⋮ › Modifier en YAML, collez-la, puis ajoutez ses actions.</string>
@@ -256,7 +257,9 @@
     <string name="outcome_published">Publié</string>
     <string name="outcome_dropped">Abandonné</string>
     <string name="outcome_up">Debout</string>
+    <string name="outcome_up_in_home_assistant">Debout (Home Assistant)</string>
     <string name="outcome_not_up">Sans réponse</string>
+    <string name="home_assistant_unheard">Home Assistant : %s</string>
     <string name="outcome_test">Test</string>
 
     <string name="alarm">Alarme</string>
@@ -271,6 +274,7 @@
     <string name="channel_delivery">Envoi des signaux</string>
     <string name="channel_problems">Alarmes manquées et autres problèmes</string>
     <string name="sending_cues">Envoi des signaux</string>
+    <string name="listening_to_home_assistant">En attente de Home Assistant</string>
     <string name="missed_alarm">Alarme manquée</string>
     <string name="changes_not_saved">Modifications non enregistrées</string>
     <string name="changes_not_saved_text">Le stockage est peut-être plein. Les dernières modifications seront perdues si le téléphone redémarre.</string>

@@ -1,6 +1,7 @@
 package com.preludealarm.android.schedule
 
 import com.preludealarm.android.delivery.SendFailure
+import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
@@ -314,13 +315,36 @@ class PlannerTest {
         val again = planner.reconcile(asked, at(21, 7, 43))
         assertEquals(RingState.RINGING, again.state.ring(1)!!.state)
         assertNull(again.state.wakeUpCheck)
-        assertEquals(listOf(CheckedWakeUp("Work", up = false)), again.checked)
+        assertEquals(listOf(CheckedWakeUp("Work", Outcome.NOT_UP)), again.checked)
 
         val dismissedAgain = planner.dismiss(again.state, 1, at(21, 7, 44))
         assertEquals(at(21, 7, 54), dismissedAgain.wakeUpCheck!!.askAt)
         val confirmed = planner.confirmUp(dismissedAgain)
-        assertEquals(listOf(CheckedWakeUp("Work", up = true)), confirmed.checked)
+        assertEquals(listOf(CheckedWakeUp("Work", Outcome.UP)), confirmed.checked)
         assertTrue(planner.reconcile(confirmed.state, at(21, 7, 56)).state.rings.isEmpty())
+    }
+
+    @Test
+    fun `Home Assistant confirms that the user is up from the moment the alarm began to ring`() {
+        val ringing = planner.reconcile(saved(checked, at(20, 22)), at(21, 7, 30)).state
+        val snoozed = planner.reconcile(planner.snooze(ringing, 1, at(21, 7, 31)), at(21, 7, 41)).state
+        val waiting = planner.dismiss(snoozed, 1, at(21, 7, 42))
+        assertEquals(waiting, planner.confirmUpFromHomeAssistant(waiting, at(21, 7, 29)).state)
+        val confirmed = planner.confirmUpFromHomeAssistant(waiting, at(21, 7, 30))
+        assertNull(confirmed.state.wakeUpCheck)
+        assertEquals(listOf(CheckedWakeUp("Work", Outcome.UP_IN_HOME_ASSISTANT)), confirmed.checked)
+
+        // Once it rang again, what came before no longer counts.
+        val again = planner.dismiss(planner.reconcile(waiting, at(21, 7, 54)).state, 1, at(21, 7, 55))
+        assertEquals(again, planner.confirmUpFromHomeAssistant(again, at(21, 7, 53)).state)
+        assertNull(planner.confirmUpFromHomeAssistant(again, at(21, 7, 54)).state.wakeUpCheck)
+    }
+
+    @Test
+    fun `Home Assistant neither stops a ringing nor a snooze`() {
+        val ringing = planner.reconcile(saved(checked, at(20, 22)), at(21, 7, 30)).state
+        val snoozed = planner.snooze(ringing, 1, at(21, 7, 31))
+        listOf(ringing, snoozed).forEach { assertEquals(Transition(it), planner.confirmUpFromHomeAssistant(it, at(21, 7, 32))) }
     }
 
     @Test

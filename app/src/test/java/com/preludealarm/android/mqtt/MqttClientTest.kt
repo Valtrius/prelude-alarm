@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.ServerSocket
 
-class MqttPublisherTest {
+class MqttClientTest {
     private var broker: FakeBroker? = null
 
     private fun broker(connectCode: Int = 0, ackCount: Int = Int.MAX_VALUE) = FakeBroker(connectCode, ackCount).also { broker = it }
@@ -21,7 +21,7 @@ class MqttPublisherTest {
     @Test
     fun `publishes with QoS 1, retained only when asked, then disconnects`() {
         val broker = broker()
-        val result = MqttPublisher().publish(
+        val result = MqttClient().publish(
             broker.address.copy(username = "prelude", password = "secret"),
             "client",
             listOf(MqttMessage("prelude/phone/coffee", "{}".toByteArray()), MqttMessage("prelude/phone/lights", "{}".toByteArray(), duplicate = true), MqttMessage("t", byteArrayOf(), retained = true)),
@@ -47,7 +47,7 @@ class MqttPublisherTest {
     @Test
     fun `only connects and disconnects without messages`() {
         val broker = broker()
-        val result = MqttPublisher().publish(broker.address, "client", emptyList())
+        val result = MqttClient().publish(broker.address, "client", emptyList())
         assertNull(result.error)
         Thread.sleep(100)
         val received = broker.received
@@ -57,7 +57,7 @@ class MqttPublisherTest {
     @Test
     fun `reports a refused connection`() {
         val broker = broker(connectCode = 4)
-        val result = MqttPublisher().publish(broker.address.copy(username = "u", password = "p"), "client", listOf(MqttMessage("t", byteArrayOf())))
+        val result = MqttClient().publish(broker.address.copy(username = "u", password = "p"), "client", listOf(MqttMessage("t", byteArrayOf())))
         assertEquals(0, result.acknowledged)
         assertEquals(4, (result.error as ConnectionRefused).code)
     }
@@ -66,7 +66,7 @@ class MqttPublisherTest {
     fun `counts the messages acknowledged before the connection dropped`() {
         val broker = broker(ackCount = 1)
         val messages = List(3) { MqttMessage("t/$it", byteArrayOf()) }
-        val result = MqttPublisher(timeoutMillis = 2_000).publish(broker.address, "client", messages)
+        val result = MqttClient(timeoutMillis = 2_000).publish(broker.address, "client", messages)
         assertEquals(1, result.acknowledged)
         assertTrue(result.error != null)
     }
@@ -74,7 +74,7 @@ class MqttPublisherTest {
     @Test
     fun `reports an unreachable broker`() {
         val port = ServerSocket(0).use { it.localPort }
-        val result = MqttPublisher(timeoutMillis = 1_000).publish(Broker("127.0.0.1", port, "", ""), "client", listOf(MqttMessage("t", byteArrayOf())))
+        val result = MqttClient(timeoutMillis = 1_000).publish(Broker("127.0.0.1", port, "", ""), "client", listOf(MqttMessage("t", byteArrayOf())))
         assertEquals(0, result.acknowledged)
         assertTrue(result.error != null)
     }

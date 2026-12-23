@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.preludealarm.android.R
 import com.preludealarm.android.model.CueJob
@@ -49,6 +50,7 @@ object Notifications {
     private const val ID_STOPWATCH = 4
     private const val ID_UNSAVED = 5
     private const val ID_WAKE_UP_CHECK = 6
+    const val ID_LISTENING = 7
     private const val SNOOZED_BASE = 10_000
     private const val MISSED_BASE = 20_000
     private const val TIMER_BASE = 30_000
@@ -105,9 +107,13 @@ object Notifications {
         RingingAction.STOP -> TimerReceiver.intent(context, TimerReceiver.ACTION_REMOVE, id)
     }
 
-    fun delivery(context: Context): Notification = NotificationCompat.Builder(context, CHANNEL_DELIVERY)
+    fun delivery(context: Context): Notification = background(context, R.string.sending_cues)
+
+    fun listening(context: Context): Notification = background(context, R.string.listening_to_home_assistant)
+
+    private fun background(context: Context, @StringRes title: Int): Notification = NotificationCompat.Builder(context, CHANNEL_DELIVERY)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(context.getString(R.string.sending_cues))
+        .setContentTitle(context.getString(title))
         .setPriority(NotificationCompat.PRIORITY_MIN)
         .setSilent(true)
         .build()

@@ -1,6 +1,7 @@
 package com.preludealarm.android.schedule
 
 import com.preludealarm.android.delivery.SendFailure
+import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
@@ -20,7 +21,7 @@ import java.util.UUID
 data class Missed(val alarmId: Long, val label: String)
 
 /** How the wake-up check of an alarm ended. */
-data class CheckedWakeUp(val label: String, val up: Boolean)
+data class CheckedWakeUp(val label: String, val outcome: Outcome, val failure: SendFailure? = null)
 
 /** The cues to publish now, and those whose retry window ended before. */
 data class ClaimedCues(val due: List<CueJob>, val expired: List<CueJob>)
@@ -257,12 +258,18 @@ class Planner(
     private fun wakeUpCheck(state: SchedulerState, dismissed: Ring, now: Long): WakeUpCheck? {
         val alarm = state.alarm(dismissed.alarmId)?.takeIf { it.wakeUpCheckMinutes > 0 } ?: return null
         val askAt = now + alarm.wakeUpCheckMinutes * MINUTE
-        return WakeUpCheck(alarm.id, dismissed.alarmTime, askAt, askAt + ANSWER_TIME)
+        return WakeUpCheck(alarm.id, dismissed.alarmTime, askAt, askAt + ANSWER_TIME, since = dismissed.since)
     }
 
-    fun confirmUp(state: SchedulerState): Transition {
+    fun confirmUp(state: SchedulerState): Transition = confirmUp(state, Outcome.UP)
+
+    /** The user was found to be up at [at] by Home Assistant, which only counts if the alarm had begun to ring. */
+    fun confirmUpFromHomeAssistant(state: SchedulerState, at: Long): Transition =
+        if (state.wakeUpCheck?.let { at >= it.since } == true) confirmUp(state, Outcome.UP_IN_HOME_ASSISTANT) else Transition(state)
+
+    private fun confirmUp(state: SchedulerState, outcome: Outcome): Transition {
         val check = state.wakeUpCheck ?: return Transition(state)
-        return Transition(state.copy(wakeUpCheck = null), checked = listOf(CheckedWakeUp(state.alarm(check.alarmId)?.label.orEmpty(), up = true)))
+        return Transition(state.copy(wakeUpCheck = null), checked = listOf(CheckedWakeUp(state.alarm(check.alarmId)?.label.orEmpty(), outcome)))
     }
 
     /** Asks whether the user is up once it is time to, then rings again if they did not answer. */
@@ -271,7 +278,7 @@ class Planner(
         if (check.ringsAt > now + TOLERANCE) return Transition(state.copy(wakeUpCheck = check.copy(asked = true)))
         val ended = state.copy(wakeUpCheck = null)
         val alarm = state.alarm(check.alarmId) ?: return Transition(ended)
-        val checked = listOf(CheckedWakeUp(alarm.label, up = false))
+        val checked = listOf(CheckedWakeUp(alarm.label, Outcome.NOT_UP, check.failure))
         return when {
             // Edited to ring again meanwhile, which is a new occurrence with its own cues.
             state.ring(alarm.id) != null -> Transition(ended, checked = checked)
@@ -333,7 +340,7 @@ class Planner(
             val withoutItsCues = current.copy(jobs = current.jobs.filterNot { it.alarmId == occurrence.alarmId && it.occurrenceAlarmTime == occurrence.alarmTime })
             replan(withoutItsCues, occurrence.alarmId, now)
         }
-        val rings = planned.rings.map { if (it.state == RingState.RINGING && now < it.at - CLOCK_CORRECTION) it.copy(at = now) else it }
+        val rings = planned.rings.map { if (it.state == RingState.RINGING && now < it.at - CLOCK_CORRECTION) it.copy(at = now, since = minOf(it.since, now)) else it }
         // Before anything else rings, which would keep it from being missed.
         var transition = endRinging(planned.copy(rings = rings, resumeOn = planned.pausedUntil(localDate(now))), now)
         planned.occurrences.filter { it.alarmTime <= now + TOLERANCE }.sortedBy { it.alarmTime }.forEach { occurrence ->
@@ -410,6 +417,9 @@ class Planner(
 
         /** How long the user has to confirm that they are up. */
         const val ANSWER_TIME = 2 * MINUTE
+
+        /** Leaves time to hear from Home Assistant that the user is up before asking them. */
+        const val LISTENING_AHEAD = 15_000L
 
         /** AlarmManager may deliver slightly early; within this margin an alarm time counts as come. */
         const val TOLERANCE = 2_000L

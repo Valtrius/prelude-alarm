@@ -81,6 +81,24 @@ The phone is listed in **Settings › Devices & services › MQTT**, with an eve
 - Cues are also sent away from home. For an action meant for home only, add a condition on the phone's presence.
 - A cue no alarm has any more disappears from Home Assistant, and comes back under the same name if you add it again.
 
+### Tell the phone that you are up
+
+An alarm with a **wake-up check**, in its ringing options, asks whether you are up some minutes after you dismiss it, and rings again without an answer. It also adds an **I'm up** button to the phone in Home Assistant. An automation that presses it spares you the question:
+
+```yaml
+alias: "Prelude: up"
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.bathroom_motion
+    to: "on"
+actions:
+  - action: button.press
+    target:
+      entity_id: button.pixel_i_m_up
+```
+
+It needs no condition on the time: the button only counts from the moment the alarm starts to ring until the check ends, and never stops an alarm that rings.
+
 ### Without the event
 
 To use the MQTT message itself, for instance to read the alarm's label or when Home Assistant has no **Event received** trigger, trigger on the topic `prelude/<device>/<cue name>`. **Home Assistant automation**, in the cue editor, gives an automation to copy: in Home Assistant, create an automation, open **⋮ › Edit in YAML**, paste it and add its actions.
