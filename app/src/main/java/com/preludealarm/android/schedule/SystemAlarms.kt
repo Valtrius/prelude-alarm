@@ -2,9 +2,7 @@ package com.preludealarm.android.schedule
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import com.preludealarm.android.ui.MainActivity
 
 /** Registers the scheduler's wake-ups with AlarmManager. */
@@ -19,13 +17,10 @@ object SystemAlarms {
         current.forEach { wakeUp ->
             val intent = AlarmReceiver.intent(context, wakeUp.action, wakeUp.alarmId)
             if (wakeUp.rings) {
-                manager.setAlarmClock(AlarmManager.AlarmClockInfo(wakeUp.at, showApp(context)), intent)
+                manager.setAlarmClock(AlarmManager.AlarmClockInfo(wakeUp.at, MainActivity.show(context)), intent)
             } else {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wakeUp.at, intent)
             }
         }
     }
-
-    private fun showApp(context: Context): PendingIntent =
-        PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 }

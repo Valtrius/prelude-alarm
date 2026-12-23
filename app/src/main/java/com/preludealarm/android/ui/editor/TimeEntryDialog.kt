@@ -22,7 +22,6 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +64,7 @@ fun TimeEntryDialog(hour: Int, minute: Int, mode: TimeEntry, keypad: KeypadKind,
 @Composable
 private fun KeypadDialog(hour: Int, minute: Int, is24Hour: Boolean, keypad: KeypadKind, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
     val shownHour = if (is24Hour) hour else (hour % 12).let { if (it == 0) 12 else it }
-    var entry by rememberSaveable(stateSaver = KeypadSaver) { mutableStateOf(KeypadTime.showing(shownHour, minute)) }
+    var entry by rememberSaveable(stateSaver = KeypadTime.SAVER) { mutableStateOf(KeypadTime.showing(shownHour, minute)) }
     var pm by rememberSaveable { mutableStateOf(hour >= 12) }
     val valid = entry.isValid(is24Hour)
     val confirm = { onConfirm(if (is24Hour) entry.hour else entry.hour % 12 + if (pm) 12 else 0, entry.minute) }
@@ -136,8 +135,3 @@ private fun KeypadDisplay(entry: KeypadTime, valid: Boolean) {
         fontWeight = FontWeight.Light,
     )
 }
-
-private val KeypadSaver = Saver<KeypadTime, String>(
-    save = { it.digits },
-    restore = { KeypadTime(it) },
-)
