@@ -41,6 +41,9 @@ data class Transition(val state: SchedulerState, val missed: List<Missed> = empt
 /** The alarms of an export, with those that are on and the pause of all of them. */
 class AlarmSet(val alarms: List<Alarm>, val activations: List<Activation>, val resumeOn: LocalDate?)
 
+/** What turning an alarm off took away, so that it can become skipping its next occurrence only. */
+data class TurnedOff(val activation: Activation, val occurrence: Occurrence, val jobs: List<CueJob>, val wakeUpCheck: WakeUpCheck?)
+
 sealed interface AlarmSearch {
     data object Any : AlarmSearch
     data object Next : AlarmSearch
@@ -111,6 +114,28 @@ class Planner(
             state.copy(rings = state.rings.filterNot { it.alarmId == alarmId }).withoutActivationOf(alarmId).withoutCheckOf(alarmId)
         }
         return replan(updated, alarmId, now)
+    }
+
+    /** Turns an alarm off. Also returns what [skipNextInstead] needs, unless it rings once, or rings now: there would be no telling which one is next. */
+    fun turnOff(state: SchedulerState, alarmId: Long, now: Long): Pair<SchedulerState, TurnedOff?> {
+        val off = setEnabled(state, alarmId, enabled = false, now)
+        val activation = state.activation(alarmId)
+        val occurrence = state.occurrence(alarmId)
+        val offered = state.alarm(alarmId)?.repeats == true && state.ring(alarmId)?.isEarly != false
+        if (!offered || activation == null || occurrence == null) return off to null
+        return off to TurnedOff(activation, occurrence, jobs = state.jobs - off.jobs.toSet(), wakeUpCheck = state.wakeUpCheck.takeIf { off.wakeUpCheck == null })
+    }
+
+    /** Turns an alarm just turned off on again, but for its next occurrence. */
+    fun skipNextInstead(state: SchedulerState, turnedOff: TurnedOff, now: Long): SchedulerState {
+        val alarmId = turnedOff.activation.alarmId
+        if (state.alarm(alarmId) == null || state.activation(alarmId) != null) return state
+        val restored = state.with(turnedOff.activation).copy(
+            occurrences = state.occurrences + turnedOff.occurrence,
+            jobs = state.jobs + turnedOff.jobs,
+            wakeUpCheck = state.wakeUpCheck ?: turnedOff.wakeUpCheck,
+        )
+        return skipNext(restored, alarmId, now)
     }
 
     /** The alarms still to ring, or ringing, that match a [search] made by another app. */

@@ -27,6 +27,7 @@ import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.ringing.Ringing
 import com.preludealarm.android.ringing.RingingContent
+import com.preludealarm.android.schedule.earlyDismissal
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.ui.MainActivity
 import com.preludealarm.android.ui.alarms.AlarmListScreen
@@ -154,14 +155,8 @@ class ReadmeScreenshots {
         AlarmListScreen(onEdit = {}, onSettings = {}, onLog = {})
         val alarm = state.alarms.first()
         val occurrence = state.occurrences.first { it.alarmId == alarm.id }
-        EarlyDismissalSheet(
-            alarm = alarm,
-            occurrence = occurrence,
-            next = null,
-            now = occurrence.alarmTime - 25 * 60_000L,
-            onDismiss = {},
-            onConfirm = {},
-        )
+        val dismissal = checkNotNull(app.scheduler.planner().earlyDismissal(state, alarm.id, now = occurrence.alarmTime - 25 * 60_000L))
+        EarlyDismissalSheet(dismissal.copy(next = null), onDismiss = {}, onConfirm = {})
     }
 
     /** Keeps the device's own status and notifications out of the screenshots. */
