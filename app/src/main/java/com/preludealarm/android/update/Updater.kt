@@ -231,12 +231,13 @@ class Updater(
         }
     }
 
-    private companion object {
-        const val TAG = "Updater"
-        const val RELEASES_URL = "https://api.github.com/repos/Valtrius/prelude-alarm/releases"
-        const val CHECK_INTERVAL = 24 * 60 * 60_000L
-        const val TIMEOUT = 15_000
-        const val INSTALL_MARGIN = 5 * 60_000L
+    companion object {
+        const val RELEASES_PAGE = "https://github.com/Valtrius/prelude-alarm/releases"
+        private const val TAG = "Updater"
+        private const val RELEASES_URL = "https://api.github.com/repos/Valtrius/prelude-alarm/releases"
+        private const val CHECK_INTERVAL = 24 * 60 * 60_000L
+        private const val TIMEOUT = 15_000
+        private const val INSTALL_MARGIN = 5 * 60_000L
     }
 }
 
