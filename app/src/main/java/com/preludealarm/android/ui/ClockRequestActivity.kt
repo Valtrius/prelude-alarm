@@ -8,6 +8,8 @@ import android.widget.Toast
 import com.preludealarm.android.R
 import com.preludealarm.android.app
 import com.preludealarm.android.schedule.AlarmSearch
+import com.preludealarm.android.schedule.Condition
+import com.preludealarm.android.schedule.condition
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
@@ -74,9 +76,14 @@ class ClockRequestActivity : Activity() {
 
     private fun showCancelled(alarmId: Long) {
         val state = app.scheduler.state.value
-        val next = state.occurrence(alarmId)
-        val text = if (next == null) getString(R.string.alarm_turned_off) else getString(R.string.status_paused, formatDay(this, next.date))
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+        val alarm = state.alarm(alarmId) ?: return
+        val text = when (app.scheduler.planner().condition(state, alarm, app.scheduler.now()).mode) {
+            Condition.Mode.OFF -> getString(R.string.alarm_turned_off)
+            Condition.Mode.PAUSED -> state.occurrence(alarmId)?.let { getString(R.string.status_paused, formatDay(this, it.date)) }
+            // Only a ringing was stopped.
+            Condition.Mode.ON -> return showRingsIn(this, alarmId)
+        }
+        if (text != null) Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
     private val label: String get() = intent.getStringExtra(AlarmClock.EXTRA_MESSAGE).orEmpty().trim()

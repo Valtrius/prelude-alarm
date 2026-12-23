@@ -57,7 +57,12 @@ class Scheduler(
     suspend fun setEnabled(alarmIds: Collection<Long>, enabled: Boolean) =
         change { state, now -> Transition(alarmIds.fold(state) { current, id -> setEnabled(current, id, enabled, now) }) to Unit }
 
-    suspend fun pause(alarmId: Long, resumeOn: LocalDate) = change { state, now -> Transition(pause(state, alarmId, resumeOn, now)) to Unit }
+    suspend fun turnOff(alarmId: Long): TurnedOff? = change { state, now ->
+        val (next, turnedOff) = turnOff(state, alarmId, now)
+        Transition(next) to turnedOff
+    }
+
+    suspend fun skipNextInstead(turnedOff: TurnedOff) = change { state, now -> Transition(skipNextInstead(state, turnedOff, now)) to Unit }
 
     suspend fun cancelNext(alarmIds: List<Long>) =
         change { state, now -> Transition(cancelNext(state, alarmIds, now)) to Unit }

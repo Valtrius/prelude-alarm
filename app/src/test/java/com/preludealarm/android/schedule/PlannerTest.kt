@@ -230,12 +230,43 @@ class PlannerTest {
     @Test
     fun `turning an alarm off can become skipping only its next occurrence, and turning it on brings that one back`() {
         val now = at(26, 10) // Saturday, before a Monday off
-        val off = planner.setEnabled(saved(now = now), 1, false, now)
-        val skipped = planner.pause(off, 1, planner.resumeAfterSkipping(off, work, 1, now)!!, now)
+        val (off, turnedOff) = planner.turnOff(saved(now = now), 1, now)
+        assertNull(off.activation(1))
+        val skipped = planner.skipNextInstead(off, turnedOff!!, now)
         assertEquals(LocalDate.of(2026, 12, 29), skipped.occurrence(1)!!.date)
         assertTrue(skipped.activation(1)!!.isPaused(LocalDate.of(2026, 12, 28)))
         assertFalse(skipped.activation(1)!!.isPaused(LocalDate.of(2026, 12, 29)))
         assertEquals(LocalDate.of(2026, 12, 28), planner.setEnabled(skipped, 1, true, now).occurrence(1)!!.date)
+    }
+
+    @Test
+    fun `skipping only the next occurrence keeps what is left of the previous one`() {
+        val now = at(21, 7, 35)
+        val checked = saved(work.copy(wakeUpCheckMinutes = 10), at(20, 22))
+        val dismissed = planner.dismiss(planner.reconcile(checked, at(21, 7, 30)).state, 1, at(21, 7, 31))
+        val early = planner.dismissEarly(checked, 1, at(21, 7, 10))
+        listOf(dismissed to now, early to at(21, 7, 15)).forEach { (state, at) ->
+            val (off, turnedOff) = planner.turnOff(state, 1, at)
+            assertNull(off.wakeUpCheck)
+            val skipped = planner.skipNextInstead(off, turnedOff!!, at)
+            val cancelled = planner.cancelNext(state, listOf(1), at)
+            assertEquals(LocalDate.of(2026, 12, 23), skipped.occurrence(1)!!.date)
+            assertEquals(state.wakeUpCheck, skipped.wakeUpCheck)
+            assertEquals(cancelled.activations, skipped.activations)
+            fun left(state: SchedulerState) = state.jobs.filter { it.occurrenceAlarmTime == at(21, 7, 30) }.toSet()
+            assertTrue(left(state).isNotEmpty())
+            assertEquals(left(state), left(skipped))
+        }
+    }
+
+    @Test
+    fun `turning an alarm off cannot become a skip if it rings once, rings now or was turned on again`() {
+        val now = at(20, 22)
+        assertNull(planner.turnOff(saved(work.copy(days = emptySet()), now), 1, now).second)
+        assertNull(planner.turnOff(planner.reconcile(saved(now = now), at(21, 7, 30)).state, 1, at(21, 7, 31)).second)
+        val (off, turnedOff) = planner.turnOff(saved(now = now), 1, now)
+        val on = planner.setEnabled(off, 1, true, now)
+        assertEquals(on, planner.skipNextInstead(on, turnedOff!!, now))
     }
 
     @Test
