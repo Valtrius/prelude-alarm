@@ -74,8 +74,9 @@ class FakeBroker(@Volatile var connectCode: Int = 0, @Volatile var ackCount: Int
                 0x10 -> output.write(byteArrayOf(0x20, 2, 0, connectCode.toByte()))
                 0x30 -> if (acks++ < ackCount) output.write(byteArrayOf(0x40, 2) + packet.packetId) else break
                 0x80 -> {
-                    output.write(byteArrayOf(0x90.toByte(), 3) + packet.body.copyOf(2) + 0)
+                    // Before the answer, after which a test may drop the subscriber at once.
                     subscriber = socket
+                    output.write(byteArrayOf(0x90.toByte(), 3) + packet.body.copyOf(2) + 0)
                     // The topic follows the packet id.
                     val topic = String(packet.body, 4, packet.body.size - 5)
                     retained[topic]?.let { output.write(publish(topic, it)) }
