@@ -8,7 +8,8 @@ import java.time.LocalDate
 @Serializable
 data class SchedulerState(
     val alarms: List<Alarm> = emptyList(),
-    /** The next occurrence of each enabled alarm, planned but whose alarm time has not come yet. */
+    val activations: List<Activation> = emptyList(),
+    /** The next occurrence of each alarm that is on, planned but whose alarm time has not come yet. */
     val occurrences: List<Occurrence> = emptyList(),
     val rings: List<Ring> = emptyList(),
     val jobs: List<CueJob> = emptyList(),
@@ -20,6 +21,7 @@ data class SchedulerState(
     val resumeOn: LocalDate? = null,
 ) {
     fun alarm(id: Long): Alarm? = alarms.firstOrNull { it.id == id }
+    fun activation(alarmId: Long): Activation? = activations.firstOrNull { it.alarmId == alarmId }
     fun occurrence(alarmId: Long): Occurrence? = occurrences.firstOrNull { it.alarmId == alarmId }
     fun ring(alarmId: Long): Ring? = rings.firstOrNull { it.alarmId == alarmId }
 
@@ -28,7 +30,7 @@ data class SchedulerState(
 
     /** When the pause of every alarm ends; null once it is over, or once each alarm was resumed on its own. */
     fun pausedUntil(today: LocalDate): LocalDate? =
-        resumeOn?.takeIf { it > today && alarms.any { alarm -> alarm.enabled && alarm.resumeOn == it } }
+        resumeOn?.takeIf { it > today && activations.any { activation -> activation.resumeOn == it } }
 
     /** When the phone next rings for an alarm, whether at its time or after a snooze. */
     val nextRingAt: Long?

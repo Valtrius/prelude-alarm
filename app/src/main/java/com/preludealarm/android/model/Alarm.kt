@@ -12,6 +12,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
+/** What the user chose for an alarm. Whether it is on, and what becomes of its occurrences, is up to its [Activation]. */
 @Serializable
 data class Alarm(
     val id: Long,
@@ -20,7 +21,6 @@ data class Alarm(
     val label: String = "",
     /** ISO day numbers, Monday = 1. Empty for an alarm that rings once. */
     val days: Set<Int> = emptySet(),
-    val enabled: Boolean = true,
     val silent: Boolean = false,
     /** Ringtone or local audio file; null plays the system default alarm sound. */
     val soundUri: String? = null,
@@ -32,11 +32,6 @@ data class Alarm(
     val ringMinutes: Int = 10,
     /** How long after its dismissal the user is asked whether they are up; 0 for never. */
     val wakeUpCheckMinutes: Int = 0,
-    /** Occurrences dated before this day are skipped. */
-    @Serializable(with = LocalDateSerializer::class)
-    val resumeOn: LocalDate? = null,
-    /** Alarm time of the occurrence dismissed before it rang, so that planning again does not bring it back. */
-    val dismissedEarly: Long? = null,
     val cues: List<Cue> = emptyList(),
     val earlyRings: List<EarlyRing> = emptyList(),
 ) {
@@ -56,8 +51,6 @@ data class Alarm(
         snoozeMinutes = options.snoozeMinutes,
         ringMinutes = options.ringMinutes,
     )
-
-    fun isPaused(today: LocalDate): Boolean = resumeOn != null && resumeOn > today
 
     fun ringsOn(day: DayOfWeek): Boolean = days.isEmpty() || day.value in days
 }

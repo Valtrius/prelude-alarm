@@ -10,6 +10,7 @@ import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.log.plusRecent
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.CueJob
+import com.preludealarm.android.model.Pause
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingService
@@ -40,10 +41,10 @@ class Scheduler(
 
     fun now(): Long = clock()
 
-    /** Saves an alarm, giving a new one its id, and returns the id. */
-    suspend fun save(alarm: Alarm): Long = change { state, now ->
+    /** Saves an alarm, giving a new one its id, and returns the id. Leaves it paused as it was without [pause]. */
+    suspend fun save(alarm: Alarm, pause: Pause? = null): Long = change { state, now ->
         val saved = if (alarm.id == 0L) alarm.copy(id = state.lastId + 1) else alarm
-        val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), saved, now)
+        val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), saved, now, pause)
         Transition(next) to saved.id
     }
 
@@ -65,7 +66,7 @@ class Scheduler(
 
     suspend fun resumeAll() = change { state, now -> Transition(resumeAll(state, now)) to Unit }
 
-    suspend fun replaceAll(imported: List<Alarm>, exportedAt: Long) = change { state, now -> Transition(replaceAll(state, imported, exportedAt, now)) to Unit }
+    suspend fun replaceAll(imported: AlarmSet, exportedAt: Long) = change { state, now -> Transition(replaceAll(state, imported, exportedAt, now)) to Unit }
 
     suspend fun delete(alarmIds: Collection<Long>) = change { state, _ -> Transition(alarmIds.fold(state, ::delete)) to Unit }
     suspend fun snooze(alarmId: Long) = change { state, now -> Transition(snooze(state, alarmId, now)) to Unit }

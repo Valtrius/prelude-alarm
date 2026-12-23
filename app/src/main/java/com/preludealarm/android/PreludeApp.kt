@@ -10,6 +10,7 @@ import com.preludealarm.android.delivery.WakeUpConfirmations
 import com.preludealarm.android.delivery.cueNames
 import com.preludealarm.android.delivery.hasWakeUpCheck
 import com.preludealarm.android.log.LogEntry
+import com.preludealarm.android.model.ActivationsSerializer
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.mqtt.Announcement
 import com.preludealarm.android.notify.Notifications
@@ -48,7 +49,7 @@ class PreludeApp : Application() {
     val publishLog by lazy { store("log.json", ListSerializer(LogEntry.serializer())) { emptyList() } }
 
     val scheduler by lazy {
-        Scheduler(this, store("scheduler.json", SchedulerState.serializer()) { SchedulerState() }, publishLog)
+        Scheduler(this, store("scheduler.json", ActivationsSerializer(SchedulerState.serializer())) { SchedulerState() }, publishLog)
     }
 
     val timers by lazy {

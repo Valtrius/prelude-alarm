@@ -45,7 +45,8 @@ class BackupViewModel(private val app: PreludeApp) : ViewModel() {
     // The app's scope lets the file or the import be complete even if the screen closes.
     fun export(file: Uri) = app.scope.launch(Dispatchers.IO) {
         result = null
-        val backup = Backup(System.currentTimeMillis(), app.scheduler.state.value.alarms, app.timers.state.value.pinned, app.settings.state.value)
+        val state = app.scheduler.state.value
+        val backup = Backup(System.currentTimeMillis(), state.alarms, state.activations, app.timers.state.value.pinned, app.settings.state.value, state.resumeOn)
         result = if (write(file, backup.encode())) BackupResult.EXPORTED else BackupResult.EXPORT_FAILED
     }
 
@@ -76,7 +77,7 @@ class BackupViewModel(private val app: PreludeApp) : ViewModel() {
         app.scope.launch {
             app.settings.update { import.settings }
             app.timers.replacePinned(import.backup.pinnedTimers)
-            app.scheduler.replaceAll(import.backup.alarms, import.backup.exportedAt)
+            app.scheduler.replaceAll(import.backup.alarmSet, import.backup.exportedAt)
             imports++
             result = BackupResult.IMPORTED
         }

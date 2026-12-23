@@ -15,6 +15,10 @@ _Avoid_: Schedule, routine
 One dated instance of an alarm, such as Monday's 07:30 of the "Work" alarm.
 _Avoid_: Instance, ring
 
+**Activation**:
+What makes an alarm on, with what the user decided for its occurrences to come: those skipped, and the one dismissed before it rang. An alarm that is off has none; its settings do not depend on it.
+_Avoid_: Enabled flag, status
+
 **Skipped occurrence**:
 An occurrence the user paused ahead of time; it neither rings nor sends cues.
 

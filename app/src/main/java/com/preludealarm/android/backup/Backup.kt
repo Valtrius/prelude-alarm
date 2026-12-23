@@ -1,20 +1,31 @@
 package com.preludealarm.android.backup
 
+import com.preludealarm.android.model.Activation
+import com.preludealarm.android.model.ActivationsSerializer
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.LocalDateSerializer
 import com.preludealarm.android.model.isValid
+import com.preludealarm.android.schedule.AlarmSet
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.timer.RecentTimer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 
 /** What an export holds. The broker password stays out, since the file can end up anywhere. */
 @Serializable
 data class Backup(
     val exportedAt: Long,
     val alarms: List<Alarm>,
+    val activations: List<Activation>,
     val pinnedTimers: List<RecentTimer>,
     val settings: Settings,
+    /** The resume date given to every repeating alarm at once. */
+    @Serializable(with = LocalDateSerializer::class)
+    val resumeOn: LocalDate? = null,
 ) {
+    val alarmSet: AlarmSet get() = AlarmSet(alarms, activations, resumeOn)
+
     fun encode(): String = JSON.encodeToString(serializer(), copy(settings = settings.copy(password = "")))
 
     /** The settings to import over the [current] ones, whose password is kept if it is for the same broker and user. */
@@ -30,7 +41,7 @@ data class Backup(
 
         /** Null when [text] is not a backup, or was edited into one the app cannot use. */
         fun decode(text: String): Backup? = try {
-            JSON.decodeFromString(serializer(), text).takeIf { it.isValid }
+            JSON.decodeFromString(ActivationsSerializer(serializer()), text).takeIf { it.isValid }
         } catch (_: IllegalArgumentException) {
             null
         }

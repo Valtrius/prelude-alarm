@@ -11,6 +11,7 @@ import com.preludealarm.android.schedule.Planner.Companion.MINUTE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -170,8 +171,8 @@ class EarlyRingTest {
     @Test
     fun `an alarm that rings once is turned off by its alarm time, not by its early rings`() {
         val early = saved(alarm.copy(days = emptySet())).at(at(21, 6, 40))
-        assertTrue(early.alarm(1)!!.enabled)
-        assertFalse(early.at(at(21, 7)).alarm(1)!!.enabled)
+        assertNotNull(early.activation(1))
+        assertNull(early.at(at(21, 7)).activation(1))
     }
 
     @Test

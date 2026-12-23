@@ -3,6 +3,7 @@ package com.preludealarm.android.ui.editor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.preludealarm.android.PreludeApp
@@ -11,9 +12,12 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.Occurrence
+import com.preludealarm.android.model.Pause
 import com.preludealarm.android.model.isValid
 import com.preludealarm.android.model.newEarlyRing
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
 sealed interface EditorDialog {
@@ -27,26 +31,39 @@ sealed interface EditorDialog {
     data class EditCue(val cue: Cue?) : EditorDialog
 }
 
-class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() {
+/** What the user has yet to save: the alarm, and the pause they chose, if any. */
+@Serializable
+private data class Draft(val alarm: Alarm, val pause: Pause? = null)
+
+class EditorViewModel(private val app: PreludeApp, alarmId: Long, private val savedState: SavedStateHandle) : ViewModel() {
     private val scheduler = app.scheduler
     private val original: Alarm = scheduler.state.value.alarm(alarmId) ?: Alarm(id = 0, hour = 7, minute = 0)
 
-    var draft by mutableStateOf(original)
-        private set
+    /** Followed while editing, since another app may skip an occurrence meanwhile. */
+    private var scheduled by mutableStateOf(scheduler.state.value)
+
+    private val restored: Draft? = savedState.get<String>(DRAFT)?.let { JSON.decodeFromString<Draft>(it) }
+    private var edited by mutableStateOf(restored ?: Draft(original))
+
+    val draft: Alarm get() = edited.alarm
+
+    /** Occurrences dated before this day are skipped. */
+    val resumeOn: LocalDate? get() = edited.pause.let { if (it != null) it.resumeOn else scheduled.activation(draft.id)?.resumeOn }
 
     val isNew: Boolean get() = draft.id == 0L
 
     /** Kept here with the draft so that recreating the screen neither closes nor reopens a dialog. */
-    var dialog by mutableStateOf<EditorDialog?>(if (isNew) EditorDialog.Time else null)
+    var dialog by mutableStateOf<EditorDialog?>(if (isNew && restored == null) EditorDialog.Time else null)
 
-    val isDirty: Boolean get() = draft != original
+    val isDirty: Boolean get() = edited != Draft(original)
     val canSave: Boolean get() = draft.isValid()
 
     /** Set once, since saving a new alarm twice would create two. */
     private var leaving = false
 
-    /** Saving an alarm also enables it. */
-    private val toSave: Alarm get() = draft.copy(enabled = true)
+    init {
+        viewModelScope.launch { scheduler.state.collect { scheduled = it } }
+    }
 
     val timeEntry get() = app.settings.state.value.timeEntry
     val keypad get() = app.settings.state.value.keypad
@@ -55,10 +72,15 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
 
     /** Names used by cues of every alarm, so one Home Assistant action keeps one topic. */
     val knownCueNames: List<String>
-        get() = scheduler.state.value.alarms.flatMap { it.cues }.map { it.name }.distinct().sorted()
+        get() = scheduled.alarms.flatMap { it.cues }.map { it.name }.distinct().sorted()
 
     fun update(transform: (Alarm) -> Alarm) {
-        draft = transform(draft)
+        edit(edited.copy(alarm = transform(draft)))
+    }
+
+    private fun edit(draft: Draft) {
+        edited = draft
+        savedState[DRAFT] = JSON.encodeToString(draft)
     }
 
     fun upsertCue(cue: Cue) = update { alarm ->
@@ -72,23 +94,23 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     /** Returns the new early ring, or null if there is no room for one. */
     fun addEarlyRing(): EarlyRing? = draft.newEarlyRing()?.also { ring -> update { it.copy(earlyRings = it.earlyRings + ring) } }
 
-    fun nextOccurrence(): Occurrence? = scheduler.planner().preview(toSave, scheduler.now())
+    fun nextOccurrence(): Occurrence? = scheduler.planner().preview(scheduled, draft, scheduler.now(), edited.pause)
 
     /** The next occurrence if occurrences before [resumeOn] were skipped. */
-    fun nextOccurrence(resumeOn: LocalDate?): Occurrence? = scheduler.planner().preview(toSave.copy(resumeOn = resumeOn), scheduler.now())
+    fun nextOccurrence(resumeOn: LocalDate?): Occurrence? = scheduler.planner().preview(scheduled, draft, scheduler.now(), Pause(resumeOn))
 
     /** True when saving puts the next occurrence past its occurrence start, so it would send no cue. */
-    fun savingSkipsCues(): Boolean = toSave.cues.isNotEmpty() && nextOccurrence()?.cuesEnabled == false
+    fun savingSkipsCues(): Boolean = draft.cues.isNotEmpty() && nextOccurrence()?.cuesEnabled == false
 
     /** The resume date that skips the next [count] occurrences. */
     fun resumeAfterSkipping(count: Int): LocalDate? =
-        scheduler.planner().resumeAfterSkipping(toSave.copy(resumeOn = null), count, scheduler.now())
+        scheduler.planner().resumeAfterSkipping(scheduled, draft, count, scheduler.now())
 
-    fun resumeOn(date: LocalDate?) = update { it.copy(resumeOn = date) }
+    fun resumeOn(date: LocalDate?) = edit(edited.copy(pause = Pause(date).takeIf { date != scheduled.activation(draft.id)?.resumeOn }))
 
     /** Goes on with a new alarm made of the draft, leaving the edited alarm as it was saved. */
     fun duplicate() {
-        update { it.copy(id = 0, resumeOn = null, dismissedEarly = null) }
+        edit(Draft(draft.copy(id = 0)))
         dialog = EditorDialog.Time
     }
 
@@ -96,7 +118,7 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
         if (leaving) return
         leaving = true
         viewModelScope.launch {
-            onSaved(scheduler.save(toSave))
+            onSaved(scheduler.save(draft, edited.pause))
         }
     }
 
@@ -111,5 +133,10 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
 
     fun sendTest(cue: Cue, onResult: (SendFailure?) -> Unit) {
         viewModelScope.launch { onResult(app.cueDelivery.sendTest(draft.label, cue.name)) }
+    }
+
+    private companion object {
+        const val DRAFT = "draft"
+        val JSON = Json { ignoreUnknownKeys = true }
     }
 }
