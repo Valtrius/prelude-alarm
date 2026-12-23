@@ -1,5 +1,6 @@
 package com.preludealarm.android.backup
 
+import com.preludealarm.android.model.Activation
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
@@ -16,17 +17,35 @@ import java.time.LocalDate
 class BackupTest {
     private val settings = Settings(host = "broker.local", username = "prelude", password = "secret", device = "pixel")
     private val alarm = Alarm(
-        id = 4, hour = 6, minute = 30, label = "Work", days = setOf(1, 2), resumeOn = LocalDate.of(2026, 12, 28),
+        id = 4, hour = 6, minute = 30, label = "Work", days = setOf(1, 2),
         cues = listOf(Cue(1, "heating", Anchor.ALARM_TIME, -45)),
         earlyRings = listOf(EarlyRing(1, 20, RingingOptions(soundUri = "content://birds", fadeInSeconds = 60))),
     )
-    private val backup = Backup(1_000, listOf(alarm), listOf(RecentTimer(240_000, "Tea")), settings)
+    private val backup = Backup(
+        exportedAt = 1_000,
+        alarms = listOf(alarm),
+        activations = listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28))),
+        pinnedTimers = listOf(RecentTimer(240_000, "Tea")),
+        settings = settings,
+        resumeOn = LocalDate.of(2026, 12, 28),
+    )
 
     @Test
     fun `an export gives everything back but the password`() {
         val text = backup.encode()
         assertFalse("secret" in text)
         assertEquals(backup.copy(settings = settings.copy(password = "")), Backup.decode(text))
+    }
+
+    @Test
+    fun `reads an export of 0_4, where alarms told whether they were on`() {
+        val text = """{"exportedAt":1000,"alarms":[
+            {"id":4,"hour":6,"minute":30,"days":[1],"enabled":true,"resumeOn":"2026-12-28","dismissedEarly":null},
+            {"id":5,"hour":7,"minute":0,"enabled":false,"resumeOn":null,"dismissedEarly":null}
+        ],"pinnedTimers":[],"settings":{}}"""
+        val decoded = Backup.decode(text)!!
+        assertEquals(listOf(Alarm(4, 6, 30, days = setOf(1)), Alarm(5, 7, 0)), decoded.alarms)
+        assertEquals(listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28))), decoded.activations)
     }
 
     @Test

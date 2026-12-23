@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.R
 import com.preludealarm.android.app
+import com.preludealarm.android.model.Activation
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
@@ -121,7 +122,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     suspend fun toggle(alarm: Alarm, enabled: Boolean) {
         snackbar.currentSnackbarData?.dismiss()
         // Counted before turning it off, which forgets that its next occurrence may have been dismissed early.
-        val afterNext = if (alarm.repeats && state.ring(alarm.id)?.isEarly != false) planner.resumeAfterSkipping(alarm, 1, app.scheduler.now()) else null
+        val afterNext = if (alarm.repeats && state.ring(alarm.id)?.isEarly != false) planner.resumeAfterSkipping(state, alarm, 1, app.scheduler.now()) else null
         app.scheduler.setEnabled(listOf(alarm.id), enabled)
         if (enabled) return showRingsIn(context, alarm.id)
         if (afterNext == null) return
@@ -143,10 +144,11 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             if (selecting) {
                 SelectionBar(
                     selection = selection,
+                    anyOn = selection.any { state.activation(it.id) != null },
                     onClose = { selectedIds = emptySet() },
                     onSelectAll = { selectedIds = alarms.mapTo(mutableSetOf()) { it.id } },
                     onEnable = { enabled ->
-                        val changed = selection.filter { it.enabled != enabled }.map { it.id }
+                        val changed = selection.filter { (state.activation(it.id) != null) != enabled }.map { it.id }
                         selectedIds = emptySet()
                         scope.launch { app.scheduler.setEnabled(changed, enabled) }
                     },
@@ -162,7 +164,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     }
                 },
                 actions = {
-                    if (resumeOn == null && alarms.any { it.enabled && it.repeats }) {
+                    if (resumeOn == null && alarms.any { it.repeats && state.activation(it.id) != null }) {
                         IconButton(onClick = { pausing = true }) { Icon(Icons.Outlined.EventBusy, contentDescription = stringResource(R.string.pause_all)) }
                     }
                     IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = stringResource(R.string.publish_log)) }
@@ -196,7 +198,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             item {
                 Notices(
                     needsBroker = alarms.any { it.cues.isNotEmpty() },
-                    needsSound = alarms.any { it.enabled && !it.silent },
+                    needsSound = alarms.any { !it.silent && state.activation(it.id) != null },
                     onSettings = onSettings,
                 )
             }
@@ -206,6 +208,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
             items(alarms, key = { it.id }) { alarm ->
                 AlarmCard(
                     alarm = alarm,
+                    activation = state.activation(alarm.id),
                     occurrence = state.occurrence(alarm.id),
                     ring = state.ring(alarm.id),
                     check = state.wakeUpCheck?.takeIf { it.alarmId == alarm.id },
@@ -268,13 +271,13 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionBar(selection: List<Alarm>, onClose: () -> Unit, onSelectAll: () -> Unit, onEnable: (Boolean) -> Unit, onDelete: () -> Unit) {
+private fun SelectionBar(selection: List<Alarm>, anyOn: Boolean, onClose: () -> Unit, onSelectAll: () -> Unit, onEnable: (Boolean) -> Unit, onDelete: () -> Unit) {
     TopAppBar(
         title = { Text(pluralStringResource(R.plurals.selected_count, selection.size, selection.size)) },
         navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close)) } },
         actions = {
             IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.select_all)) }
-            if (selection.any { it.enabled }) {
+            if (anyOn) {
                 IconButton(onClick = { onEnable(false) }) { Icon(Icons.Outlined.AlarmOff, contentDescription = stringResource(R.string.turn_off)) }
             } else {
                 IconButton(onClick = { onEnable(true) }) { Icon(Icons.Outlined.AlarmOn, contentDescription = stringResource(R.string.turn_on)) }
@@ -303,7 +306,7 @@ private fun Notices(needsBroker: Boolean, needsSound: Boolean, onSettings: () ->
 
 /** The occurrence that ends the pause of every alarm, among the alarms it paused. */
 private fun SchedulerState.firstOccurrenceAfter(resumeOn: LocalDate): Occurrence? =
-    alarms.filter { it.resumeOn == resumeOn }.mapNotNull { occurrence(it.id) }.minByOrNull { it.alarmTime }
+    activations.filter { it.resumeOn == resumeOn }.mapNotNull { occurrence(it.alarmId) }.minByOrNull { it.alarmTime }
 
 @Composable
 private fun ResumesText(first: Occurrence?) {
@@ -334,6 +337,7 @@ private fun PauseCard(resumeOn: LocalDate, first: Occurrence?, onResume: () -> U
 @Composable
 private fun AlarmCard(
     alarm: Alarm,
+    activation: Activation?,
     occurrence: Occurrence?,
     ring: Ring?,
     check: WakeUpCheck?,
@@ -347,9 +351,9 @@ private fun AlarmCard(
     onDismissEarly: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    val paused = alarm.enabled && alarm.isPaused(LocalDate.now())
-    val active = alarm.enabled && !paused
-    val status = status(alarm, occurrence, ring, check, context)
+    val paused = activation?.isPaused(LocalDate.now()) == true
+    val active = activation != null && !paused
+    val status = status(alarm, activation, occurrence, ring, check, context)
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
     val container = when {
         selected == true -> MaterialTheme.colorScheme.secondaryContainer
@@ -400,7 +404,7 @@ private fun AlarmCard(
             when {
                 selected != null -> Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(12.dp))
                 paused -> PausedSwitch(status?.text.orEmpty(), onResume = { onToggle(true) })
-                else -> Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+                else -> Switch(checked = activation != null, onCheckedChange = onToggle)
             }
         }
         val cues = summarizeCues(context, alarm)
@@ -449,7 +453,7 @@ private fun CardButton(icon: ImageVector, text: String, enabled: Boolean, onClic
 private class Status(val icon: ImageVector, val text: String, val color: Color)
 
 @Composable
-private fun status(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, check: WakeUpCheck?, context: Context): Status? {
+private fun status(alarm: Alarm, activation: Activation?, occurrence: Occurrence?, ring: Ring?, check: WakeUpCheck?, context: Context): Status? {
     val today = LocalDate.now()
     val colors = MaterialTheme.colorScheme
     return when {
@@ -457,8 +461,8 @@ private fun status(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, check: Wa
         ring?.state == RingState.SNOOZED -> Status(Icons.Outlined.Snooze, stringResource(R.string.status_snoozed, formatTime(context, ring.at)), colors.primary)
         check?.asked == true -> Status(Icons.Outlined.WbSunny, stringResource(R.string.rings_again_at, formatTime(context, check.ringsAt)), colors.primary)
         check != null -> Status(Icons.Outlined.WbSunny, stringResource(R.string.wake_up_check_at, formatTime(context, check.askAt)), colors.primary)
-        !alarm.enabled -> null
-        alarm.isPaused(today) && occurrence != null ->
+        activation == null -> null
+        activation.isPaused(today) && occurrence != null ->
             Status(Icons.Outlined.EventBusy, stringResource(R.string.status_paused, formatDay(context, occurrence.date, today)), colors.onSurfaceVariant)
         occurrence != null && !occurrence.cuesEnabled && alarm.cues.isNotEmpty() -> Status(Icons.Outlined.SensorsOff, stringResource(R.string.status_no_cues), colors.error)
         occurrence != null && occurrence.date != today -> Status(Icons.Outlined.Event, formatDay(context, occurrence.date, today), colors.onSurfaceVariant)

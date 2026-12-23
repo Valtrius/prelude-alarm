@@ -111,7 +111,8 @@ class ReadmeScreenshots {
                 earlyRings = listOf(EarlyRing(1, minutesBefore = 20), EarlyRing(2, minutesBefore = 10)),
             ),
         )
-        app.scheduler.save(Alarm(id = 0, hour = 7, minute = 15, label = "Gym", days = setOf(2, 4), enabled = false))
+        val gym = app.scheduler.save(Alarm(id = 0, hour = 7, minute = 15, label = "Gym", days = setOf(2, 4)))
+        app.scheduler.setEnabled(listOf(gym), enabled = false)
         app.scheduler.save(
             Alarm(id = 0, hour = 9, minute = 0, label = "Weekend", days = setOf(6, 7), cues = listOf(Cue(1, "coffee", Anchor.DISMISSAL, 0))),
         )

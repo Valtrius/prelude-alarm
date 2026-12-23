@@ -66,6 +66,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.preludealarm.android.R
 import com.preludealarm.android.app
@@ -87,7 +88,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
     val context = LocalContext.current
-    val vm: EditorViewModel = viewModel(key = "editor-$alarmId") { EditorViewModel(context.app, alarmId) }
+    val vm: EditorViewModel = viewModel(key = "editor-$alarmId") { EditorViewModel(context.app, alarmId, createSavedStateHandle()) }
     val alarm = vm.draft
     var dialog by vm::dialog
 
@@ -127,7 +128,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                 .padding(bottom = 24.dp),
         ) {
             Header(alarm, vm, onTime = { dialog = EditorDialog.Time }, onLabel = { dialog = EditorDialog.Label })
-            DayPicker(alarm.days, onChange = { days -> vm.update { it.copy(days = days, resumeOn = if (days.isEmpty()) null else it.resumeOn) } })
+            DayPicker(alarm.days, onChange = { days -> vm.update { it.copy(days = days) } })
 
             CueTimeline(
                 alarm = alarm,
@@ -140,7 +141,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
 
             if (alarm.repeats) {
                 HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SkipItem(alarm, vm, onSkipSeveral = { dialog = EditorDialog.SkipSeveral }, onSkipUntil = { dialog = EditorDialog.SkipUntil })
+                SkipItem(vm, onSkipSeveral = { dialog = EditorDialog.SkipSeveral }, onSkipUntil = { dialog = EditorDialog.SkipUntil })
             }
         }
     }
@@ -173,7 +174,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
         EditorDialog.SkipUntil -> ResumeDateDialog(
             title = stringResource(R.string.skip_until_title),
             confirm = stringResource(R.string.skip),
-            current = alarm.resumeOn,
+            current = vm.resumeOn,
             onDismiss = { dialog = null },
             onConfirm = { vm.resumeOn(it); dialog = null },
         ) { resumeOn -> NextAlarmText(vm.nextOccurrence(resumeOn)) }
@@ -269,8 +270,8 @@ private fun DayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
 
 /** Opens the ways to skip occurrences, and tells about the ones already skipped. */
 @Composable
-private fun SkipItem(alarm: Alarm, vm: EditorViewModel, onSkipSeveral: () -> Unit, onSkipUntil: () -> Unit) {
-    val skipping = alarm.isPaused(LocalDate.now())
+private fun SkipItem(vm: EditorViewModel, onSkipSeveral: () -> Unit, onSkipUntil: () -> Unit) {
+    val skipping = vm.resumeOn?.let { it > LocalDate.now() } == true
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         ListItem(
