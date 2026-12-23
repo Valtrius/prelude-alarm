@@ -134,6 +134,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                 ringingOpen = vm.isNew,
                 onCue = { dialog = EditorDialog.EditCue(it) },
                 onAdd = { dialog = EditorDialog.EditCue(null) },
+                onAddEarlyRing = vm::addEarlyRing,
                 update = vm::update,
             )
 

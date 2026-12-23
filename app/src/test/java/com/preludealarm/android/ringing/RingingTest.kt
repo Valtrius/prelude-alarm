@@ -2,6 +2,8 @@ package com.preludealarm.android.ringing
 
 import com.preludealarm.android.clock.Moment
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.EarlyRing
+import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.schedule.Planner
 import com.preludealarm.android.timer.TimerState
@@ -11,6 +13,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 class RingingTest {
@@ -35,6 +38,17 @@ class RingingTest {
         assertEquals("Work", ringing.label)
         assertEquals(Ringing.Sound("content://sound", vibrate = false, fadeInSeconds = 30), ringing.sound)
         assertEquals(listOf(RingingAction.SNOOZE, RingingAction.DISMISS), ringing.actions)
+    }
+
+    @Test
+    fun `an early ring has its own sound, time and snooze`() {
+        val early = alarm.copy(earlyRings = listOf(EarlyRing(1, 20, RingingOptions("content://birds", fadeInSeconds = 60, snoozeMinutes = 5))))
+        val state = planner.reconcile(planner.save(SchedulerState(), early, alarmTime - 60 * MINUTE), alarmTime - 20 * MINUTE).state
+        val ringing = ringing(state, TimerState()) as Ringing.OfAlarm
+        assertEquals(Ringing.Sound("content://birds", vibrate = true, fadeInSeconds = 60), ringing.sound)
+        assertEquals(LocalTime.of(7, 10), ringing.time)
+        assertEquals(5, ringing.options.snoozeMinutes)
+        assertEquals(LocalTime.of(7, 30), (ringing(ringingAlarm, TimerState()) as Ringing.OfAlarm).time)
     }
 
     @Test

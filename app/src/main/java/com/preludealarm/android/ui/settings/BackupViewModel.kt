@@ -13,7 +13,7 @@ import androidx.lifecycle.ViewModel
 import com.preludealarm.android.PreludeApp
 import com.preludealarm.android.R
 import com.preludealarm.android.backup.Backup
-import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,7 +56,9 @@ class BackupViewModel(private val app: PreludeApp) : ViewModel() {
             result = BackupResult.UNREADABLE
             return@launch
         }
-        val alarms = backup.alarms.map { if (hasSound(it)) it else it.copy(soundUri = null, soundTitle = null) }
+        val alarms = backup.alarms.map { alarm ->
+            alarm.with(playable(alarm.ringingOptions)).copy(earlyRings = alarm.earlyRings.map { it.copy(options = playable(it.options)) })
+        }
         pending = PendingImport(backup.copy(alarms = alarms), backup.settingsOver(app.settings.state.value), soundsMissing = alarms != backup.alarms)
     }
 
@@ -81,10 +83,11 @@ class BackupViewModel(private val app: PreludeApp) : ViewModel() {
     }
 
     /** On another phone, the same address can be missing or lead to another sound. */
-    private fun hasSound(alarm: Alarm): Boolean {
-        val uri = alarm.soundUri?.toUri() ?: return true
-        return app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission } ||
-            RingtoneManager.getRingtone(app, uri)?.getTitle(app) == alarm.soundTitle
+    private fun playable(options: RingingOptions): RingingOptions {
+        val uri = options.soundUri?.toUri() ?: return options
+        val found = app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission } ||
+            RingtoneManager.getRingtone(app, uri)?.getTitle(app) == options.soundTitle
+        return if (found) options else options.copy(soundUri = null, soundTitle = null)
     }
 
     private fun write(file: Uri, text: String): Boolean = try {

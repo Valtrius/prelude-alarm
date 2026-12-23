@@ -9,8 +9,10 @@ import com.preludealarm.android.PreludeApp
 import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.isValid
+import com.preludealarm.android.model.newEarlyRing
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -66,6 +68,9 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long) : ViewModel() 
     }
 
     fun removeCue(cue: Cue) = update { it.copy(cues = it.cues - cue) }
+
+    /** Returns the new early ring, or null if there is no room for one. */
+    fun addEarlyRing(): EarlyRing? = draft.newEarlyRing()?.also { ring -> update { it.copy(earlyRings = it.earlyRings + ring) } }
 
     fun nextOccurrence(): Occurrence? = scheduler.planner().preview(toSave, scheduler.now())
 

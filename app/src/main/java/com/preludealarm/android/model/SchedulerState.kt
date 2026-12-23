@@ -34,8 +34,22 @@ data class SchedulerState(
     val nextRingAt: Long?
         get() = (alarms.mapNotNull { ringsAt(it.id) } + rings.filter { it.state == RingState.SNOOZED }.map { it.at }).minOrNull()
 
-    /** When the next occurrence of an alarm rings; null if none is planned or if the alarm is silent. */
-    fun ringsAt(alarmId: Long): Long? = occurrence(alarmId)?.alarmTime.takeIf { alarm(alarmId)?.silent == false }
+    /** When the next occurrence of an alarm first rings; null if none is planned or if the alarm is silent. */
+    fun ringsAt(alarmId: Long): Long? =
+        if (alarm(alarmId)?.silent == false) earlyRingsLeft(alarmId).firstOrNull()?.second ?: occurrence(alarmId)?.alarmTime else null
+
+    /** The early rings still to come of an alarm's next occurrence, with their times, in order. */
+    fun earlyRingsLeft(alarmId: Long): List<Pair<EarlyRing, Long>> {
+        val occurrence = occurrence(alarmId) ?: return emptyList()
+        return alarm(alarmId)?.activeEarlyRings.orEmpty()
+            .map { it to occurrence.timeOf(it) }
+            .filter { (_, at) -> at > occurrence.earlyRingsAfter }
+    }
+
+    fun ringingOptions(ring: Ring): RingingOptions? {
+        val alarm = alarm(ring.alarmId) ?: return null
+        return if (ring.earlyRingId == null) alarm.ringingOptions else alarm.earlyRings.firstOrNull { it.id == ring.earlyRingId }?.options
+    }
 }
 
 @Serializable
@@ -48,21 +62,29 @@ data class Occurrence(
     val cuesEnabled: Boolean,
     /** When it was planned. An earlier current time means that the clock was set back since. */
     val plannedAt: Long = 0,
-)
+    /** Early rings up to this moment are over. */
+    val earlyRingsAfter: Long = plannedAt,
+) {
+    fun timeOf(ring: EarlyRing): Long = alarmTime - ring.minutesBefore * 60_000L
+}
 
 /** An occurrence that is ringing or snoozed. */
 @Serializable
 data class Ring(
     val alarmId: Long,
     val alarmTime: Long,
-    /** Also false when it rings again after a dismissal, whose cues were already sent. */
+    /** Also false for an early ring, and when it rings again after a dismissal, whose cues were already sent. */
     val cuesEnabled: Boolean,
     val state: RingState,
     /** When it started ringing, or when the snooze ends. */
     val at: Long,
     /** When it first rang since its last dismissal, before any snooze. */
     val since: Long = at,
-)
+    /** The early ring it is, if it is one. */
+    val earlyRingId: Long? = null,
+) {
+    val isEarly: Boolean get() = earlyRingId != null
+}
 
 @Serializable
 enum class RingState { RINGING, SNOOZED }

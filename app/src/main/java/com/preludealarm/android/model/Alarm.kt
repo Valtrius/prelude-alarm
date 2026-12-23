@@ -36,16 +36,57 @@ data class Alarm(
     /** Alarm time of the occurrence dismissed before it rang, so that planning again does not bring it back. */
     val dismissedEarly: Long? = null,
     val cues: List<Cue> = emptyList(),
+    val earlyRings: List<EarlyRing> = emptyList(),
 ) {
     val time: LocalTime get() = LocalTime.of(hour, minute)
     val repeats: Boolean get() = days.isNotEmpty()
 
-    /** How long it rings when nobody stops it, in milliseconds. */
-    val ringLength: Long get() = fadeInSeconds * 1000L + ringMinutes * 60_000L
+    val ringingOptions: RingingOptions get() = RingingOptions(soundUri, soundTitle, vibrate, fadeInSeconds, snoozeMinutes, ringMinutes)
+
+    /** Those that ring, the first one to do so first. */
+    val activeEarlyRings: List<EarlyRing> get() = if (silent) emptyList() else earlyRings.sortedByDescending { it.minutesBefore }
+
+    fun with(options: RingingOptions): Alarm = copy(
+        soundUri = options.soundUri,
+        soundTitle = options.soundTitle,
+        vibrate = options.vibrate,
+        fadeInSeconds = options.fadeInSeconds,
+        snoozeMinutes = options.snoozeMinutes,
+        ringMinutes = options.ringMinutes,
+    )
 
     fun isPaused(today: LocalDate): Boolean = resumeOn != null && resumeOn > today
 
     fun ringsOn(day: DayOfWeek): Boolean = days.isEmpty() || day.value in days
+}
+
+/** How something rings, once or again after a snooze. */
+@Serializable
+data class RingingOptions(
+    val soundUri: String? = null,
+    val soundTitle: String? = null,
+    val vibrate: Boolean = true,
+    val fadeInSeconds: Int = 0,
+    val snoozeMinutes: Int = 10,
+    val ringMinutes: Int = 10,
+) {
+    /** How long it rings when nobody stops it, in milliseconds. */
+    val ringLength: Long get() = fadeInSeconds * 1000L + ringMinutes * 60_000L
+
+    val isValid: Boolean get() = snoozeMinutes > 0 && ringMinutes > 0 && fadeInSeconds >= 0
+}
+
+@Serializable
+data class EarlyRing(
+    val id: Long,
+    val minutesBefore: Int,
+    val options: RingingOptions = RingingOptions(),
+) {
+    companion object {
+        /** No more than how long before its alarm time an occurrence can be dismissed, so that being up always ends the early rings. */
+        const val MAX_MINUTES = 2 * 60
+        const val DEFAULT_GAP = 10
+    }
 }
 
 @Serializable
@@ -91,7 +132,20 @@ fun Alarm.cuesInOrder(): List<Cue> = cues.sortedWith(compareBy({ it.anchor }, { 
 /** The time of day an alarm-time cue is sent at. */
 fun Alarm.cueTime(cue: Cue): LocalTime = time.plusMinutes(cue.offsetMinutes.toLong())
 
-fun Alarm.isValid(): Boolean = cues.all { cueProblems(it).isEmpty() }
+fun Alarm.earlyRingTime(ring: EarlyRing): LocalTime = time.minusMinutes(ring.minutesBefore.toLong())
+
+/** An early ring to add before the others, or as early as there is room for, that rings like the one it precedes. */
+fun Alarm.newEarlyRing(): EarlyRing? {
+    val first = earlyRings.maxByOrNull { it.minutesBefore }
+    val taken = earlyRings.map { it.minutesBefore }
+    val latest = minOf((first?.minutesBefore ?: 0) + EarlyRing.DEFAULT_GAP, EarlyRing.MAX_MINUTES)
+    val minutes = (latest downTo 1).firstOrNull { it !in taken } ?: return null
+    return EarlyRing((earlyRings.maxOfOrNull { it.id } ?: 0) + 1, minutes, first?.options ?: ringingOptions)
+}
+
+fun Alarm.isValid(): Boolean = cues.all { cueProblems(it).isEmpty() } && ringingOptions.isValid &&
+    earlyRings.all { it.minutesBefore in 1..EarlyRing.MAX_MINUTES && it.options.isValid } &&
+    earlyRings.distinctBy { it.minutesBefore }.size == earlyRings.size && earlyRings.distinctBy { it.id }.size == earlyRings.size
 
 object LocalDateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)

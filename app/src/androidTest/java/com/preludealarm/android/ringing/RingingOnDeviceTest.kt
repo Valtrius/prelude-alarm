@@ -21,6 +21,7 @@ import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.mqtt.FakeBroker
 import com.preludealarm.android.mqtt.confirmationTopic
 import com.preludealarm.android.notify.Notifications
@@ -82,6 +83,22 @@ class RingingOnDeviceTest {
         device.sleep()
         val snoozeEnd = checkNotNull(app.scheduler.state.value.nextRingAt)
         moveClockCloseTo(snoozeEnd)
+        awaitSound(playing = true)
+        press(RingingAction.DISMISS)
+        awaitSilence()
+    }
+
+    @Test
+    fun alarmRingsAfterItsEarlyRingIsDismissed() {
+        device.sleep()
+        val alarmTime = saveAlarm(earlyRingMinutes = 5)
+        moveClockCloseTo(alarmTime - 5 * 60_000)
+        awaitSound(playing = true)
+        press(RingingAction.DISMISS)
+        awaitSilence()
+
+        device.sleep()
+        moveClockCloseTo(alarmTime)
         awaitSound(playing = true)
         press(RingingAction.DISMISS)
         awaitSilence()
@@ -152,7 +169,7 @@ class RingingOnDeviceTest {
 
         val state = app.scheduler.state.value
         val ring = checkNotNull(state.ringing)
-        setClock(ring.at + checkNotNull(state.alarm(ring.alarmId)).ringLength - 5_000)
+        setClock(ring.at + checkNotNull(state.alarm(ring.alarmId)).ringingOptions.ringLength - 5_000)
         awaitSilence()
         assertTrue(app.scheduler.state.value.rings.isEmpty())
     }
@@ -197,11 +214,13 @@ class RingingOnDeviceTest {
     }
 
     /** An alarm with a sound of its own, since a new emulator may not have chosen its default one yet. */
-    private fun saveAlarm(cues: List<Cue> = emptyList(), wakeUpCheckMinutes: Int = 0): Long {
-        val time = LocalDateTime.now().plusMinutes(2).withSecond(0).withNano(0)
+    private fun saveAlarm(cues: List<Cue> = emptyList(), wakeUpCheckMinutes: Int = 0, earlyRingMinutes: Int = 0): Long {
+        val time = LocalDateTime.now().plusMinutes(2L + earlyRingMinutes).withSecond(0).withNano(0)
         val sound = Uri.fromFile(File(app.cacheDir, "alarm.wav").apply { writeBytes(silentWav()) })
         runBlocking {
-            app.scheduler.save(Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2, wakeUpCheckMinutes = wakeUpCheckMinutes, cues = cues))
+            val alarm = Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2, wakeUpCheckMinutes = wakeUpCheckMinutes, cues = cues)
+            val earlyRings = if (earlyRingMinutes > 0) listOf(EarlyRing(1, earlyRingMinutes, alarm.ringingOptions)) else emptyList()
+            app.scheduler.save(alarm.copy(earlyRings = earlyRings))
         }
         return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }

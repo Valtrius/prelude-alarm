@@ -11,7 +11,7 @@ Android alarm clock, timer and stopwatch whose alarms can fire Home Assistant au
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarm-dark.png">
-    <img src="docs/screenshots/alarm-light.png" width="195" alt="Timeline of an alarm and its cues">
+    <img src="docs/screenshots/alarm-light.png" width="195" alt="Timeline of an alarm, its early rings and its cues">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cue-dark.png">
@@ -97,7 +97,7 @@ actions:
       entity_id: button.pixel_i_m_up
 ```
 
-It needs no condition on the time: the button only counts from the moment the alarm starts to ring until the check ends, and never stops an alarm that rings.
+It needs no condition on the time: the button only counts from the alarm's own time, not its early rings, until the check ends. It never stops an alarm that rings or is still to ring.
 
 ### Without the event
 

@@ -3,6 +3,8 @@ package com.preludealarm.android.backup
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.EarlyRing
+import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.timer.RecentTimer
 import org.junit.Assert.assertEquals
@@ -16,6 +18,7 @@ class BackupTest {
     private val alarm = Alarm(
         id = 4, hour = 6, minute = 30, label = "Work", days = setOf(1, 2), resumeOn = LocalDate.of(2026, 12, 28),
         cues = listOf(Cue(1, "heating", Anchor.ALARM_TIME, -45)),
+        earlyRings = listOf(EarlyRing(1, 20, RingingOptions(soundUri = "content://birds", fadeInSeconds = 60))),
     )
     private val backup = Backup(1_000, listOf(alarm), listOf(RecentTimer(240_000, "Tea")), settings)
 
@@ -39,6 +42,10 @@ class BackupTest {
             alarm.copy(days = setOf(8)),
             alarm.copy(snoozeMinutes = 0),
             alarm.copy(ringMinutes = 0),
+            alarm.copy(earlyRings = listOf(EarlyRing(1, 0))),
+            alarm.copy(earlyRings = listOf(EarlyRing(1, 121))),
+            alarm.copy(earlyRings = listOf(EarlyRing(1, 10), EarlyRing(2, 10))),
+            alarm.copy(earlyRings = listOf(EarlyRing(1, 10, RingingOptions(snoozeMinutes = 0)))),
             alarm.copy(cues = listOf(Cue(1, "Not a topic", Anchor.ALARM_TIME, 0))),
         )
         unusable.forEach { assertNull(it.toString(), Backup.decode(backup.copy(alarms = listOf(it)).encode())) }

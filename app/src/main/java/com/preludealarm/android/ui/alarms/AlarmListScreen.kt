@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +78,7 @@ import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.WakeUpCheck
+import com.preludealarm.android.model.earlyRingTime
 import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDays
@@ -119,7 +121,7 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
     suspend fun toggle(alarm: Alarm, enabled: Boolean) {
         snackbar.currentSnackbarData?.dismiss()
         // Counted before turning it off, which forgets that its next occurrence may have been dismissed early.
-        val afterNext = if (alarm.repeats && state.ring(alarm.id) == null) planner.resumeAfterSkipping(alarm, 1, app.scheduler.now()) else null
+        val afterNext = if (alarm.repeats && state.ring(alarm.id)?.isEarly != false) planner.resumeAfterSkipping(alarm, 1, app.scheduler.now()) else null
         app.scheduler.setEnabled(listOf(alarm.id), enabled)
         if (enabled) return showRingsIn(context, alarm.id)
         if (afterNext == null) return
@@ -365,15 +367,23 @@ private fun AlarmCard(
     ) {
         Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
                         formatTime(context, alarm.hour, alarm.minute),
                         fontSize = 40.sp,
                         fontWeight = FontWeight.Light,
                         color = content,
+                        modifier = Modifier.alignByBaseline().padding(end = 10.dp),
                     )
+                    alarm.activeEarlyRings.firstOrNull()?.let(alarm::earlyRingTime)?.let { first ->
+                        Text(
+                            stringResource(R.string.rings_from, formatTime(context, first.hour, first.minute)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (active) MaterialTheme.colorScheme.onSurfaceVariant else content,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                    }
                     if (alarm.silent) {
-                        Spacer(Modifier.width(10.dp))
                         Icon(Icons.Outlined.NotificationsOff, contentDescription = stringResource(R.string.silent), tint = content, modifier = Modifier.size(20.dp))
                     }
                 }
@@ -393,13 +403,15 @@ private fun AlarmCard(
                 else -> Switch(checked = alarm.enabled, onCheckedChange = onToggle)
             }
         }
-        summarizeCues(context, alarm)?.let { cues ->
+        val cues = summarizeCues(context, alarm)
+        if (cues != null || alarm.activeEarlyRings.isNotEmpty()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 CueStrip(alarm, active, background = container)
-                Text(cues, style = MaterialTheme.typography.labelMedium, color = content)
+                if (cues != null) Text(cues, style = MaterialTheme.typography.labelMedium, color = content)
             }
         }
-        if (ring?.state == RingState.SNOOZED) {
+        // Being up ends a snoozed early ring along with what it announces.
+        if (ring?.state == RingState.SNOOZED && !(ring.isEarly && onDismissEarly != null)) {
             CardButton(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss), enabled = selected == null, onDismiss)
         } else if (check != null) {
             CardButton(Icons.Outlined.WbSunny, stringResource(R.string.im_up), enabled = selected == null, onUp)

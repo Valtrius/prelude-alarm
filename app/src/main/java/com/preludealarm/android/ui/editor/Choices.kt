@@ -85,18 +85,7 @@ fun ChoiceItems(choices: List<Choice>) {
 @Composable
 private fun ChipsChoiceItem(choice: Choice) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(choice.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.weight(1f)) {
-                Text(choice.title, style = MaterialTheme.typography.bodyLarge)
-                if (choice.supporting != null) {
-                    Text(choice.supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (choice.unit != null) {
-                Text(choice.unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        ChipsHeader(choice.icon, choice.title, choice.supporting, choice.unit)
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ChipSpacing)) {
             choice.options.forEach { option ->
                 ChoiceChip(
@@ -112,16 +101,33 @@ private fun ChipsChoiceItem(choice: Choice) {
     }
 }
 
+@Composable
+fun ChipsHeader(icon: ImageVector, title: String, supporting: String? = null, unit: String? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (unit != null) {
+            Text(unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 /** One of several options, which reads as [description] when its label is not enough. */
 @Composable
-fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, container: Color, modifier: Modifier = Modifier, description: String = label) {
+fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, container: Color, modifier: Modifier = Modifier, description: String = label, enabled: Boolean = true) {
     val style = MaterialTheme.typography.labelLarge
     Surface(
         selected = selected,
         onClick = onClick,
+        enabled = enabled,
         shape = MaterialTheme.shapes.small,
         color = if (selected) MaterialTheme.colorScheme.primary else container,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
         modifier = modifier.heightIn(min = 40.dp).semantics {
             role = Role.RadioButton
             contentDescription = description

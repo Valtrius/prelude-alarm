@@ -3,6 +3,7 @@ package com.preludealarm.android.ui.alarms
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.EarlyRing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,6 +29,15 @@ class CueStripLayoutTest {
         val layout = layout(Anchor.DISMISSAL to 0, Anchor.ALARM_TIME to 15)
         assertTrue(layout.after.single() > CueStripLayout.ALARM)
         assertTrue(layout.dismissal.single() > layout.after.single())
+    }
+
+    @Test
+    fun `puts early rings on the same scale as cues`() {
+        val alarm = Alarm(1, 6, 30, cues = listOf(Cue(1, "heating", Anchor.ALARM_TIME, -20)), earlyRings = listOf(EarlyRing(1, 20), EarlyRing(2, 40)))
+        val layout = CueStripLayout(alarm)
+        assertEquals(listOf(0f, CueStripLayout.ALARM / 2), layout.earlyRings)
+        assertEquals(listOf(CueStripLayout.ALARM / 2), layout.before)
+        assertEquals(emptyList<Float>(), CueStripLayout(alarm.copy(silent = true)).earlyRings)
     }
 
     @Test
