@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -64,6 +65,7 @@ import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.settings.TimeEntry
 import com.preludealarm.android.ui.HomeAssistantHelpDialog
 import com.preludealarm.android.ui.UpdateCard
+import com.preludealarm.android.ui.openPage
 import com.preludealarm.android.update.UpdateChannel
 import com.preludealarm.android.update.UpdateStatus
 import com.preludealarm.android.update.Updater
@@ -326,7 +328,12 @@ private fun UpdateSection(updater: Updater, onSwitch: (UpdateChannel) -> Job, on
         }
     }
 
-    SectionTitle(Icons.Outlined.SystemUpdate, stringResource(R.string.updates))
+    SectionTitle(Icons.Outlined.SystemUpdate, stringResource(R.string.updates)) {
+        val context = LocalContext.current
+        IconButton(onClick = { openPage(context, Updater.RELEASES_PAGE) }) {
+            Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = stringResource(R.string.release_notes))
+        }
+    }
     Choice(
         title = stringResource(R.string.update_channel),
         options = listOf(

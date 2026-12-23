@@ -64,7 +64,7 @@ fun UpdateCard(includeSkipped: Boolean, modifier: Modifier = Modifier) {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                         TextButton(
-                            onClick = { val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, release.notesUrl.toUri())) } },
+                            onClick = { openPage(context, release.notesUrl) },
                             colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
                         ) {
                             Text(stringResource(R.string.release_notes))
@@ -77,6 +77,11 @@ fun UpdateCard(includeSkipped: Boolean, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Does nothing on a phone without a browser. */
+fun openPage(context: Context, url: String) {
+    val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
 
 @Composable
