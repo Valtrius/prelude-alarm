@@ -50,6 +50,7 @@ class BackupTest {
         )
         unusable.forEach { assertNull(it.toString(), Backup.decode(backup.copy(alarms = listOf(it)).encode())) }
         assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(0))).encode()))
+        assertNull(Backup.decode(backup.encode().replace("2026-12-28", "2026-12-8")))
     }
 
     @Test

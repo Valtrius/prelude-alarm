@@ -1,5 +1,8 @@
 package com.preludealarm.android.ui.editor
 
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+
 /**
  * Keypad time entry: digits fill from the right, so typing 7, 3, 0 gives 07:30.
  * Past four digits the oldest one is dropped, so a wrong digit is fixed by typing on.
@@ -30,5 +33,10 @@ data class KeypadTime(val digits: String = "", private val replaceOnType: Boolea
     companion object {
         /** Shows an existing time; the first digit typed starts a new entry. */
         fun showing(hour: Int, minute: Int): KeypadTime = KeypadTime("%02d%02d".format(hour, minute), replaceOnType = true)
+
+        val SAVER: Saver<KeypadTime, Any> = listSaver(
+            save = { listOf(it.digits, it.replaceOnType) },
+            restore = { (digits, replaceOnType) -> KeypadTime(digits as String, replaceOnType as Boolean) },
+        )
     }
 }

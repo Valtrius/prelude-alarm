@@ -131,7 +131,7 @@ object Notifications {
                 .setContentText(context.getString(R.string.status_snoozed, formatTime(context, ring.at)))
                 .setOngoing(true)
                 .setSilent(true)
-                .setContentIntent(openApp(context))
+                .setContentIntent(MainActivity.show(context))
                 .addAction(0, context.getString(R.string.dismiss), AlarmReceiver.intent(context, AlarmReceiver.ACTION_DISMISS, ring.alarmId))
                 .build()
             manager.notify(SNOOZED_BASE + ring.alarmId.toInt(), notification)
@@ -158,7 +158,7 @@ object Notifications {
             .setWhen(check.ringsAt)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
-            .setContentIntent(openApp(context))
+            .setContentIntent(MainActivity.show(context))
             .addAction(0, context.getString(R.string.im_up), AlarmReceiver.intent(context, AlarmReceiver.ACTION_UP, check.alarmId))
             .build()
         manager.notify(ID_WAKE_UP_CHECK, notification)
@@ -271,7 +271,7 @@ object Notifications {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.update_available, release.version))
             .setSilent(true)
-            .setContentIntent(openApp(context))
+            .setContentIntent(MainActivity.show(context))
             .addAction(0, context.getString(R.string.update), MainActivity.installUpdate(context))
             .addAction(0, context.getString(R.string.skip_version), SkipReceiver.intent(context, release.version))
             .build()
@@ -284,7 +284,7 @@ object Notifications {
         title: String,
         text: String?,
         @DrawableRes icon: Int = R.drawable.ic_notification,
-        open: PendingIntent = openApp(context),
+        open: PendingIntent = MainActivity.show(context),
     ) {
         val notification = NotificationCompat.Builder(context, CHANNEL_PROBLEMS)
             .setSmallIcon(icon)
@@ -296,10 +296,6 @@ object Notifications {
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, notification)
     }
-
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-        context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-    )
 }
 
 /** Foreground service type for alarms, available to apps holding an exact alarm permission. */

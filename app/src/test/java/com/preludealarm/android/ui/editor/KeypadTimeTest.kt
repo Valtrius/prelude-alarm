@@ -1,5 +1,6 @@
 package com.preludealarm.android.ui.editor
 
+import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +47,12 @@ class KeypadTimeTest {
         val entry = typed("615", KeypadTime.showing(7, 30))
         assertEquals(6, entry.hour)
         assertEquals(15, entry.minute)
+    }
+
+    @Test
+    fun `an existing time is still replaced once the screen is recreated`() {
+        val restored = with(KeypadTime.SAVER) { SaverScope { true }.save(KeypadTime.showing(7, 31))!!.let(::restore)!! }
+        assertEquals("615", typed("615", restored).digits)
     }
 
     @Test

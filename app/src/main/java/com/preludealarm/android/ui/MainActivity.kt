@@ -135,6 +135,9 @@ class MainActivity : ComponentActivity() {
         /** Goes through the activity so that the progress, and what Android asks to confirm, are visible. */
         fun installUpdate(context: Context): PendingIntent = open(context, ACTION_INSTALL_UPDATE)
 
+        /** Goes back to the screen that was left, rather than opening a second one over it. */
+        fun show(context: Context): PendingIntent = open(context, Intent.ACTION_MAIN)
+
         fun showTimers(context: Context): PendingIntent = open(context, AlarmClock.ACTION_SHOW_TIMERS)
 
         fun showStopwatch(context: Context): PendingIntent = open(context, ACTION_SHOW_STOPWATCH)
