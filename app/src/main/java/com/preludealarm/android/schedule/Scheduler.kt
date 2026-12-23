@@ -7,7 +7,6 @@ import com.preludealarm.android.delivery.CueDeliveryService
 import com.preludealarm.android.delivery.CueQueue
 import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.log.LogEntry
-import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.log.plusRecent
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.CueJob
@@ -72,6 +71,11 @@ class Scheduler(
     suspend fun snooze(alarmId: Long) = change { state, now -> Transition(snooze(state, alarmId, now)) to Unit }
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
     suspend fun confirmUp() = change { state, _ -> confirmUp(state) to Unit }
+    suspend fun confirmUpFromHomeAssistant(at: Long) = change { state, _ -> confirmUpFromHomeAssistant(state, at) to Unit }
+
+    /** Kept for the log, in case the user does not answer either. */
+    suspend fun reportListening(failure: SendFailure?) =
+        change { state, _ -> Transition(state.copy(wakeUpCheck = state.wakeUpCheck?.copy(failure = failure))) to Unit }
 
     /** Dismissing an alarm before it rings also tells that the user is up. */
     suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =
@@ -121,7 +125,7 @@ class Scheduler(
         }
         transition.missed.forEach { Notifications.missed(context, it.alarmId, it.label) }
         if (transition.checked.isNotEmpty()) {
-            val entries = transition.checked.map { LogEntry(now, it.label, if (it.up) Outcome.UP else Outcome.NOT_UP) }
+            val entries = transition.checked.map { LogEntry(now, it.label, it.outcome, it.failure) }
             log.update { it.plusRecent(entries) }
         }
         render(before)

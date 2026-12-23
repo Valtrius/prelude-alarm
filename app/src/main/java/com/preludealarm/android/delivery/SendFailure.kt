@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.preludealarm.android.R
 import com.preludealarm.android.mqtt.ConnectionRefused
 import com.preludealarm.android.mqtt.MqttException
+import com.preludealarm.android.mqtt.SubscriptionRefused
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -20,6 +21,7 @@ enum class SendFailure(@StringRes val message: Int) {
     companion object {
         fun of(error: Exception): SendFailure = when (error) {
             is ConnectionRefused -> refused(error.code)
+            is SubscriptionRefused -> NOT_AUTHORIZED
             is MqttException -> UNEXPECTED
             else -> UNREACHABLE
         }

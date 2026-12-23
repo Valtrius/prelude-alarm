@@ -60,6 +60,7 @@ fun LogScreen(onBack: () -> Unit) {
                     Outcome.PUBLISHED -> Triple(Icons.Outlined.CheckCircle, stringResource(R.string.outcome_published), MaterialTheme.colorScheme.primary)
                     Outcome.DROPPED -> Triple(Icons.Outlined.ErrorOutline, stringResource(R.string.outcome_dropped), MaterialTheme.colorScheme.error)
                     Outcome.UP -> Triple(Icons.Outlined.WbSunny, stringResource(R.string.outcome_up), MaterialTheme.colorScheme.primary)
+                    Outcome.UP_IN_HOME_ASSISTANT -> Triple(Icons.Outlined.WbSunny, stringResource(R.string.outcome_up_in_home_assistant), MaterialTheme.colorScheme.primary)
                     Outcome.NOT_UP -> Triple(Icons.Outlined.NotificationsActive, stringResource(R.string.outcome_not_up), MaterialTheme.colorScheme.error)
                     Outcome.TEST -> Triple(Icons.Outlined.Science, stringResource(R.string.outcome_test), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -67,7 +68,7 @@ fun LogScreen(onBack: () -> Unit) {
                     supportingContent = {
                         Column {
                             Text(formatDateTime(context, entry.at))
-                            entry.failure?.let { Text(stringResource(R.string.not_sent, stringResource(it.message))) }
+                            entry.failure?.let { Text(stringResource(if (entry.outcome.isWakeUpCheck) R.string.home_assistant_unheard else R.string.not_sent, stringResource(it.message))) }
                         }
                     },
                     leadingContent = { Icon(icon, contentDescription = null, tint = color) },

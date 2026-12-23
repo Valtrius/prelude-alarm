@@ -21,7 +21,10 @@ val SchedulerState.wakeUps: List<WakeUp>
             alarm(ring.alarmId)?.let { add(WakeUp(AlarmReceiver.ACTION_RING_END, it.id, ring.at + it.ringLength, rings = false)) }
         }
         wakeUpCheck?.let { check ->
-            if (!check.asked) add(WakeUp(AlarmReceiver.ACTION_CHECK, check.alarmId, check.askAt, rings = false))
+            if (!check.asked) {
+                add(WakeUp(AlarmReceiver.ACTION_LISTEN, check.alarmId, check.askAt - Planner.LISTENING_AHEAD, rings = false))
+                add(WakeUp(AlarmReceiver.ACTION_CHECK, check.alarmId, check.askAt, rings = false))
+            }
             // From the dismissal on, so that it rings even if the user could not be asked.
             add(WakeUp(AlarmReceiver.ACTION_CHECK_END, check.alarmId, check.ringsAt, rings = true))
         }

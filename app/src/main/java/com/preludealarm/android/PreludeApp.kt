@@ -6,7 +6,9 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import com.preludealarm.android.delivery.CueDelivery
+import com.preludealarm.android.delivery.WakeUpConfirmations
 import com.preludealarm.android.delivery.cueNames
+import com.preludealarm.android.delivery.hasWakeUpCheck
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.mqtt.Announcement
@@ -66,10 +68,15 @@ class PreludeApp : Application() {
             queue = scheduler,
             settings = { settings.state.value },
             cueNames = { scheduler.state.value.cueNames },
+            hasWakeUpCheck = { scheduler.state.value.hasWakeUpCheck },
             log = publishLog,
             announced = store("announced.json", Announcement.serializer().nullable) { null },
             onDropped = { Notifications.dropped(this, it) },
         )
+    }
+
+    val wakeUpConfirmations by lazy {
+        WakeUpConfirmations({ settings.state.value }, onConfirmed = scheduler::confirmUpFromHomeAssistant, onFailure = scheduler::reportListening)
     }
 
     val updater by lazy {
@@ -98,7 +105,7 @@ class PreludeApp : Application() {
         scope.launch { scheduler.reconcile() }
         scope.launch { timers.reconcile() }
         scope.launch { stopwatch.reconcile() }
-        scope.launch { scheduler.state.map { it.cueNames }.distinctUntilChanged().collect { cueDelivery.announce() } }
+        scope.launch { scheduler.state.map { it.cueNames to it.hasWakeUpCheck }.distinctUntilChanged().collect { cueDelivery.announce() } }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }

@@ -60,6 +60,8 @@ data class Ring(
     val state: RingState,
     /** When it started ringing, or when the snooze ends. */
     val at: Long,
+    /** When it first rang since its last dismissal, before any snooze. */
+    val since: Long = at,
 )
 
 @Serializable
@@ -73,6 +75,10 @@ data class WakeUpCheck(
     val askAt: Long,
     val ringsAt: Long,
     val asked: Boolean = false,
+    /** When the alarm began to ring: the user was not up before. */
+    val since: Long = alarmTime,
+    /** Why Home Assistant cannot be heard. */
+    val failure: SendFailure? = null,
 )
 
 /** A cue of a planned or dismissed occurrence, waiting for its time or for the broker. */

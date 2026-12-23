@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import android.os.PowerManager
 import com.preludealarm.android.app
 import com.preludealarm.android.delivery.CueDeliveryService
+import com.preludealarm.android.delivery.WakeUpConfirmationService
 import kotlinx.coroutines.launch
 
 class AlarmReceiver : BroadcastReceiver() {
@@ -19,6 +20,10 @@ class AlarmReceiver : BroadcastReceiver() {
             .acquire(10_000)
         if (intent.action == ACTION_DELIVER) {
             CueDeliveryService.start(context)
+            return
+        }
+        if (intent.action == ACTION_LISTEN) {
+            if (context.app.settings.state.value.isConnectionConfigured) WakeUpConfirmationService.start(context)
             return
         }
         val scheduler = context.app.scheduler
@@ -41,6 +46,7 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_TICK = "com.preludealarm.android.TICK"
         const val ACTION_SNOOZE_END = "com.preludealarm.android.SNOOZE_END"
         const val ACTION_RING_END = "com.preludealarm.android.RING_END"
+        const val ACTION_LISTEN = "com.preludealarm.android.LISTEN"
         const val ACTION_CHECK = "com.preludealarm.android.CHECK"
         const val ACTION_CHECK_END = "com.preludealarm.android.CHECK_END"
         const val ACTION_DELIVER = "com.preludealarm.android.DELIVER"

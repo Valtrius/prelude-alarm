@@ -36,6 +36,23 @@ class DiscoveryTest {
     }
 
     @Test
+    fun `a wake-up check adds a button that tells when it was pressed, even without cues`() {
+        val checked = pixel.copy(cues = emptySet(), wakeUpCheck = true)
+        val button = discoveryMessages(null, checked).single().components().values.single()
+        assertEquals(
+            Json.parseToJsonElement(
+                """{"platform":"button","unique_id":"prelude/pixel/wake-up-check/confirmation","name":"I'm up","icon":"mdi:weather-sunny",
+                   "command_topic":"prelude/pixel/wake-up-check/confirmation","command_template":"{{ now().isoformat() }}","retain":true,"qos":1}""",
+            ),
+            button,
+        )
+        val (removal, update) = discoveryMessages(pixel.copy(wakeUpCheck = true), pixel)
+        assertEquals(Json.parseToJsonElement("""{"platform":"button"}"""), removal.components()["CONFIRMATION"])
+        assertEquals(setOf("heating", "coffee"), update.components().keys)
+        assertEquals(0, discoveryMessages(checked, checked.copy(wakeUpCheck = false)).single().payload.size)
+    }
+
+    @Test
     fun `the phone is removed with its last cue`() {
         val message = discoveryMessages(pixel, pixel.copy(cues = emptySet())).single()
         assertTrue(message.retained)

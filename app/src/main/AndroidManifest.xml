@@ -79,6 +79,12 @@
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
 
+        <service
+            android:name=".delivery.WakeUpConfirmationService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+
         <receiver
             android:name=".schedule.AlarmReceiver"
             android:directBootAware="true"

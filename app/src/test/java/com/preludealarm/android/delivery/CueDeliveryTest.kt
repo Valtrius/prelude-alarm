@@ -56,7 +56,7 @@ class CueDeliveryTest {
     private val log by lazy { store("log", ListSerializer(LogEntry.serializer()), emptyList()) }
     private val delivery by lazy {
         val announced = store("announced", Announcement.serializer().nullable, null)
-        CueDelivery(queue, { settings }, { names }, log, announced, onDropped = { dropped += it }, clock = { now })
+        CueDelivery(queue, { settings }, { names }, { false }, log, announced, onDropped = { dropped += it }, clock = { now })
     }
 
     private fun <T> store(name: String, serializer: KSerializer<T>, value: T) =

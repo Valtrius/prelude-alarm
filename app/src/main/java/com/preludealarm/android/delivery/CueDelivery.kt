@@ -9,7 +9,7 @@ import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.mqtt.Announcement
 import com.preludealarm.android.mqtt.CuePayload
 import com.preludealarm.android.mqtt.MqttMessage
-import com.preludealarm.android.mqtt.MqttPublisher
+import com.preludealarm.android.mqtt.MqttClient
 import com.preludealarm.android.mqtt.PublishResult
 import com.preludealarm.android.mqtt.cueTopic
 import com.preludealarm.android.mqtt.discoveryMessages
@@ -38,11 +38,12 @@ class CueDelivery(
     private val queue: CueQueue,
     private val settings: () -> Settings,
     private val cueNames: () -> Set<String>,
+    private val hasWakeUpCheck: () -> Boolean,
     private val log: JsonFileStore<List<LogEntry>>,
     private val announced: JsonFileStore<Announcement?>,
     private val onDropped: (CueJob) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val publisher: MqttPublisher = MqttPublisher(),
+    private val client: MqttClient = MqttClient(),
 ) {
     private val delivering = Mutex()
     private val announcing = Mutex()
@@ -83,12 +84,12 @@ class CueDelivery(
     }
 
     /**
-     * Announces the cues if they changed since the last time it succeeded, or if [again] in case the broker lost them.
+     * Announces the cues and the wake-up check if they changed since the last time it succeeded, or if [again] in case the broker lost them.
      * A failure is made up for the next time this is called, or once cues are delivered.
      */
     suspend fun announce(again: Boolean = false) = announcing.withLock {
         val settings = configuredSettings() ?: return@withLock
-        val wanted = Announcement(settings.broker.host, settings.broker.port, settings.device, cueNames())
+        val wanted = Announcement(settings.broker.host, settings.broker.port, settings.device, cueNames(), hasWakeUpCheck())
         val last = announced.state.value
         if (wanted == last && !again) return@withLock
         val messages = discoveryMessages(last, wanted)
@@ -132,12 +133,15 @@ class CueDelivery(
     }
 
     private suspend fun send(settings: Settings, messages: List<MqttMessage>): PublishResult =
-        withContext(Dispatchers.IO) { publisher.publish(settings.broker, clientId(settings), messages) }
+        withContext(Dispatchers.IO) { client.publish(settings.broker, newClientId(settings), messages) }
 
     private fun configuredSettings(): Settings? = settings().takeIf { it.isConnectionConfigured }
 
-    private fun clientId(settings: Settings) = "prelude-${settings.device}-${UUID.randomUUID().toString().take(8)}"
 }
+
+fun newClientId(settings: Settings) = "prelude-${settings.device}-${UUID.randomUUID().toString().take(8)}"
 
 /** Cues of the same name share one topic, whatever the alarm. */
 val SchedulerState.cueNames: Set<String> get() = alarms.flatMapTo(mutableSetOf()) { alarm -> alarm.cues.map { it.name } }
+
+val SchedulerState.hasWakeUpCheck: Boolean get() = alarms.any { !it.silent && it.wakeUpCheckMinutes > 0 }

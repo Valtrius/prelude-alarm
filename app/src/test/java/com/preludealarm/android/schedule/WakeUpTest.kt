@@ -59,7 +59,8 @@ class WakeUpTest {
         val waiting = planner.dismiss(ringing, 1, alarmTime)
         val ring = WakeUp(AlarmReceiver.ACTION_CHECK_END, 1, at(21, 7, 37), rings = true)
         val next = occurrence(at(22, 7, 30))
-        assertEquals(listOf(next, WakeUp(AlarmReceiver.ACTION_CHECK, 1, at(21, 7, 35), rings = false), ring), waiting.wakeUps)
+        val listen = WakeUp(AlarmReceiver.ACTION_LISTEN, 1, at(21, 7, 35) - Planner.LISTENING_AHEAD, rings = false)
+        assertEquals(listOf(next, listen, WakeUp(AlarmReceiver.ACTION_CHECK, 1, at(21, 7, 35), rings = false), ring), waiting.wakeUps)
         assertEquals(listOf(next, ring), planner.reconcile(waiting, at(21, 7, 35)).state.wakeUps)
         assertEquals(listOf(next), planner.confirmUp(waiting).state.wakeUps)
     }
