@@ -9,6 +9,7 @@ import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
+import com.preludealarm.android.model.WakeUpCheck
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -18,15 +19,18 @@ import java.util.UUID
 /** An occurrence of an alarm that ended without being dismissed. */
 data class Missed(val alarmId: Long, val label: String)
 
+/** How the wake-up check of an alarm ended. */
+data class CheckedWakeUp(val label: String, val up: Boolean)
+
 /** The cues to publish now, and those whose retry window ended before. */
 data class ClaimedCues(val due: List<CueJob>, val expired: List<CueJob>)
 
 data class SettledCues(val published: List<CueJob>, val dropped: List<CueJob>)
 
-data class Transition(val state: SchedulerState, val missed: List<Missed> = emptyList()) {
+data class Transition(val state: SchedulerState, val missed: List<Missed> = emptyList(), val checked: List<CheckedWakeUp> = emptyList()) {
     fun then(next: (SchedulerState) -> Transition): Transition {
         val result = next(state)
-        return Transition(result.state, missed + result.missed)
+        return Transition(result.state, missed + result.missed, checked + result.checked)
     }
 }
 
@@ -82,7 +86,8 @@ class Planner(
         val exists = state.alarm(alarm.id) != null
         val alarms = if (exists) state.alarms.map { if (it.id == alarm.id) alarm else it } else state.alarms + alarm
         val rings = if (alarm.silent) state.rings.filterNot { it.alarmId == alarm.id } else state.rings
-        return replan(state.copy(alarms = alarms, rings = rings), alarm.id, now)
+        val saved = state.copy(alarms = alarms, rings = rings)
+        return replan(if (alarm.silent) saved.withoutCheckOf(alarm.id) else saved, alarm.id, now)
     }
 
     /**
@@ -107,7 +112,7 @@ class Planner(
             alarms = state.alarms.map { if (it.id == alarmId) alarm.copy(enabled = enabled, resumeOn = null, dismissedEarly = null) else it },
             rings = if (enabled) state.rings else state.rings.filterNot { it.alarmId == alarmId },
         )
-        return replan(updated, alarmId, now)
+        return replan(if (enabled) updated else updated.withoutCheckOf(alarmId), alarmId, now)
     }
 
     /** The alarms still to ring, or ringing, that match a [search] made by another app. */
@@ -164,7 +169,7 @@ class Planner(
         occurrences = state.occurrences.filterNot { it.alarmId == alarmId },
         rings = state.rings.filterNot { it.alarmId == alarmId },
         jobs = state.jobs.filterNot { it.alarmId == alarmId },
-    )
+    ).withoutCheckOf(alarmId)
 
     /**
      * Replaces every alarm by the [imported] ones, under new ids. Those that ring once and whose time passed
@@ -245,8 +250,38 @@ class Planner(
         val ring = state.ring(alarmId) ?: return state
         val dismissed = if (ring.state == RingState.RINGING) state.rings.filter { it.state == RingState.RINGING } else listOf(ring)
         val jobs = dismissed.filter { it.cuesEnabled }.flatMap { ended -> state.alarm(ended.alarmId)?.let { dismissalJobs(it, ended.alarmTime, now) }.orEmpty() }
-        return state.copy(rings = state.rings - dismissed.toSet(), jobs = state.jobs + jobs)
+        val check = dismissed.mapNotNull { wakeUpCheck(state, it, now) }.minByOrNull { it.askAt } ?: state.wakeUpCheck
+        return state.copy(rings = state.rings - dismissed.toSet(), jobs = state.jobs + jobs, wakeUpCheck = check)
     }
+
+    private fun wakeUpCheck(state: SchedulerState, dismissed: Ring, now: Long): WakeUpCheck? {
+        val alarm = state.alarm(dismissed.alarmId)?.takeIf { it.wakeUpCheckMinutes > 0 } ?: return null
+        val askAt = now + alarm.wakeUpCheckMinutes * MINUTE
+        return WakeUpCheck(alarm.id, dismissed.alarmTime, askAt, askAt + ANSWER_TIME)
+    }
+
+    fun confirmUp(state: SchedulerState): Transition {
+        val check = state.wakeUpCheck ?: return Transition(state)
+        return Transition(state.copy(wakeUpCheck = null), checked = listOf(CheckedWakeUp(state.alarm(check.alarmId)?.label.orEmpty(), up = true)))
+    }
+
+    /** Asks whether the user is up once it is time to, then rings again if they did not answer. */
+    private fun followWakeUpCheck(state: SchedulerState, now: Long): Transition {
+        val check = state.wakeUpCheck?.takeIf { it.askAt <= now + TOLERANCE } ?: return Transition(state)
+        if (check.ringsAt > now + TOLERANCE) return Transition(state.copy(wakeUpCheck = check.copy(asked = true)))
+        val ended = state.copy(wakeUpCheck = null)
+        val alarm = state.alarm(check.alarmId) ?: return Transition(ended)
+        val checked = listOf(CheckedWakeUp(alarm.label, up = false))
+        return when {
+            // Edited to ring again meanwhile, which is a new occurrence with its own cues.
+            state.ring(alarm.id) != null -> Transition(ended, checked = checked)
+            now - check.ringsAt < alarm.ringLength ->
+                Transition(startRinging(ended, Ring(alarm.id, check.alarmTime, cuesEnabled = false, RingState.RINGING, now)), checked = checked)
+            else -> Transition(ended, listOf(Missed(alarm.id, alarm.label)), checked)
+        }
+    }
+
+    private fun SchedulerState.withoutCheckOf(alarmId: Long) = if (wakeUpCheck?.alarmId == alarmId) copy(wakeUpCheck = null) else this
 
     /** Whether the next occurrence is close enough to be dismissed before it rings: it may have begun, or begins soon. */
     fun canDismissEarly(state: SchedulerState, alarmId: Long, now: Long): Boolean {
@@ -305,7 +340,7 @@ class Planner(
             transition = transition.then { tick(it, occurrence.alarmId, now) }
         }
         transition.state.rings.forEach { ring -> transition = transition.then { endSnooze(it, ring.alarmId, now) } }
-        return transition
+        return transition.then { followWakeUpCheck(it, now) }
     }
 
     /** True when the time zone moved its alarm time, or when the clock was set back before an earlier occurrence. */
@@ -372,6 +407,9 @@ class Planner(
 
         /** How long before its alarm time an occurrence can be dismissed, unless its first cue is sent earlier. */
         const val EARLY_DISMISSAL = 2 * 60 * MINUTE
+
+        /** How long the user has to confirm that they are up. */
+        const val ANSWER_TIME = 2 * MINUTE
 
         /** AlarmManager may deliver slightly early; within this margin an alarm time counts as come. */
         const val TOLERANCE = 2_000L

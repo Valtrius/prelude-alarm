@@ -2,6 +2,7 @@ package com.preludealarm.android.ringing
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -15,6 +16,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.preludealarm.android.PreludeApp
+import com.preludealarm.android.R
 import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
@@ -96,6 +98,32 @@ class RingingOnDeviceTest {
     }
 
     @Test
+    fun alarmRingsAgainUntilTheUserIsUp() {
+        device.sleep()
+        moveClockCloseTo(saveAlarm(wakeUpCheckMinutes = 5))
+        awaitSound(playing = true)
+        press(RingingAction.DISMISS)
+        awaitSilence()
+
+        device.sleep()
+        setClock(checkNotNull(app.scheduler.state.value.wakeUpCheck).askAt - 5_000)
+        val question = awaitNotificationAction(app.getString(R.string.im_up))
+        moveClockCloseTo(checkNotNull(app.scheduler.state.value.wakeUpCheck).ringsAt)
+        awaitSound(playing = true)
+        // Too late: only the ringing screen stops it from now on.
+        question.actionIntent.send()
+        press(RingingAction.DISMISS)
+        awaitSilence()
+
+        setClock(checkNotNull(app.scheduler.state.value.wakeUpCheck).askAt - 5_000)
+        awaitNotificationAction(app.getString(R.string.im_up)).actionIntent.send()
+        await("the user to be up") { app.scheduler.state.value.wakeUpCheck == null }
+        await("the question to go") { notifications.activeNotifications.isEmpty() }
+        await("both checks to be logged") { app.publishLog.state.value.take(2).map { it.outcome } == listOf(Outcome.UP, Outcome.NOT_UP) }
+        assertTrue(app.scheduler.state.value.rings.isEmpty())
+    }
+
+    @Test
     fun alarmStopsOnItsOwn() {
         device.wakeUp()
         moveClockCloseTo(saveAlarm())
@@ -144,11 +172,11 @@ class RingingOnDeviceTest {
     }
 
     /** An alarm with a sound of its own, since a new emulator may not have chosen its default one yet. */
-    private fun saveAlarm(cues: List<Cue> = emptyList()): Long {
+    private fun saveAlarm(cues: List<Cue> = emptyList(), wakeUpCheckMinutes: Int = 0): Long {
         val time = LocalDateTime.now().plusMinutes(2).withSecond(0).withNano(0)
         val sound = Uri.fromFile(File(app.cacheDir, "alarm.wav").apply { writeBytes(silentWav()) })
         runBlocking {
-            app.scheduler.save(Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2, cues = cues))
+            app.scheduler.save(Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2, wakeUpCheckMinutes = wakeUpCheckMinutes, cues = cues))
         }
         return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
@@ -179,11 +207,12 @@ class RingingOnDeviceTest {
         button.click()
     }
 
-    private fun pressInNotification(action: RingingAction) {
-        val name = app.getString(action.label)
+    private fun pressInNotification(action: RingingAction) = awaitNotificationAction(app.getString(action.label)).actionIntent.send()
+
+    private fun awaitNotificationAction(name: String): Notification.Action {
         fun find() = notifications.activeNotifications.flatMap { it.notification.actions.orEmpty().asList() }.firstOrNull { it.title.startsWith(name) }
-        await("a notification to offer $action") { find() != null }
-        checkNotNull(find()).actionIntent.send()
+        await("a notification to offer $name") { find() != null }
+        return checkNotNull(find())
     }
 
     private fun awaitSound(playing: Boolean) = await(if (playing) "the alarm sound" else "the alarm sound to stop") {

@@ -6,6 +6,9 @@ import android.util.Log
 import com.preludealarm.android.delivery.CueDeliveryService
 import com.preludealarm.android.delivery.CueQueue
 import com.preludealarm.android.delivery.SendFailure
+import com.preludealarm.android.log.LogEntry
+import com.preludealarm.android.log.Outcome
+import com.preludealarm.android.log.plusRecent
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.CueJob
 import com.preludealarm.android.model.SchedulerState
@@ -28,6 +31,7 @@ import java.time.ZoneId
 class Scheduler(
     private val context: Context,
     private val store: JsonFileStore<SchedulerState>,
+    private val log: JsonFileStore<List<LogEntry>>,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : CueQueue {
     val state: StateFlow<SchedulerState> = store.state
@@ -67,8 +71,11 @@ class Scheduler(
     suspend fun delete(alarmIds: Collection<Long>) = change { state, _ -> Transition(alarmIds.fold(state, ::delete)) to Unit }
     suspend fun snooze(alarmId: Long) = change { state, now -> Transition(snooze(state, alarmId, now)) to Unit }
     suspend fun dismiss(alarmId: Long) = change { state, now -> Transition(dismiss(state, alarmId, now)) to Unit }
+    suspend fun confirmUp() = change { state, _ -> confirmUp(state) to Unit }
+
+    /** Dismissing an alarm before it rings also tells that the user is up. */
     suspend fun dismissEarly(alarmId: Long, cancelledCues: Set<String>) =
-        change { state, now -> Transition(dismissEarly(state, alarmId, now, cancelledCues)) to Unit }
+        change { state, now -> confirmUp(state).then { Transition(dismissEarly(it, alarmId, now, cancelledCues)) } to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
 
     override suspend fun claimDue(): ClaimedCues = change { state, now ->
@@ -85,6 +92,7 @@ class Scheduler(
         val state = store.state.value
         SystemAlarms.sync(context, before.wakeUps, state.wakeUps)
         Notifications.syncSnoozed(context, state)
+        Notifications.syncWakeUpCheck(context, state)
         if (state.ringing != null) RingingService.start(context)
         if (state.jobs.any { it.nextAttemptAt <= clock() }) deliverNow()
     }
@@ -105,12 +113,17 @@ class Scheduler(
     private suspend fun <R> change(operation: Planner.(SchedulerState, Long) -> Pair<Transition, R>): R = withContext(NonCancellable) {
         val now = clock()
         val planner = planner()
-        val (before, missed, result) = store.updateAndGet { state ->
+        val (before, transition, result) = store.updateAndGet { state ->
             val caughtUp = planner.reconcile(state, now)
-            val (transition, result) = planner.operation(caughtUp.state, now)
-            transition.state to Triple(state, caughtUp.missed + transition.missed, result)
+            val (operated, result) = planner.operation(caughtUp.state, now)
+            val transition = caughtUp.then { operated }
+            transition.state to Triple(state, transition, result)
         }
-        missed.forEach { Notifications.missed(context, it.alarmId, it.label) }
+        transition.missed.forEach { Notifications.missed(context, it.alarmId, it.label) }
+        if (transition.checked.isNotEmpty()) {
+            val entries = transition.checked.map { LogEntry(now, it.label, if (it.up) Outcome.UP else Outcome.NOT_UP) }
+            log.update { it.plusRecent(entries) }
+        }
         render(before)
         result
     }

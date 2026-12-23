@@ -28,6 +28,8 @@ data class Alarm(
     val snoozeMinutes: Int = 10,
     /** Counted from the end of the fade-in. */
     val ringMinutes: Int = 10,
+    /** How long after its dismissal the user is asked whether they are up; 0 for never. */
+    val wakeUpCheckMinutes: Int = 0,
     /** Occurrences dated before this day are skipped. */
     @Serializable(with = LocalDateSerializer::class)
     val resumeOn: LocalDate? = null,

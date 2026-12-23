@@ -12,6 +12,8 @@ data class SchedulerState(
     val occurrences: List<Occurrence> = emptyList(),
     val rings: List<Ring> = emptyList(),
     val jobs: List<CueJob> = emptyList(),
+    /** Only one at a time, since it is about the user rather than the alarm. */
+    val wakeUpCheck: WakeUpCheck? = null,
     val lastId: Long = 0,
     /** The resume date given to every repeating alarm at once. */
     @Serializable(with = LocalDateSerializer::class)
@@ -53,6 +55,7 @@ data class Occurrence(
 data class Ring(
     val alarmId: Long,
     val alarmTime: Long,
+    /** Also false when it rings again after a dismissal, whose cues were already sent. */
     val cuesEnabled: Boolean,
     val state: RingState,
     /** When it started ringing, or when the snooze ends. */
@@ -61,6 +64,16 @@ data class Ring(
 
 @Serializable
 enum class RingState { RINGING, SNOOZED }
+
+/** A dismissed occurrence that rings again unless the user confirms that they are up. */
+@Serializable
+data class WakeUpCheck(
+    val alarmId: Long,
+    val alarmTime: Long,
+    val askAt: Long,
+    val ringsAt: Long,
+    val asked: Boolean = false,
+)
 
 /** A cue of a planned or dismissed occurrence, waiting for its time or for the broker. */
 @Serializable

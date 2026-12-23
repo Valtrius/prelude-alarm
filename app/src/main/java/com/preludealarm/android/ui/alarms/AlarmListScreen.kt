@@ -76,6 +76,7 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingState
+import com.preludealarm.android.model.WakeUpCheck
 import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDays
@@ -205,11 +206,13 @@ fun AlarmListScreen(onEdit: (Long) -> Unit, onSettings: () -> Unit, onLog: () ->
                     alarm = alarm,
                     occurrence = state.occurrence(alarm.id),
                     ring = state.ring(alarm.id),
+                    check = state.wakeUpCheck?.takeIf { it.alarmId == alarm.id },
                     selected = if (selecting) alarm.id in selectedIds else null,
                     onSelect = { selected -> selectedIds = if (selected) selectedIds + alarm.id else selectedIds - alarm.id },
                     onClick = { onEdit(alarm.id) },
                     onToggle = { enabled -> scope.launch { toggle(alarm, enabled) } },
                     onDismiss = { scope.launch { app.scheduler.dismiss(alarm.id) } },
+                    onUp = { scope.launch { app.scheduler.confirmUp() } },
                     onDismissEarly = if (planner.canDismissEarly(state, alarm.id, now)) ({ dismissing = alarm.id }) else null,
                 )
             }
@@ -331,18 +334,20 @@ private fun AlarmCard(
     alarm: Alarm,
     occurrence: Occurrence?,
     ring: Ring?,
+    check: WakeUpCheck?,
     /** Null when no alarm is being selected. */
     selected: Boolean?,
     onSelect: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    onUp: () -> Unit,
     onDismissEarly: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val paused = alarm.enabled && alarm.isPaused(LocalDate.now())
     val active = alarm.enabled && !paused
-    val status = status(alarm, occurrence, ring, context)
+    val status = status(alarm, occurrence, ring, check, context)
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
     val container = when {
         selected == true -> MaterialTheme.colorScheme.secondaryContainer
@@ -396,8 +401,10 @@ private fun AlarmCard(
         }
         if (ring?.state == RingState.SNOOZED) {
             CardButton(Icons.Outlined.AlarmOff, stringResource(R.string.dismiss), enabled = selected == null, onDismiss)
+        } else if (check != null) {
+            CardButton(Icons.Outlined.WbSunny, stringResource(R.string.im_up), enabled = selected == null, onUp)
         } else if (onDismissEarly != null) {
-            CardButton(Icons.Outlined.WbSunny, stringResource(R.string.dismiss_early), enabled = selected == null, onDismissEarly)
+            CardButton(Icons.Outlined.WbSunny, stringResource(R.string.im_up), enabled = selected == null, onDismissEarly)
         }
     }
 }
@@ -430,12 +437,14 @@ private fun CardButton(icon: ImageVector, text: String, enabled: Boolean, onClic
 private class Status(val icon: ImageVector, val text: String, val color: Color)
 
 @Composable
-private fun status(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, context: Context): Status? {
+private fun status(alarm: Alarm, occurrence: Occurrence?, ring: Ring?, check: WakeUpCheck?, context: Context): Status? {
     val today = LocalDate.now()
     val colors = MaterialTheme.colorScheme
     return when {
         ring?.state == RingState.RINGING -> Status(Icons.Outlined.NotificationsActive, stringResource(R.string.status_ringing), colors.primary)
         ring?.state == RingState.SNOOZED -> Status(Icons.Outlined.Snooze, stringResource(R.string.status_snoozed, formatTime(context, ring.at)), colors.primary)
+        check?.asked == true -> Status(Icons.Outlined.WbSunny, stringResource(R.string.rings_again_at, formatTime(context, check.ringsAt)), colors.primary)
+        check != null -> Status(Icons.Outlined.WbSunny, stringResource(R.string.wake_up_check_at, formatTime(context, check.askAt)), colors.primary)
         !alarm.enabled -> null
         alarm.isPaused(today) && occurrence != null ->
             Status(Icons.Outlined.EventBusy, stringResource(R.string.status_paused, formatDay(context, occurrence.date, today)), colors.onSurfaceVariant)

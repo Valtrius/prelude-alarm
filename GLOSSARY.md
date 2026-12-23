@@ -24,6 +24,13 @@ An occurrence that ended without being dismissed, because it stopped ringing on 
 **Dismissal**:
 The user ending an occurrence, when it rings or shortly before if they are already up.
 
+**Wake-up check**:
+What follows the dismissal of an alarm that has one: after a delay, the user is asked whether they are up, and the occurrence rings again if they do not answer. It is about the user, so there is only one at a time, whatever the number of alarms.
+_Avoid_: Fallback, confirmation alarm
+
+**Confirmation**:
+The user being known to be up, which ends the wake-up check. It never dismisses or cancels an alarm.
+
 ## Timers
 
 **Timer**:

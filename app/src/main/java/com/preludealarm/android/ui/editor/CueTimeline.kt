@@ -193,5 +193,6 @@ private fun ringingSummary(alarm: Alarm): String? {
         alarm.soundTitle,
         if (alarm.fadeInSeconds > 0) stringResource(R.string.summary_fade_in, formatSeconds(context, alarm.fadeInSeconds)) else null,
         stringResource(R.string.summary_snooze, formatDuration(context, alarm.snoozeMinutes)),
+        if (alarm.wakeUpCheckMinutes > 0) stringResource(R.string.summary_wake_up_check, formatDuration(context, alarm.wakeUpCheckMinutes)) else null,
     ).joinToString(" · ")
 }

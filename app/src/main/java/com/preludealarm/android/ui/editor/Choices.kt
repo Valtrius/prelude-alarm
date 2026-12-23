@@ -42,7 +42,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** A number picked among presets. With a [unit], chips show bare numbers next to it. */
+/** A number picked among presets. With a [unit], chips show bare numbers next to it, except for 0 which stands for none. */
 class Choice(
     val icon: ImageVector,
     val title: String,
@@ -55,7 +55,7 @@ class Choice(
 ) {
     val options = if (value in presets) presets else (presets + value).sorted()
 
-    fun chipLabel(option: Int) = if (unit == null) format(option) else option.toString()
+    fun chipLabel(option: Int) = if (unit == null || option == 0) format(option) else option.toString()
 }
 
 private val ChipSpacing = 6.dp

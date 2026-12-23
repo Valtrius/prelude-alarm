@@ -297,6 +297,90 @@ class PlannerTest {
         assertTrue(silent.rings.isEmpty())
     }
 
+    private val checked = work.copy(wakeUpCheckMinutes = 10)
+
+    /** Dismissed at 7:31, hence asked at 7:41 and rung again at 7:43. */
+    private fun dismissed(alarm: Alarm = checked) =
+        planner.dismiss(planner.reconcile(saved(alarm, at(20, 22)), at(21, 7, 30)).state, 1, at(21, 7, 31))
+
+    @Test
+    fun `an alarm rings again when the user does not confirm that they are up, until they do`() {
+        val waiting = dismissed()
+        assertFalse(planner.reconcile(waiting, at(21, 7, 40)).state.wakeUpCheck!!.asked)
+        val asked = planner.reconcile(waiting, at(21, 7, 41)).state
+        assertTrue(asked.wakeUpCheck!!.asked)
+        assertTrue(asked.rings.isEmpty())
+
+        val again = planner.reconcile(asked, at(21, 7, 43))
+        assertEquals(RingState.RINGING, again.state.ring(1)!!.state)
+        assertNull(again.state.wakeUpCheck)
+        assertEquals(listOf(CheckedWakeUp("Work", up = false)), again.checked)
+
+        val dismissedAgain = planner.dismiss(again.state, 1, at(21, 7, 44))
+        assertEquals(at(21, 7, 54), dismissedAgain.wakeUpCheck!!.askAt)
+        val confirmed = planner.confirmUp(dismissedAgain)
+        assertEquals(listOf(CheckedWakeUp("Work", up = true)), confirmed.checked)
+        assertTrue(planner.reconcile(confirmed.state, at(21, 7, 56)).state.rings.isEmpty())
+    }
+
+    @Test
+    fun `dismissal cues are sent once, however many times the alarm rings again`() {
+        val again = planner.reconcile(dismissed(), at(21, 7, 43)).state
+        val dismissedAgain = planner.dismiss(again, 1, at(21, 7, 44))
+        assertEquals(listOf(at(21, 7, 41)), dismissedAgain.jobs.filter { it.cueName == "coffee" }.map { it.fireAt })
+    }
+
+    @Test
+    fun `an alarm that rings out, or is dismissed early, is not followed by a wake-up check`() {
+        val ringing = planner.reconcile(saved(checked, at(20, 22)), at(21, 7, 30)).state
+        assertNull(planner.reconcile(ringing, at(21, 7, 40)).state.wakeUpCheck)
+        assertNull(planner.dismissEarly(saved(checked, at(20, 22)), 1, at(21, 7, 10)).wakeUpCheck)
+    }
+
+    @Test
+    fun `a one-time alarm rings again although it is turned off`() {
+        val waiting = dismissed(checked.copy(days = emptySet()))
+        assertFalse(waiting.alarm(1)!!.enabled)
+        assertEquals(RingState.RINGING, planner.reconcile(waiting, at(21, 7, 43)).state.ring(1)!!.state)
+    }
+
+    @Test
+    fun `a dismissal replaces the wake-up check of an earlier alarm, unless it has none of its own`() {
+        fun afterSecond(second: Alarm): SchedulerState {
+            val ringing = planner.reconcile(planner.save(dismissed(), second, at(21, 7, 32)), at(21, 7, 35)).state
+            return planner.dismiss(ringing, 2, at(21, 7, 36))
+        }
+        val second = Alarm(2, 7, 35, wakeUpCheckMinutes = 15)
+        assertEquals(2L to at(21, 7, 51), afterSecond(second).wakeUpCheck!!.let { it.alarmId to it.askAt })
+        assertEquals(1L to at(21, 7, 41), afterSecond(second.copy(wakeUpCheckMinutes = 0)).wakeUpCheck!!.let { it.alarmId to it.askAt })
+        assertEquals(at(21, 7, 45), planner.confirmUp(planner.save(dismissed(), second.copy(minute = 45), at(21, 7, 36))).state.occurrence(2)!!.alarmTime)
+    }
+
+    @Test
+    fun `turning off, silencing or deleting an alarm ends its wake-up check, but not editing it`() {
+        val now = at(21, 7, 35)
+        assertNull(planner.setEnabled(dismissed(), 1, false, now).wakeUpCheck)
+        assertNull(planner.save(dismissed(), checked.copy(silent = true, cues = emptyList()), now).wakeUpCheck)
+        assertNull(planner.delete(dismissed(), 1).wakeUpCheck)
+        assertEquals(dismissed().wakeUpCheck, planner.save(dismissed(), checked.copy(label = "Office", wakeUpCheckMinutes = 0), now).wakeUpCheck)
+    }
+
+    @Test
+    fun `a wake-up check the phone was off for rings late, or is missed`() {
+        assertEquals(RingState.RINGING, planner.reconcile(dismissed(), at(21, 7, 50)).state.ring(1)!!.state)
+        val late = planner.reconcile(dismissed(), at(21, 9))
+        assertTrue(late.state.rings.isEmpty())
+        assertEquals(listOf(Missed(1, "Work")), late.missed)
+    }
+
+    @Test
+    fun `an alarm edited to ring during its wake-up check keeps its own ringing`() {
+        val edited = planner.save(dismissed(), checked.copy(minute = 42, cues = listOf(coffee)), at(21, 7, 35))
+        val state = planner.reconcile(planner.reconcile(edited, at(21, 7, 42)).state, at(21, 7, 43)).state
+        assertEquals(at(21, 7, 42) to true, state.ring(1)!!.let { it.at to it.cuesEnabled })
+        assertNull(state.wakeUpCheck)
+    }
+
     @Test
     fun `alarms that ring together are snoozed and dismissed together, each with its cues`() {
         val other = Alarm(2, 7, 30, label = "Other", days = setOf(1), snoozeMinutes = 5, cues = listOf(Cue(1, "music", Anchor.DISMISSAL, 0)))
