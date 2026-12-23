@@ -98,6 +98,7 @@
     <string name="timer_finished">Minuteur terminé</string>
 
     <string name="stopwatch">Chronomètre</string>
+    <string name="stopwatch_short">Chrono</string>
     <string name="lap">Tour</string>
     <string name="fastest_lap">Le plus rapide</string>
     <string name="slowest_lap">Le plus lent</string>

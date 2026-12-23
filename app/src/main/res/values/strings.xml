@@ -97,6 +97,7 @@
     <string name="timer_finished">Timer finished</string>
 
     <string name="stopwatch">Stopwatch</string>
+    <string name="stopwatch_short">Stopwatch</string>
     <string name="lap">Lap</string>
     <string name="fastest_lap">Fastest</string>
     <string name="slowest_lap">Slowest</string>
