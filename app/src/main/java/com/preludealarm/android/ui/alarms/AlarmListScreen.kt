@@ -340,7 +340,8 @@ private fun AlarmCard(
     onAction: (Action) -> Unit,
 ) {
     val context = LocalContext.current
-    val alarm = condition.alarm
+    // With its early rings and cues, which follow the time it rings at.
+    val alarm = condition.alarm.copy(hour = condition.time.hour, minute = condition.time.minute)
     val active = condition.mode == Mode.ON
     val status = condition.status?.let { statusLine(it, context) }
     val content = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -449,5 +450,10 @@ private fun statusLine(status: Status, context: Context): StatusLine {
         is Status.Resumes -> StatusLine(Icons.Outlined.EventBusy, stringResource(R.string.status_paused, formatDay(context, status.on)), colors.onSurfaceVariant)
         Status.NoCues -> StatusLine(Icons.Outlined.SensorsOff, stringResource(R.string.status_no_cues), colors.error)
         is Status.Rings -> StatusLine(Icons.Outlined.Event, formatDay(context, status.on), colors.onSurfaceVariant)
+        is Status.RingsAtOtherTime -> StatusLine(
+            Icons.Outlined.Event,
+            stringResource(R.string.only_on_then, formatDay(context, status.on), formatTime(context, status.usual.hour, status.usual.minute)),
+            colors.onSurfaceVariant,
+        )
     }
 }

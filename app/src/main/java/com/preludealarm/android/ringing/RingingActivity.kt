@@ -101,7 +101,7 @@ class RingingActivity : ComponentActivity() {
 @Composable
 private fun alarmLabel(ringing: Ringing.OfAlarm, now: Long): String {
     val context = LocalContext.current
-    val alarmTime = formatTime(context, ringing.alarm.hour, ringing.alarm.minute)
+    val alarmTime = formatTime(context, ringing.ring.alarmTime)
     if (alarmTime == formatTime(context, now)) return ringing.label
     return ringing.label.ifBlank { stringResource(R.string.alarm) } + " · " + alarmTime
 }

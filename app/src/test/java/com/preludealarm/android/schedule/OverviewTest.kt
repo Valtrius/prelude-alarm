@@ -1,6 +1,7 @@
 package com.preludealarm.android.schedule
 
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.ChangedTime
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.EarlyRing
@@ -15,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 class OverviewTest {
@@ -69,6 +71,22 @@ class OverviewTest {
         assertEquals(Triple(Mode.OFF, Status.ChecksWakeUp(at(21, 7, 41)), Action.CONFIRM_UP), condition(dismissed, at(21, 7, 32)))
         val asked = dismissed.at(at(21, 7, 41))
         assertEquals(Triple(Mode.OFF, Status.RingsAgain(at(21, 7, 43)), Action.CONFIRM_UP), condition(asked, at(21, 7, 41)))
+    }
+
+    @Test
+    fun `tells the changed time of an occurrence until it is over`() {
+        val changed = planner.save(saved, alarm, evening, changedTimes = listOf(ChangedTime(day(21), LocalTime.of(5, 0))))
+        fun told(state: SchedulerState, now: Long) = planner.overview(state, now).alarms.single { it.alarm.id == 1L }.let { it.time to it.status }
+        assertEquals(LocalTime.of(5, 0) to Status.RingsAtOtherTime(day(21), LocalTime.of(7, 30)), told(changed, evening))
+
+        val snoozed = planner.snooze(changed.at(at(21, 5)), 1, at(21, 5, 1))
+        assertEquals(LocalTime.of(5, 0) to Status.Snoozed(at(21, 5, 11)), told(snoozed, at(21, 5, 2)))
+        val dismissed = planner.dismiss(snoozed, 1, at(21, 5, 2))
+        assertEquals(LocalTime.of(5, 0) to Status.ChecksWakeUp(at(21, 5, 12)), told(dismissed, at(21, 5, 3)))
+        assertEquals(LocalTime.of(7, 30) to Status.Rings(day(22)), told(planner.confirmUp(dismissed).state, at(21, 5, 4)))
+
+        val other = planner.save(changed, Alarm(2, 6, 0), evening)
+        assertEquals(listOf(1L, 2L), planner.overview(other, evening).alarms.map { it.alarm.id })
     }
 
     @Test

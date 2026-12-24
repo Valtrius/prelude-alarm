@@ -115,6 +115,13 @@
     <string name="next_alarm">Next alarm: %s</string>
     <string name="pause">Pause</string>
     <string name="skipped">Occurrences skipped</string>
+    <string name="only_on">%s only</string>
+    <string name="only_on_then">%1$s only, then %2$s</string>
+    <string name="next_occurrences">Next occurrences</string>
+    <string name="change_next_time">Change the time of the next one</string>
+    <string name="time_changed">Time changed</string>
+    <string name="restore">Restore</string>
+    <string name="ring_on">Ring on</string>
     <string name="skip_next">Skip next</string>
     <string name="skip_several">Skip several</string>
     <string name="skip_until">Skip until…</string>

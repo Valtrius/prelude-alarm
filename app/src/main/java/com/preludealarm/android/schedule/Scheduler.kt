@@ -9,6 +9,7 @@ import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.log.plusRecent
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.ChangedTime
 import com.preludealarm.android.model.CueJob
 import com.preludealarm.android.model.Pause
 import com.preludealarm.android.model.SchedulerState
@@ -41,10 +42,10 @@ class Scheduler(
 
     fun now(): Long = clock()
 
-    /** Saves an alarm, giving a new one its id, and returns the id. Leaves it paused as it was without [pause]. */
-    suspend fun save(alarm: Alarm, pause: Pause? = null): Long = change { state, now ->
+    /** Saves an alarm, giving a new one its id, and returns the id. */
+    suspend fun save(alarm: Alarm, pause: Pause? = null, changedTimes: List<ChangedTime>? = null): Long = change { state, now ->
         val saved = if (alarm.id == 0L) alarm.copy(id = state.lastId + 1) else alarm
-        val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), saved, now, pause)
+        val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), saved, now, pause, changedTimes)
         Transition(next) to saved.id
     }
 

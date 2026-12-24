@@ -5,7 +5,7 @@ An Android clock whose alarms drive Home Assistant automations.
 ## Alarms
 
 **Alarm**:
-A time of day, with optional repeat days, at which the phone rings and can be snoozed or dismissed.
+A time of day, with optional repeat days or a date, at which the phone rings and can be snoozed or dismissed.
 
 **Silent alarm**:
 An alarm that never rings and cannot be snoozed or dismissed; it exists only to carry cues.
@@ -16,11 +16,15 @@ One dated instance of an alarm, such as Monday's 07:30 of the "Work" alarm.
 _Avoid_: Instance, ring
 
 **Activation**:
-What makes an alarm on, with what the user decided for its occurrences to come: those skipped, and the one dismissed before it rang. An alarm that is off has none; its settings do not depend on it.
+What makes an alarm on, with what the user decided for its occurrences to come: those skipped, the one dismissed before it rang, and the one at a changed time. An alarm that is off has none; its settings do not depend on it.
 _Avoid_: Enabled flag, status
 
 **Skipped occurrence**:
 An occurrence the user paused ahead of time; it neither rings nor sends cues.
+
+**Changed time**:
+The alarm time of the next occurrence only, instead of the usual one. Its cues and early rings follow.
+_Avoid_: Exception, override
 
 **Early ring**:
 A ringing at an offset before the alarm time of an occurrence, with its own ringing options. Stopping it is not a dismissal: what follows still rings, no cue is sent and no wake-up check begins. Once the occurrence is dismissed, skipped or turned off, its early rings are too.

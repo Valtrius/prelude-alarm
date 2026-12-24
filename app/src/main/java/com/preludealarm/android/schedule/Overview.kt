@@ -5,6 +5,7 @@ import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** What there is to tell about the alarms at a given moment, in the order of their times. */
 data class Overview(val alarms: List<Condition>, val pause: PauseOfAll?, val canPauseAll: Boolean)
@@ -12,8 +13,8 @@ data class Overview(val alarms: List<Condition>, val pause: PauseOfAll?, val can
 /** The pause of every alarm, and the [first] occurrence after it. */
 data class PauseOfAll(val resumeOn: LocalDate, val first: Occurrence?)
 
-/** Where an alarm stands, and what the user can do about its current or next occurrence. */
-data class Condition(val alarm: Alarm, val mode: Mode, val status: Status?, val action: Action?) {
+/** Where an alarm stands, at the [time] of its current or next occurrence, and what the user can do about it. */
+data class Condition(val alarm: Alarm, val time: LocalTime, val mode: Mode, val status: Status?, val action: Action?) {
     enum class Mode { OFF, PAUSED, ON }
 
     enum class Action { DISMISS, CONFIRM_UP, DISMISS_EARLY }
@@ -30,11 +31,14 @@ data class Condition(val alarm: Alarm, val mode: Mode, val status: Status?, val 
 
         /** The next occurrence is on another day. */
         data class Rings(val on: LocalDate) : Status
+
+        /** The next occurrence is not at the [usual] time of the alarm. */
+        data class RingsAtOtherTime(val on: LocalDate, val usual: LocalTime) : Status
     }
 }
 
 fun Planner.overview(state: SchedulerState, now: Long): Overview {
-    val alarms = state.alarms.sortedBy { it.time }.map { condition(state, it, now) }
+    val alarms = state.alarms.map { condition(state, it, now) }.sortedBy { it.time }
     val pause = state.pausedUntil(localDate(now))?.let { resumeOn ->
         val paused = state.activations.filter { it.resumeOn == resumeOn }
         PauseOfAll(resumeOn, paused.mapNotNull { state.occurrence(it.alarmId) }.minByOrNull { it.alarmTime })
@@ -44,6 +48,7 @@ fun Planner.overview(state: SchedulerState, now: Long): Overview {
 
 fun Planner.condition(state: SchedulerState, alarm: Alarm, now: Long): Condition {
     val today = localDate(now)
+    val time = occurrenceTime(state, alarm)
     val activation = state.activation(alarm.id)
     val occurrence = state.occurrence(alarm.id)
     val ring = state.ring(alarm.id)
@@ -61,6 +66,7 @@ fun Planner.condition(state: SchedulerState, alarm: Alarm, now: Long): Condition
         occurrence == null -> null
         mode == Condition.Mode.PAUSED -> Condition.Status.Resumes(occurrence.date)
         !occurrence.cuesEnabled && alarm.cues.isNotEmpty() -> Condition.Status.NoCues
+        time != alarm.time -> Condition.Status.RingsAtOtherTime(occurrence.date, alarm.time)
         occurrence.date != today -> Condition.Status.Rings(occurrence.date)
         else -> null
     }
@@ -72,5 +78,5 @@ fun Planner.condition(state: SchedulerState, alarm: Alarm, now: Long): Condition
         canDismissEarly -> Condition.Action.DISMISS_EARLY
         else -> null
     }
-    return Condition(alarm, mode, status, action)
+    return Condition(alarm, time, mode, status, action)
 }

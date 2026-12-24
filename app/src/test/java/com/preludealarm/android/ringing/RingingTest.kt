@@ -13,7 +13,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneOffset
 
 class RingingTest {
@@ -46,9 +45,9 @@ class RingingTest {
         val state = planner.reconcile(planner.save(SchedulerState(), early, alarmTime - 60 * MINUTE), alarmTime - 20 * MINUTE).state
         val ringing = ringing(state, TimerState()) as Ringing.OfAlarm
         assertEquals(Ringing.Sound("content://birds", vibrate = true, fadeInSeconds = 60), ringing.sound)
-        assertEquals(LocalTime.of(7, 10), ringing.time)
+        assertEquals(alarmTime - 20 * MINUTE, ringing.setFor)
         assertEquals(5, ringing.options.snoozeMinutes)
-        assertEquals(LocalTime.of(7, 30), (ringing(ringingAlarm, TimerState()) as Ringing.OfAlarm).time)
+        assertEquals(alarmTime, (ringing(ringingAlarm, TimerState()) as Ringing.OfAlarm).setFor)
     }
 
     @Test

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.booleanOrNull
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** An alarm that is on, with what became of its occurrences to come. An alarm without one is off. */
 @Serializable
@@ -19,9 +20,22 @@ data class Activation(
     val resumeOn: LocalDate? = null,
     /** Alarm time of the occurrence dismissed before it rang, so that planning again does not bring it back. */
     val dismissedEarly: Long? = null,
+    /** Kept once their occurrence is over, so that planning again does not bring it back at the usual time. */
+    val changedTimes: List<ChangedTime> = emptyList(),
 ) {
     fun isPaused(today: LocalDate): Boolean = resumeOn != null && resumeOn > today
+
+    fun changedTimeOn(date: LocalDate): LocalTime? = changedTimes.firstOrNull { it.date == date }?.time
 }
+
+/** The alarm time of the occurrence of [date] only, instead of the usual one. */
+@Serializable
+data class ChangedTime(
+    @Serializable(with = LocalDateSerializer::class)
+    val date: LocalDate,
+    @Serializable(with = LocalTimeSerializer::class)
+    val time: LocalTime,
+)
 
 /** The user's choice to skip the occurrences before [resumeOn], or none when it is null. */
 @Serializable

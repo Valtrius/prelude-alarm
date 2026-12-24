@@ -5,6 +5,7 @@ import com.preludealarm.android.log.Outcome
 import com.preludealarm.android.model.Activation
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
+import com.preludealarm.android.model.ChangedTime
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.Pause
 import com.preludealarm.android.model.RingState
@@ -780,5 +781,110 @@ class PlannerTest {
         val once = planner.save(paused, work.copy(days = emptySet()), now)
         assertEquals(LocalDate.of(2026, 12, 21), once.occurrence(1)!!.date)
         assertNull(once.activation(1)!!.resumeOn)
+    }
+
+    private fun day(day: Int) = LocalDate.of(2026, 12, day)
+
+    /** The work alarm, whose occurrence of [day] is at another time. */
+    private fun changed(day: Int, hour: Int, minute: Int = 0, now: Long = at(20, 22)) =
+        planner.save(saved(now = at(20, 22)), work, now, changedTimes = listOf(ChangedTime(day(day), LocalTime.of(hour, minute))))
+
+    private fun SchedulerState.at(now: Long) = planner.reconcile(this, now).state
+
+    @Test
+    fun `a changed time moves the next occurrence with its cues, and only that one`() {
+        val state = changed(21, 7)
+        assertEquals(at(21, 7), state.occurrence(1)!!.alarmTime)
+        assertEquals(setOf(at(21, 6, 30), at(21, 8)), state.jobs.map { it.fireAt }.toSet())
+
+        val ringing = state.at(at(21, 7))
+        assertEquals(RingState.RINGING, ringing.ring(1)!!.state)
+        assertEquals(at(22, 7, 30), ringing.occurrence(1)!!.alarmTime)
+        assertEquals(at(22, 7, 30), planner.dismiss(ringing, 1, at(21, 7, 1)).at(at(21, 7, 30)).occurrence(1)!!.alarmTime)
+        assertTrue(ringing.at(at(22, 7, 30)).activation(1)!!.changedTimes.isEmpty())
+
+        val later = changed(21, 9)
+        assertTrue(later.at(at(21, 7, 30)).rings.isEmpty())
+        assertEquals(RingState.RINGING, later.at(at(21, 9)).ring(1)!!.state)
+    }
+
+    @Test
+    fun `an occurrence over at a changed time does not come back at the usual one`() {
+        val dismissed = planner.dismissEarly(changed(21, 7), 1, at(21, 6, 40))
+        val rung = planner.dismiss(changed(21, 7).at(at(21, 7)), 1, at(21, 7, 1))
+        listOf(dismissed, rung).forEach { state ->
+            val now = at(21, 7, 10)
+            assertEquals(at(22, 7, 30), planner.save(state, work.copy(label = "Office"), now).occurrence(1)!!.alarmTime)
+            val times = state.activation(1)!!.changedTimes + ChangedTime(day(22), LocalTime.of(6, 0))
+            assertEquals(at(22, 6), planner.save(state, work, now, changedTimes = times).occurrence(1)!!.alarmTime)
+            // As for an occurrence dismissed early.
+            assertEquals(at(21, 7, 30), planner.setEnabled(state, 1, true, now).occurrence(1)!!.alarmTime)
+        }
+    }
+
+    @Test
+    fun `a changed time does not outlive the occurrence it was chosen for`() {
+        val state = changed(21, 7)
+        assertEquals(at(22, 7, 30), planner.cancelNext(state, listOf(1), at(20, 22)).occurrence(1)!!.alarmTime)
+        assertEquals(at(21, 7, 30), planner.save(state, work, at(20, 22), changedTimes = emptyList()).occurrence(1)!!.alarmTime)
+
+        val off = planner.setEnabled(state, 1, false, at(20, 22))
+        assertEquals(at(21, 7, 30), planner.setEnabled(off, 1, true, at(20, 22)).occurrence(1)!!.alarmTime)
+
+        // Chosen for the first occurrence after a pause that is then ended.
+        val paused = planner.save(state, work, at(20, 22), Pause(day(23)), listOf(ChangedTime(day(23), LocalTime.of(6, 0))))
+        assertEquals(at(23, 6), paused.occurrence(1)!!.alarmTime)
+        val resumed = planner.pause(paused, 1, null, at(20, 22))
+        assertEquals(at(21, 7, 30), resumed.occurrence(1)!!.alarmTime)
+        assertTrue(resumed.activation(1)!!.changedTimes.isEmpty())
+    }
+
+    @Test
+    fun `a changed time follows the time zone and setting the clock back`() {
+        val state = changed(21, 7)
+        val abroad = Planner(ZoneId.of("America/New_York")).reconcile(state, at(21, 1)).state
+        assertEquals(at(21, 13), abroad.occurrence(1)!!.alarmTime)
+        assertEquals(at(21, 7), state.at(at(21, 7)).at(at(21, 5)).occurrence(1)!!.alarmTime)
+    }
+
+    @Test
+    fun `finds and requests an alarm by the time it next rings at`() {
+        val state = changed(21, 7)
+        assertEquals(listOf(1L), planner.find(state, AlarmSearch.At(LocalTime.of(7, 0))).map { it.id })
+        assertTrue(planner.find(state, AlarmSearch.At(LocalTime.of(7, 30))).isEmpty())
+        assertEquals(state to 1L, planner.request(state, LocalTime.of(7, 0), emptySet(), "", at(20, 22)))
+    }
+
+    private val flight = Alarm(2, 4, 45, label = "Flight", date = LocalDate.of(2026, 12, 31))
+
+    @Test
+    fun `an alarm that rings once waits for its date, then turns itself off`() {
+        val state = saved(flight, at(21, 22))
+        assertEquals(at(31, 4, 45), state.occurrence(2)!!.alarmTime)
+        assertEquals(state, planner.pauseAll(state, day(31), at(21, 22)).copy(resumeOn = null))
+
+        val offAndOn = planner.setEnabled(planner.setEnabled(state, 2, false, at(21, 22)), 2, true, at(21, 22))
+        assertEquals(at(31, 4, 45), offAndOn.occurrence(2)!!.alarmTime)
+
+        val rung = planner.dismiss(state.at(at(31, 4, 45)), 2, at(31, 4, 46))
+        assertNull(rung.activation(2))
+        assertEquals(LocalDate.of(2027, 1, 1), planner.setEnabled(rung, 2, true, at(31, 5)).occurrence(2)!!.date)
+    }
+
+    @Test
+    fun `a date is ignored once its alarm time is past, and by an alarm that repeats`() {
+        assertEquals(LocalDate.of(2027, 1, 1), saved(flight, at(31, 5)).occurrence(2)!!.date)
+        assertEquals(at(22, 4, 45), saved(flight.copy(days = setOf(2)), at(21, 22)).occurrence(2)!!.alarmTime)
+    }
+
+    @Test
+    fun `a requested alarm does not wait for the date of another one`() {
+        val off = planner.setEnabled(saved(flight, at(21, 22)), 2, false, at(21, 22))
+        listOf(saved(flight, at(21, 22)), off).forEach { state ->
+            val (requested, id) = planner.request(state, flight.time, emptySet(), "", at(21, 22))
+            assertEquals(3L, id)
+            assertEquals(at(22, 4, 45), requested.occurrence(3)!!.alarmTime)
+        }
+        assertEquals(2L, planner.request(saved(flight, at(21, 22)), flight.time, emptySet(), "", at(30, 22)).second)
     }
 }
