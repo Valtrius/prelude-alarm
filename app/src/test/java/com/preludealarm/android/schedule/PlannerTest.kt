@@ -352,6 +352,28 @@ class PlannerTest {
     }
 
     @Test
+    fun `an occurrence that has started keeps the cues it has left until its alarm is edited`() {
+        val evening = Cue(4, "evening", Anchor.ALARM_TIME, offsetMinutes = -10 * 60)
+        val now = at(21, 22)
+        val started = planner.pauseAll(saved(work.copy(cues = work.cues + evening), at(20, 12)), day(22), at(20, 13)).let { state ->
+            val (claimedState, claimed) = planner.claimDue(planner.reconcile(state, at(21, 21, 30)).state, at(21, 21, 30))
+            assertEquals(listOf("evening"), claimed.due.map { it.cueName })
+            planner.reportDelivery(claimedState, claimed.due, claimed.due.map { it.id }.toSet(), null, at(21, 21, 30)).first
+        }
+        assertEquals(listOf("heating", "lights"), started.jobs.map { it.cueName })
+
+        val alarm = started.alarm(1)!!
+        listOf(planner.resumeAll(started, now), planner.setEnabled(started, 1, true, now), planner.save(started, alarm, now)).forEach {
+            assertEquals(started.occurrences, it.occurrences)
+            assertEquals(started.jobs, it.jobs)
+        }
+
+        val edited = planner.save(started, alarm.copy(label = "Office"), now)
+        assertFalse(edited.occurrence(1)!!.cuesEnabled)
+        assertTrue(edited.jobs.isEmpty())
+    }
+
+    @Test
     fun `the pause of every alarm ends once each was resumed on its own`() {
         val now = at(20, 22)
         val resumeOn = LocalDate.of(2026, 12, 23)
