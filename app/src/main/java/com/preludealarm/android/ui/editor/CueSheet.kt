@@ -3,6 +3,7 @@ package com.preludealarm.android.ui.editor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -25,6 +27,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -70,7 +73,12 @@ import com.preludealarm.android.ui.formatTime
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-private enum class Moment(val label: Int) { BEFORE(R.string.before), AFTER(R.string.after), DISMISSAL(R.string.cue_at_dismissal) }
+private enum class Moment(val label: Int, val anchor: Anchor = Anchor.ALARM_TIME) {
+    BEFORE(R.string.before),
+    AFTER(R.string.after),
+    DISMISSAL(R.string.cue_at_dismissal, Anchor.DISMISSAL),
+    MISSED(R.string.cue_if_missed, Anchor.MISSED),
+}
 
 private val OffsetPresets = listOf(0, 5, 10, 15, 30, 45, 60)
 private const val PRESETS_PER_ROW = 4
@@ -90,7 +98,13 @@ fun CueSheet(
     val initialOffset = cue?.offsetMinutes ?: -30
     var name by rememberSaveable { mutableStateOf(cue?.name.orEmpty()) }
     var moment by rememberSaveable {
-        mutableStateOf(if (cue?.anchor == Anchor.DISMISSAL) Moment.DISMISSAL else if (initialOffset > 0) Moment.AFTER else Moment.BEFORE)
+        mutableStateOf(
+            when (cue?.anchor) {
+                Anchor.DISMISSAL -> Moment.DISMISSAL
+                Anchor.MISSED -> Moment.MISSED
+                Anchor.ALARM_TIME, null -> if (initialOffset > 0) Moment.AFTER else Moment.BEFORE
+            },
+        )
     }
     var hours by rememberSaveable { mutableStateOf((abs(initialOffset) / 60).toString()) }
     var minutes by rememberSaveable { mutableStateOf((abs(initialOffset) % 60).toString()) }
@@ -98,11 +112,10 @@ fun CueSheet(
     var retry by rememberSaveable { mutableIntStateOf(cue?.retryWindowMinutes ?: Cue.DEFAULT_RETRY_WINDOW_MINUTES) }
 
     val magnitude = hours.toIntOrNull()?.let { h -> minutes.toIntOrNull()?.takeIf { it in 0..59 }?.let { h * 60 + it } }
-    val anchor = if (moment == Moment.DISMISSAL) Anchor.DISMISSAL else Anchor.ALARM_TIME
     val candidate = Cue(
         id = cue?.id ?: 0,
         name = name,
-        anchor = anchor,
+        anchor = moment.anchor,
         offsetMinutes = (magnitude ?: 0) * if (moment == Moment.BEFORE) -1 else 1,
         retryWindowMinutes = retry,
     )
@@ -129,16 +142,17 @@ fun CueSheet(
                         SegmentedButton(
                             selected = it == moment,
                             onClick = { moment = it },
-                            enabled = it != Moment.DISMISSAL || !alarm.silent,
+                            enabled = it.anchor == Anchor.ALARM_TIME || !alarm.silent,
                             shape = SegmentedButtonDefaults.itemShape(it.ordinal, Moment.entries.size),
                             icon = {},
-                        ) { Text(stringResource(it.label), maxLines = 1) }
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                        ) { Text(stringResource(it.label), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(maxFontSize = LocalTextStyle.current.fontSize)) }
                     }
                 }
-                if (CueProblem.DISMISSAL_ON_SILENT in problems) ErrorText(stringResource(R.string.silent_never_dismissed))
+                if (CueProblem.NEEDS_RINGING in problems) ErrorText(stringResource(R.string.cue_needs_ringing))
                 OffsetPicker(
                     offset = magnitude.takeIf { !custom },
-                    atOnce = stringResource(if (moment == Moment.DISMISSAL) R.string.offset_at_once else R.string.offset_on_time),
+                    atOnce = stringResource(if (moment.anchor == Anchor.ALARM_TIME) R.string.offset_on_time else R.string.offset_at_once),
                     onPick = { picked ->
                         custom = picked == null
                         if (picked != null) {
@@ -188,19 +202,20 @@ fun CueSheet(
     }
 }
 
-/** The time a cue is sent at, or its delay when it depends on the dismissal. */
+/** The time a cue is sent at, or its delay when it depends on the ringing. */
 @Composable
 private fun CueMoment(alarm: Alarm, cue: Cue?) {
     val context = LocalContext.current
     val time = when {
         cue == null -> "…"
         cue.anchor == Anchor.ALARM_TIME -> alarm.cueTime(cue).let { formatTime(context, it.hour, it.minute) }
-        cue.offsetMinutes == 0 -> stringResource(R.string.dismissal)
+        cue.offsetMinutes == 0 -> stringResource(if (cue.anchor == Anchor.MISSED) R.string.missed else R.string.dismissal)
         else -> "+" + formatDuration(context, cue.offsetMinutes)
     }
     val description = when {
         cue == null -> ""
         cue.anchor == Anchor.DISMISSAL && cue.offsetMinutes == 0 -> stringResource(R.string.once_dismissed)
+        cue.anchor == Anchor.MISSED && cue.offsetMinutes == 0 -> stringResource(R.string.once_missed)
         else -> formatCueMoment(context, cue.anchor, cue.offsetMinutes)
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

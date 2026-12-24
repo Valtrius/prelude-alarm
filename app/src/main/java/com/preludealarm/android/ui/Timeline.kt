@@ -32,7 +32,7 @@ val TimelineEdge = 16.dp
 /** Width kept between the times and the steps for the line that links them. */
 val SpineWidth = 40.dp
 
-/** How the spine reaches a step: its time is known, or depends on when the alarm is dismissed. */
+/** How the spine reaches a step: its time is known, or depends on whether the alarm is dismissed, and when. */
 enum class Link { SOLID, DASHED }
 
 /** The mark of a step on the spine, hollow when [fill] is the color behind it. */

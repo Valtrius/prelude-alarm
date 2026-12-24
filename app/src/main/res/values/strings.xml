@@ -49,6 +49,7 @@
     <string name="status_no_cues">Next occurrence sends no cues</string>
     <string name="first_cue_at">%1$s at %2$s</string>
     <string name="first_cue_at_dismissal">%s at dismissal</string>
+    <string name="first_cue_if_missed">%s if missed</string>
     <plurals name="first_cue_and_others">
         <item quantity="one">%1$s, then %2$d more cue</item>
         <item quantity="other">%1$s, then %2$d more cues</item>
@@ -135,7 +136,7 @@
     <string name="before_alarm">Before the alarm</string>
     <string name="early_ring_taken">Another early ring is at this time</string>
     <string name="early_ring_range">Between 1 and %d min</string>
-    <string name="dismissal_needs_ringing">Dismissal cues need a ringing alarm</string>
+    <string name="cue_needs_ringing">A silent alarm never rings</string>
     <string name="not_sent">Not sent: %s</string>
     <string name="sound">Sound</string>
     <string name="default_alarm_sound">Default alarm sound</string>
@@ -155,6 +156,8 @@
     <string name="cue_after_alarm_time">%s after alarm time</string>
     <string name="cue_at_dismissal">At dismissal</string>
     <string name="cue_after_dismissal">%s after dismissal</string>
+    <string name="cue_if_missed">If missed</string>
+    <string name="cue_after_missed">%s after a missed alarm</string>
     <string name="offset_before">%s before</string>
     <string name="offset_after">%s after</string>
     <string name="offset_at_once">At once</string>
@@ -181,7 +184,8 @@
     <string name="topic_hint">Topic: %s</string>
     <string name="dismissal">Dismissal</string>
     <string name="once_dismissed">As soon as you dismiss the alarm</string>
-    <string name="silent_never_dismissed">Silent alarms are never dismissed</string>
+    <string name="missed">Missed</string>
+    <string name="once_missed">When it stops ringing on its own</string>
     <string name="before">Before</string>
     <string name="after">After</string>
     <string name="hours">Hours</string>

@@ -78,6 +78,7 @@ The phone is listed in **Settings › Devices & services › MQTT**, with an eve
 
 - Alarms with a cue of the same name share one event, so one automation serves them all.
 - A cue can rarely arrive twice: prefer actions that are harmless when repeated, like `turn_on` rather than `toggle`.
+- A cue sent **If missed** lets Home Assistant take over when nobody stops the alarm, for instance by turning on every light.
 - Cues are also sent away from home. For an action meant for home only, add a condition on the phone's presence.
 - A cue no alarm has any more disappears from Home Assistant, and comes back under the same name if you add it again.
 

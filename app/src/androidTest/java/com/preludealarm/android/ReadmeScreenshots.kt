@@ -108,6 +108,7 @@ class ReadmeScreenshots {
                     Cue(1, "heating", Anchor.ALARM_TIME, -45),
                     Cue(2, "lights", Anchor.ALARM_TIME, 0),
                     Cue(3, "coffee", Anchor.DISMISSAL, 0),
+                    Cue(4, "all-lights", Anchor.MISSED, 0),
                 ),
                 earlyRings = listOf(EarlyRing(1, minutesBefore = 20), EarlyRing(2, minutesBefore = 10)),
             ),

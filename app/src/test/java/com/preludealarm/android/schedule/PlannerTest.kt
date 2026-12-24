@@ -35,6 +35,8 @@ class PlannerTest {
     private val lights = Cue(3, "lights", Anchor.ALARM_TIME, offsetMinutes = 60)
     private val work = Alarm(1, 7, 30, label = "Work", days = setOf(1, 2, 3, 4, 5), cues = listOf(prepare, coffee, lights))
 
+    private val alerting = work.copy(cues = work.cues + Cue(4, "siren", Anchor.MISSED, offsetMinutes = 0))
+
     private fun saved(alarm: Alarm = work, now: Long) = planner.save(SchedulerState(lastId = alarm.id), alarm, now)
 
     @Test
@@ -188,6 +190,55 @@ class PlannerTest {
         assertNull(timedOut.state.ring(1))
         assertEquals(listOf(Missed(1, "Work")), timedOut.missed)
         assertTrue(timedOut.state.jobs.none { it.cueName == "coffee" })
+    }
+
+    /** The times at which the cue sent if the alarm is missed is due. */
+    private fun sirens(transition: Transition) = transition.state.jobs.filter { it.cueName == "siren" }.map { it.fireAt }
+
+    @Test
+    fun `a missed cue is sent once the alarm stops ringing on its own, snoozed or not`() {
+        val ringing = planner.reconcile(saved(alerting, at(20, 22)), at(21, 7, 30))
+        assertEquals(emptyList<Long>(), sirens(ringing))
+        assertEquals(listOf(at(21, 7, 40)), sirens(planner.reconcile(ringing.state, at(21, 7, 40))))
+
+        val again = planner.reconcile(planner.snooze(ringing.state, 1, at(21, 7, 32)), at(21, 7, 42))
+        assertEquals(emptyList<Long>(), sirens(again))
+        assertEquals(listOf(at(21, 7, 52)), sirens(planner.reconcile(again.state, at(21, 7, 52))))
+    }
+
+    @Test
+    fun `no missed cue is sent for an alarm that is dismissed, even early, or whose cues are not`() {
+        val planned = saved(alerting, at(20, 22))
+        val dismissed = planner.dismiss(planner.reconcile(planned, at(21, 7, 30)).state, 1, at(21, 7, 31))
+        val early = planner.dismissEarly(planned, 1, at(21, 7, 10))
+        val withoutCues = planner.reconcile(saved(alerting, at(21, 7, 15)), at(21, 7, 30)).state
+        listOf(dismissed, early, withoutCues).forEach { assertEquals(emptyList<Long>(), sirens(planner.reconcile(it, at(21, 7, 45)))) }
+    }
+
+    @Test
+    fun `a missed cue is counted from when the alarm would have stopped if the phone was off`() {
+        val planned = saved(alerting, at(20, 22))
+        assertEquals(listOf(at(21, 7, 40)), sirens(planner.reconcile(planned, at(21, 9))))
+        val snoozed = planner.snooze(planner.reconcile(planned, at(21, 7, 30)).state, 1, at(21, 7, 32))
+        assertEquals(listOf(at(21, 7, 52)), sirens(planner.reconcile(snoozed, at(21, 9))))
+    }
+
+    @Test
+    fun `an alarm dismissed then missed after its wake-up check sends its missed cue`() {
+        val again = planner.reconcile(dismissed(alerting.copy(wakeUpCheckMinutes = 10)), at(21, 7, 43)).state
+        val missed = planner.reconcile(again, at(21, 7, 53))
+        assertEquals(listOf(at(21, 7, 53)), sirens(missed))
+        assertEquals(1, missed.state.jobs.count { it.cueName == "coffee" })
+        assertEquals(listOf(at(21, 7, 53)), sirens(planner.reconcile(dismissed(alerting.copy(wakeUpCheckMinutes = 10)), at(21, 9))))
+    }
+
+    @Test
+    fun `alarms missed together each send their missed cue`() {
+        val other = Alarm(2, 7, 30, label = "Other", days = setOf(1), cues = listOf(Cue(1, "siren", Anchor.MISSED, 5)))
+        val ringing = planner.reconcile(planner.save(saved(alerting, at(20, 22)), other, at(20, 22)), at(21, 7, 30)).state
+        val missed = planner.reconcile(ringing, at(21, 7, 40))
+        assertEquals(setOf(at(21, 7, 40), at(21, 7, 45)), sirens(missed).toSet())
+        assertEquals(setOf("Work", "Other"), missed.missed.map { it.label }.toSet())
     }
 
     @Test

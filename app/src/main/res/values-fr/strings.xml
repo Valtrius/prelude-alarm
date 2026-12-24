@@ -49,6 +49,7 @@
     <string name="status_no_cues">La prochaine occurrence n\'enverra aucun signal</string>
     <string name="first_cue_at">%1$s à %2$s</string>
     <string name="first_cue_at_dismissal">%s à l\'arrêt</string>
+    <string name="first_cue_if_missed">%s si manquée</string>
     <plurals name="first_cue_and_others">
         <item quantity="one">%1$s, puis %2$d autre signal</item>
         <item quantity="many">%1$s, puis %2$d autres signaux</item>
@@ -136,7 +137,7 @@
     <string name="before_alarm">Avant l\'alarme</string>
     <string name="early_ring_taken">Une autre pré-sonnerie est à cette heure</string>
     <string name="early_ring_range">Entre 1 et %d min</string>
-    <string name="dismissal_needs_ringing">Les signaux à l\'arrêt nécessitent une alarme qui sonne</string>
+    <string name="cue_needs_ringing">Une alarme silencieuse ne sonne jamais</string>
     <string name="not_sent">Non envoyé : %s</string>
     <string name="sound">Sonnerie</string>
     <string name="default_alarm_sound">Sonnerie d\'alarme par défaut</string>
@@ -156,6 +157,8 @@
     <string name="cue_after_alarm_time">%s après l\'heure de l\'alarme</string>
     <string name="cue_at_dismissal">À l\'arrêt</string>
     <string name="cue_after_dismissal">%s après l\'arrêt</string>
+    <string name="cue_if_missed">Si manquée</string>
+    <string name="cue_after_missed">%s après une alarme manquée</string>
     <string name="offset_before">%s avant</string>
     <string name="offset_after">%s après</string>
     <string name="offset_at_once">Aussitôt</string>
@@ -182,7 +185,8 @@
     <string name="topic_hint">Topic : %s</string>
     <string name="dismissal">Arrêt</string>
     <string name="once_dismissed">Dès que vous arrêtez l\'alarme</string>
-    <string name="silent_never_dismissed">Une alarme silencieuse n\'est jamais arrêtée</string>
+    <string name="missed">Manquée</string>
+    <string name="once_missed">Quand elle cesse de sonner d\'elle-même</string>
     <string name="before">Avant</string>
     <string name="after">Après</string>
     <string name="hours">Heures</string>

@@ -71,7 +71,9 @@ private val CardMargin = 4.dp
 @Composable
 fun CueTimeline(alarm: Alarm, ringingOpen: Boolean, onCue: (Cue) -> Unit, onAdd: () -> Unit, onAddEarlyRing: () -> EarlyRing?, update: ((Alarm) -> Alarm) -> Unit) {
     val context = LocalContext.current
-    val (atDismissal, timed) = alarm.cuesInOrder().partition { it.anchor == Anchor.DISMISSAL }
+    val cues = alarm.cuesInOrder().groupBy { it.anchor }
+    val timed = cues[Anchor.ALARM_TIME].orEmpty()
+    val untimed = listOf(Anchor.DISMISSAL to R.string.cue_at_dismissal, Anchor.MISSED to R.string.cue_if_missed).filter { (anchor) -> anchor in cues }
     val (before, after) = timed.partition { it.offsetMinutes < 0 }
     // Open early rings, with the minutes that place them: they keep it until they are closed, whatever is chosen meanwhile.
     var openRings by rememberSaveable { mutableStateOf(emptyMap<Long, Int>()) }
@@ -106,23 +108,25 @@ fun CueTimeline(alarm: Alarm, ringingOpen: Boolean, onCue: (Cue) -> Unit, onAdd:
             time = format(alarm.time),
             gutter = gutter,
             above = if (steps.isEmpty()) null else Link.SOLID,
-            below = if (after.isNotEmpty()) Link.SOLID else if (atDismissal.isNotEmpty()) Link.DASHED else null,
+            below = if (after.isNotEmpty()) Link.SOLID else if (untimed.isNotEmpty()) Link.DASHED else null,
             update = update,
         )
         after.forEachIndexed { index, cue ->
-            val below = if (index < after.lastIndex) Link.SOLID else if (atDismissal.isNotEmpty()) Link.DASHED else null
+            val below = if (index < after.lastIndex) Link.SOLID else if (untimed.isNotEmpty()) Link.DASHED else null
             CueRow(alarm, cue, format(alarm.cueTime(cue)), gutter, Link.SOLID, below) { onCue(cue) }
         }
-        if (atDismissal.isNotEmpty()) {
+        untimed.forEachIndexed { group, (anchor, title) ->
+            val sent = cues.getValue(anchor)
             Text(
-                stringResource(R.string.cue_at_dismissal),
+                stringResource(title),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().spine(gutter, Link.DASHED, Link.DASHED).padding(start = TimelineEdge + gutter + SpineWidth, top = 12.dp),
+                // An alarm is either dismissed or missed: the second group does not follow the first one.
+                modifier = Modifier.fillMaxWidth().spine(gutter, Link.DASHED.takeIf { group == 0 }, Link.DASHED).padding(start = TimelineEdge + gutter + SpineWidth, top = 12.dp),
             )
-        }
-        atDismissal.forEachIndexed { index, cue ->
-            CueRow(alarm, cue, null, gutter, Link.DASHED, if (index < atDismissal.lastIndex) Link.DASHED else null) { onCue(cue) }
+            sent.forEachIndexed { index, cue ->
+                CueRow(alarm, cue, null, gutter, Link.DASHED, if (index < sent.lastIndex) Link.DASHED else null) { onCue(cue) }
+            }
         }
         AddRow(stringResource(R.string.add_cue), gutter, onAdd)
         if (!alarm.silent) {
@@ -154,7 +158,7 @@ private fun CueRow(alarm: Alarm, cue: Cue, time: String?, gutter: Dp, above: Lin
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(cue.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (alarm.cueProblems(cue).isNotEmpty()) {
-                Text(stringResource(R.string.dismissal_needs_ringing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.cue_needs_ringing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
         Text(formatOffset(LocalContext.current, cue), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

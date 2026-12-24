@@ -75,7 +75,7 @@ data class Occurrence(
 data class Ring(
     val alarmId: Long,
     val alarmTime: Long,
-    /** Also false for an early ring, and when it rings again after a dismissal, whose cues were already sent. */
+    /** Also false for an early ring. */
     val cuesEnabled: Boolean,
     val state: RingState,
     /** When it started ringing, or when the snooze ends. */
@@ -84,6 +84,8 @@ data class Ring(
     val since: Long = at,
     /** The early ring it is, if it is one. */
     val earlyRingId: Long? = null,
+    /** It rings again after a dismissal, whose cues were already sent. */
+    val dismissedBefore: Boolean = false,
 ) {
     val isEarly: Boolean get() = earlyRingId != null
 }
@@ -103,9 +105,10 @@ data class WakeUpCheck(
     val since: Long = alarmTime,
     /** Why Home Assistant cannot be heard. */
     val failure: SendFailure? = null,
+    val cuesEnabled: Boolean = true,
 )
 
-/** A cue of a planned or dismissed occurrence, waiting for its time or for the broker. */
+/** A cue of a planned, dismissed or missed occurrence, waiting for its time or for the broker. */
 @Serializable
 data class CueJob(
     /** Also the published message id, kept across retries so automations can drop duplicates. */

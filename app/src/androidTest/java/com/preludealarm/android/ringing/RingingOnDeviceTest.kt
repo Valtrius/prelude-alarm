@@ -162,27 +162,29 @@ class RingingOnDeviceTest {
     }
 
     @Test
-    fun alarmStopsOnItsOwn() {
+    fun alarmStopsOnItsOwnAndSendsItsMissedCue() = withBroker { broker ->
         device.wakeUp()
-        moveClockCloseTo(saveAlarm())
+        moveClockCloseTo(saveAlarm(listOf(Cue(1, "coffee", Anchor.DISMISSAL, 0), Cue(2, "siren", Anchor.MISSED, 0))))
         awaitSound(playing = true)
 
         val state = app.scheduler.state.value
         val ring = checkNotNull(state.ringing)
         setClock(ring.at + checkNotNull(state.alarm(ring.alarmId)).ringingOptions.ringLength - 5_000)
+        awaitCue(broker, "siren")
+        await("the delivery to end") { notifications.activeNotifications.none { it.id == Notifications.ID_DELIVERY } }
         awaitSilence()
         assertTrue(app.scheduler.state.value.rings.isEmpty())
+        assertTrue(broker.published.none { it.topic == "prelude/test/coffee" })
     }
 
     @Test
     fun cuesAreSentAtTheAlarmTimeAndAtTheDismissal() = withBroker { broker ->
-        fun awaitCue(name: String) = await("the cue $name") { broker.published.any { it.topic == "prelude/test/$name" } }
         device.sleep()
         moveClockCloseTo(saveAlarm(listOf(Cue(1, "lights", Anchor.ALARM_TIME, 0), Cue(2, "coffee", Anchor.DISMISSAL, 0))))
-        awaitCue("lights")
+        awaitCue(broker, "lights")
         awaitSound(playing = true)
         press(RingingAction.DISMISS)
-        awaitCue("coffee")
+        awaitCue(broker, "coffee")
         await("the cues to be logged") {
             app.publishLog.state.value.take(2).map { it.topic to it.outcome } ==
                 listOf("prelude/test/coffee" to Outcome.PUBLISHED, "prelude/test/lights" to Outcome.PUBLISHED)
@@ -200,6 +202,8 @@ class RingingOnDeviceTest {
         press(RingingAction.STOP)
         awaitSilence()
     }
+
+    private fun awaitCue(broker: FakeBroker, name: String) = await("the cue $name") { broker.published.any { it.topic == "prelude/test/$name" } }
 
     private fun withBroker(test: (FakeBroker) -> Unit) {
         val settings = app.settings.state.value
@@ -287,9 +291,12 @@ class RingingOnDeviceTest {
         }
     }
 
-    private fun clear() = runBlocking {
-        app.scheduler.delete(app.scheduler.state.value.alarms.map { it.id })
-        app.timers.state.value.timers.forEach { app.timers.remove(it.id) }
+    private fun clear() {
+        runBlocking {
+            app.scheduler.delete(app.scheduler.state.value.alarms.map { it.id })
+            app.timers.state.value.timers.forEach { app.timers.remove(it.id) }
+        }
+        notifications.cancelAll()
     }
 
     private companion object {
