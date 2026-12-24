@@ -82,6 +82,7 @@ private enum class Moment(val label: Int, val anchor: Anchor = Anchor.ALARM_TIME
 
 private val OffsetPresets = listOf(0, 5, 10, 15, 30, 45, 60)
 private const val PRESETS_PER_ROW = 4
+private const val DEFAULT_OFFSET = 30
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +96,7 @@ fun CueSheet(
     onDelete: () -> Unit,
     onSendTest: (Cue, (SendFailure?) -> Unit) -> Unit,
 ) {
-    val initialOffset = cue?.offsetMinutes ?: -30
+    val initialOffset = cue?.offsetMinutes ?: -DEFAULT_OFFSET
     var name by rememberSaveable { mutableStateOf(cue?.name.orEmpty()) }
     var moment by rememberSaveable {
         mutableStateOf(
@@ -109,6 +110,11 @@ fun CueSheet(
     var hours by rememberSaveable { mutableStateOf((abs(initialOffset) / 60).toString()) }
     var minutes by rememberSaveable { mutableStateOf((abs(initialOffset) % 60).toString()) }
     var custom by rememberSaveable { mutableStateOf(abs(initialOffset) !in OffsetPresets) }
+    var offsetChosen by rememberSaveable { mutableStateOf(cue != null) }
+    fun setOffset(offset: Int) {
+        hours = (offset / 60).toString()
+        minutes = (offset % 60).toString()
+    }
     var retry by rememberSaveable { mutableIntStateOf(cue?.retryWindowMinutes ?: Cue.DEFAULT_RETRY_WINDOW_MINUTES) }
 
     val magnitude = hours.toIntOrNull()?.let { h -> minutes.toIntOrNull()?.takeIf { it in 0..59 }?.let { h * 60 + it } }
@@ -141,7 +147,10 @@ fun CueSheet(
                     Moment.entries.forEach {
                         SegmentedButton(
                             selected = it == moment,
-                            onClick = { moment = it },
+                            onClick = {
+                                moment = it
+                                if (!offsetChosen) setOffset(if (it.anchor == Anchor.ALARM_TIME) DEFAULT_OFFSET else 0)
+                            },
                             enabled = it.anchor == Anchor.ALARM_TIME || !alarm.silent,
                             shape = SegmentedButtonDefaults.itemShape(it.ordinal, Moment.entries.size),
                             icon = {},
@@ -155,10 +164,8 @@ fun CueSheet(
                     atOnce = stringResource(if (moment.anchor == Anchor.ALARM_TIME) R.string.offset_on_time else R.string.offset_at_once),
                     onPick = { picked ->
                         custom = picked == null
-                        if (picked != null) {
-                            hours = (picked / 60).toString()
-                            minutes = (picked % 60).toString()
-                        }
+                        offsetChosen = true
+                        if (picked != null) setOffset(picked)
                     },
                 )
                 if (custom) {
