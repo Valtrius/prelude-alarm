@@ -158,7 +158,7 @@ class PlannerTest {
         val edited = planner.save(dismissed, alarm.copy(label = "Office"), at(21, 7, 15))
         assertEquals(LocalDate.of(2026, 12, 22), edited.occurrence(1)!!.date)
         assertEquals(3, edited.jobs.count { it.occurrenceAlarmTime == at(21, 7, 30) })
-        assertEquals(LocalDate.of(2026, 12, 23), planner.resumeAfterSkipping(dismissed, alarm, 1, at(21, 7, 15)))
+        assertEquals(LocalDate.of(2026, 12, 23), planner.resumeAfterSkipping(dismissed, AlarmEdit(alarm), 1, at(21, 7, 15)))
 
         val moved = planner.save(dismissed, alarm.copy(hour = 8, minute = 0), at(21, 7, 15))
         assertEquals(at(21, 8), moved.occurrence(1)!!.alarmTime)
@@ -272,7 +272,7 @@ class PlannerTest {
     @Test
     fun `skipping the next occurrence drops its cues and resumes after it`() {
         val state = saved(now = at(20, 22))
-        val resumeOn = planner.resumeAfterSkipping(state, work, 1, at(20, 22))
+        val resumeOn = planner.resumeAfterSkipping(state, AlarmEdit(work), 1, at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 22), resumeOn)
         val skipped = planner.pause(state, 1, resumeOn!!, at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 22), skipped.occurrence(1)!!.date)
@@ -324,7 +324,7 @@ class PlannerTest {
     @Test
     fun `skipping several occurrences counts only days the alarm rings on`() {
         val state = saved(now = at(20, 22))
-        val resumeOn = planner.resumeAfterSkipping(state, work, 5, at(20, 22))
+        val resumeOn = planner.resumeAfterSkipping(state, AlarmEdit(work), 5, at(20, 22))
         assertEquals(LocalDate.of(2026, 12, 26), resumeOn)
         assertEquals(LocalDate.of(2026, 12, 28), planner.pause(state, 1, resumeOn!!, at(20, 22)).occurrence(1)!!.date)
     }
@@ -843,8 +843,8 @@ class PlannerTest {
         assertEquals(LocalDate.of(2026, 12, 22), edited.occurrence(1)!!.date)
         assertEquals("Office", edited.alarm(1)!!.label)
 
-        assertEquals(LocalDate.of(2026, 12, 21), planner.save(cancelled, work, now, Pause(resumeOn = null)).occurrence(1)!!.date)
-        assertEquals(LocalDate.of(2026, 12, 24), planner.save(cancelled, work, now, Pause(LocalDate.of(2026, 12, 24))).occurrence(1)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 21), planner.save(cancelled, AlarmEdit(work, Pause(resumeOn = null)), now).occurrence(1)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 24), planner.save(cancelled, AlarmEdit(work, Pause(LocalDate.of(2026, 12, 24))), now).occurrence(1)!!.date)
     }
 
     @Test
@@ -860,7 +860,7 @@ class PlannerTest {
 
     /** The work alarm, whose occurrence of [day] is at another time. */
     private fun changed(day: Int, hour: Int, minute: Int = 0, now: Long = at(20, 22)) =
-        planner.save(saved(now = at(20, 22)), work, now, changedTimes = listOf(ChangedTime(day(day), LocalTime.of(hour, minute))))
+        planner.save(saved(now = at(20, 22)), AlarmEdit(work, changedTimes = listOf(ChangedTime(day(day), LocalTime.of(hour, minute)))), now)
 
     private fun SchedulerState.at(now: Long) = planner.reconcile(this, now).state
 
@@ -889,7 +889,7 @@ class PlannerTest {
             val now = at(21, 7, 10)
             assertEquals(at(22, 7, 30), planner.save(state, work.copy(label = "Office"), now).occurrence(1)!!.alarmTime)
             val times = state.activation(1)!!.changedTimes + ChangedTime(day(22), LocalTime.of(6, 0))
-            assertEquals(at(22, 6), planner.save(state, work, now, changedTimes = times).occurrence(1)!!.alarmTime)
+            assertEquals(at(22, 6), planner.save(state, AlarmEdit(work, changedTimes = times), now).occurrence(1)!!.alarmTime)
             // As for an occurrence dismissed early.
             assertEquals(at(21, 7, 30), planner.setEnabled(state, 1, true, now).occurrence(1)!!.alarmTime)
         }
@@ -899,13 +899,13 @@ class PlannerTest {
     fun `a changed time does not outlive the occurrence it was chosen for`() {
         val state = changed(21, 7)
         assertEquals(at(22, 7, 30), planner.cancelNext(state, listOf(1), at(20, 22)).occurrence(1)!!.alarmTime)
-        assertEquals(at(21, 7, 30), planner.save(state, work, at(20, 22), changedTimes = emptyList()).occurrence(1)!!.alarmTime)
+        assertEquals(at(21, 7, 30), planner.save(state, AlarmEdit(work, changedTimes = emptyList()), at(20, 22)).occurrence(1)!!.alarmTime)
 
         val off = planner.setEnabled(state, 1, false, at(20, 22))
         assertEquals(at(21, 7, 30), planner.setEnabled(off, 1, true, at(20, 22)).occurrence(1)!!.alarmTime)
 
         // Chosen for the first occurrence after a pause that is then ended.
-        val paused = planner.save(state, work, at(20, 22), Pause(day(23)), listOf(ChangedTime(day(23), LocalTime.of(6, 0))))
+        val paused = planner.save(state, AlarmEdit(work, Pause(day(23)), listOf(ChangedTime(day(23), LocalTime.of(6, 0)))), at(20, 22))
         assertEquals(at(23, 6), paused.occurrence(1)!!.alarmTime)
         val resumed = planner.pause(paused, 1, null, at(20, 22))
         assertEquals(at(21, 7, 30), resumed.occurrence(1)!!.alarmTime)

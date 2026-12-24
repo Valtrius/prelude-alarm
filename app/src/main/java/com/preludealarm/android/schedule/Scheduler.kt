@@ -9,9 +9,7 @@ import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.log.LogEntry
 import com.preludealarm.android.log.plusRecent
 import com.preludealarm.android.model.Alarm
-import com.preludealarm.android.model.ChangedTime
 import com.preludealarm.android.model.CueJob
-import com.preludealarm.android.model.Pause
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingService
@@ -43,9 +41,9 @@ class Scheduler(
     fun now(): Long = clock()
 
     /** Saves an alarm, giving a new one its id, and returns the id. */
-    suspend fun save(alarm: Alarm, pause: Pause? = null, changedTimes: List<ChangedTime>? = null): Long = change { state, now ->
-        val saved = if (alarm.id == 0L) alarm.copy(id = state.lastId + 1) else alarm
-        val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), saved, now, pause, changedTimes)
+    suspend fun save(edit: AlarmEdit): Long = change { state, now ->
+        val saved = if (edit.alarm.id == 0L) edit.alarm.copy(id = state.lastId + 1) else edit.alarm
+        val next = save(state.copy(lastId = maxOf(state.lastId, saved.id)), edit.copy(alarm = saved), now)
         Transition(next) to saved.id
     }
 

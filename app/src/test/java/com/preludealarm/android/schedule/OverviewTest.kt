@@ -75,7 +75,7 @@ class OverviewTest {
 
     @Test
     fun `tells the changed time of an occurrence until it is over`() {
-        val changed = planner.save(saved, alarm, evening, changedTimes = listOf(ChangedTime(day(21), LocalTime.of(5, 0))))
+        val changed = planner.save(saved, AlarmEdit(alarm, changedTimes = listOf(ChangedTime(day(21), LocalTime.of(5, 0)))), evening)
         fun told(state: SchedulerState, now: Long) = planner.overview(state, now).alarms.single { it.alarm.id == 1L }.let { it.time to it.status }
         assertEquals(LocalTime.of(5, 0) to Status.RingsAtOtherTime(day(21), LocalTime.of(7, 30)), told(changed, evening))
 

@@ -27,6 +27,7 @@ import com.preludealarm.android.model.RingState
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.ringing.Ringing
 import com.preludealarm.android.ringing.RingingContent
+import com.preludealarm.android.schedule.AlarmEdit
 import com.preludealarm.android.schedule.earlyDismissal
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.ui.MainActivity
@@ -98,10 +99,12 @@ class ReadmeScreenshots {
         }
     }
 
+    private suspend fun save(alarm: Alarm): Long = app.scheduler.save(AlarmEdit(alarm))
+
     private suspend fun seed() {
         app.settings.update { it.copy(host = "homeassistant.local", username = "prelude", password = "prelude", device = "pixel") }
         val weekdays = setOf(1, 2, 3, 4, 5)
-        app.scheduler.save(
+        save(
             Alarm(
                 id = 0, hour = 6, minute = 30, label = "Work", days = weekdays,
                 cues = listOf(
@@ -115,12 +118,12 @@ class ReadmeScreenshots {
                 earlyRings = listOf(EarlyRing(1, minutesBefore = 20), EarlyRing(2, minutesBefore = 10)),
             ),
         )
-        val gym = app.scheduler.save(Alarm(id = 0, hour = 7, minute = 15, label = "Gym", days = setOf(2, 4)))
+        val gym = save(Alarm(id = 0, hour = 7, minute = 15, label = "Gym", days = setOf(2, 4)))
         app.scheduler.setEnabled(listOf(gym), enabled = false)
-        app.scheduler.save(
+        save(
             Alarm(id = 0, hour = 9, minute = 0, label = "Weekend", days = setOf(6, 7), cues = listOf(Cue(1, "coffee", Anchor.DISMISSAL, 0))),
         )
-        app.scheduler.save(
+        save(
             Alarm(
                 id = 0, hour = 22, minute = 30, label = "Night", days = (1..7).toSet(), silent = true,
                 cues = listOf(Cue(1, "night-mode", Anchor.ALARM_TIME, 0)),
