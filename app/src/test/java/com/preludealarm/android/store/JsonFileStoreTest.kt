@@ -1,7 +1,12 @@
 package com.preludealarm.android.store
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Encoder
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +45,23 @@ class JsonFileStoreTest {
         directory.delete()
         store.update { it }
         assertEquals("second", store(file).state.value)
+    }
+
+    @Test
+    fun `an update whose caller is cancelled while it is written is still published`() = runBlocking {
+        val file = File(folder.root, "value.json")
+        lateinit var caller: Job
+        val cancelling = object : KSerializer<String> by String.serializer() {
+            override fun serialize(encoder: Encoder, value: String) {
+                caller.cancel()
+                encoder.encodeString(value)
+            }
+        }
+        val store = JsonFileStore(file, cancelling, onUnsaved = { unsaved++ }) { "default" }
+        caller = launch(start = CoroutineStart.LAZY) { store.update { "first" } }
+        caller.join()
+        assertEquals("first", store(file).state.value)
+        assertEquals("first", store.state.value)
     }
 
     @Test

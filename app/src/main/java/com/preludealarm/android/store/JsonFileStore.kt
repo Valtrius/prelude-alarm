@@ -2,6 +2,7 @@ package com.preludealarm.android.store
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,10 +38,13 @@ class JsonFileStore<T>(
     suspend fun <R> updateAndGet(transform: (T) -> Pair<T, R>): R = mutex.withLock {
         val (value, result) = transform(_state.value)
         if (value != _state.value || unsaved) {
-            val saved = withContext(Dispatchers.IO) { write(value) }
-            _state.value = value
-            if (!saved && !unsaved) onUnsaved()
-            unsaved = !saved
+            // Otherwise a caller cancelled during the write would leave the file ahead of the state.
+            withContext(NonCancellable) {
+                val saved = withContext(Dispatchers.IO) { write(value) }
+                _state.value = value
+                if (!saved && !unsaved) onUnsaved()
+                unsaved = !saved
+            }
         }
         result
     }
