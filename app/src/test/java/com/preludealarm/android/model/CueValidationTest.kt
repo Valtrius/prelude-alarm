@@ -20,10 +20,11 @@ class CueValidationTest {
     }
 
     @Test
-    fun `dismissal cues only follow the dismissal of a ringing alarm`() {
-        assertEquals(listOf(CueProblem.NEGATIVE_DISMISSAL_OFFSET), alarm.cueProblems(Cue(2, "x", Anchor.DISMISSAL, -5)))
-        val silent = alarm.copy(silent = true)
-        assertEquals(listOf(CueProblem.DISMISSAL_ON_SILENT), silent.cueProblems(silent.cues.single()))
+    fun `dismissal and missed cues only follow an alarm that rings`() {
+        listOf(Anchor.DISMISSAL, Anchor.MISSED).forEach { anchor ->
+            assertEquals(listOf(CueProblem.NEGATIVE_OFFSET), alarm.cueProblems(Cue(2, "x", anchor, -5)))
+            assertEquals(listOf(CueProblem.NEEDS_RINGING), alarm.copy(silent = true).cueProblems(Cue(2, "x", anchor, 0)))
+        }
     }
 
     @Test

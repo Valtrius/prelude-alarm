@@ -75,7 +75,7 @@ A message the phone publishes to Home Assistant at an offset from an anchor of a
 _Avoid_: Trigger (reserved for Home Assistant automation triggers), event, action, hook
 
 **Anchor**:
-The moment of an occurrence a cue's offset is measured from: its alarm time or its dismissal.
+The moment of an occurrence a cue's offset is measured from: its alarm time, its dismissal, or when it stops ringing on its own if it is missed.
 
 **Alarm time**:
 The scheduled time of an occurrence, whether or not it rings; snoozing does not move it.

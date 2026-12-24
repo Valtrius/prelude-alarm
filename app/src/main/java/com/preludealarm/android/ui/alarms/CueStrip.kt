@@ -17,7 +17,7 @@ import com.preludealarm.android.model.cuesInOrder
 
 /**
  * Where cues and early rings stand on a line from 0 to 1. The alarm keeps the same place in every card: what comes before it
- * is spread to scale, and the others follow at a regular pace since a dismissal has no known time.
+ * is spread to scale, and the others follow at a regular pace since their time is not known before the alarm rings.
  */
 class CueStripLayout(alarm: Alarm) {
     private val cues = alarm.cuesInOrder()
@@ -32,9 +32,12 @@ class CueStripLayout(alarm: Alarm) {
     private val following = cues.size - before.size
     private val pace = if (following == 0) 0f else minOf(MAX_PACE, (1 - ALARM) / following)
 
-    /** Cues sent at a known time from the alarm time on, then at the dismissal. */
-    val after: List<Float> = List(timed.size - before.size) { ALARM + pace * (it + 1) }
-    val dismissal: List<Float> = List(cues.size - timed.size) { ALARM + pace * (after.size + it + 1) }
+    private fun following(count: Int, skipped: Int) = List(count) { ALARM + pace * (skipped + it + 1) }
+
+    /** Cues sent at a known time from the alarm time on, then at the dismissal, then those sent instead if the alarm is missed. */
+    val after: List<Float> = following(timed.size - before.size, skipped = 0)
+    val dismissal: List<Float> = following(cues.count { it.anchor == Anchor.DISMISSAL }, skipped = after.size)
+    val missed: List<Float> = following(cues.count { it.anchor == Anchor.MISSED }, skipped = after.size + dismissal.size)
 
     companion object {
         const val ALARM = 0.7f
@@ -58,10 +61,10 @@ fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifie
         drawLine(colors.outlineVariant, point(0f), point(1f), 1.dp.toPx())
         val lastTimed = layout.after.lastOrNull() ?: CueStripLayout.ALARM
         drawLine(accent.copy(alpha = 0.5f), point((layout.before + layout.earlyRings + CueStripLayout.ALARM).min()), point(lastTimed), line)
-        layout.dismissal.lastOrNull()?.let {
+        layout.dismissal.ifEmpty { layout.missed }.lastOrNull()?.let {
             drawLine(colors.outline, point(lastTimed), point(it), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
         }
-        (layout.before + layout.after + layout.dismissal).forEach {
+        (layout.before + layout.after + layout.dismissal + layout.missed).forEach {
             drawCircle(background, 4.dp.toPx(), point(it))
             drawCircle(accent, 3.dp.toPx(), point(it), style = Stroke(line))
         }

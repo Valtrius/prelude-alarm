@@ -15,6 +15,8 @@ fun formatCueMoment(context: Context, anchor: Anchor, offsetMinutes: Int): Strin
     return when {
         anchor == Anchor.DISMISSAL && offsetMinutes == 0 -> context.getString(R.string.cue_at_dismissal)
         anchor == Anchor.DISMISSAL -> context.getString(R.string.cue_after_dismissal, offset)
+        anchor == Anchor.MISSED && offsetMinutes == 0 -> context.getString(R.string.cue_if_missed)
+        anchor == Anchor.MISSED -> context.getString(R.string.cue_after_missed, offset)
         offsetMinutes == 0 -> context.getString(R.string.cue_at_alarm_time)
         offsetMinutes < 0 -> context.getString(R.string.cue_before_alarm_time, offset)
         else -> context.getString(R.string.cue_after_alarm_time, offset)
@@ -27,8 +29,8 @@ fun formatOffset(context: Context, cue: Cue): String {
     return when {
         cue.offsetMinutes < 0 -> context.getString(R.string.offset_before, offset)
         cue.offsetMinutes > 0 -> context.getString(R.string.offset_after, offset)
-        cue.anchor == Anchor.DISMISSAL -> context.getString(R.string.offset_at_once)
-        else -> context.getString(R.string.offset_on_time)
+        cue.anchor == Anchor.ALARM_TIME -> context.getString(R.string.offset_on_time)
+        else -> context.getString(R.string.offset_at_once)
     }
 }
 
@@ -38,7 +40,7 @@ fun summarizeCues(context: Context, alarm: Alarm): String? {
     val first = cues.firstOrNull() ?: return null
     val sent = when {
         first.anchor == Anchor.ALARM_TIME -> alarm.cueTime(first).let { context.getString(R.string.first_cue_at, first.name, formatTime(context, it.hour, it.minute)) }
-        first.offsetMinutes == 0 -> context.getString(R.string.first_cue_at_dismissal, first.name)
+        first.offsetMinutes == 0 -> context.getString(if (first.anchor == Anchor.MISSED) R.string.first_cue_if_missed else R.string.first_cue_at_dismissal, first.name)
         else -> "${first.name} ${formatCueMoment(context, first.anchor, first.offsetMinutes)}"
     }
     val others = cues.size - 1

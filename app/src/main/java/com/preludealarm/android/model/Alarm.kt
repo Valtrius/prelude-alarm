@@ -111,20 +111,20 @@ data class Cue(
 }
 
 @Serializable
-enum class Anchor { ALARM_TIME, DISMISSAL }
+enum class Anchor { ALARM_TIME, DISMISSAL, MISSED }
 
-enum class CueProblem { INVALID_NAME, DUPLICATE_NAME, NEGATIVE_DISMISSAL_OFFSET, DISMISSAL_ON_SILENT, OFFSET_TOO_LARGE, INVALID_RETRY_WINDOW }
+enum class CueProblem { INVALID_NAME, DUPLICATE_NAME, NEGATIVE_OFFSET, NEEDS_RINGING, OFFSET_TOO_LARGE, INVALID_RETRY_WINDOW }
 
 fun Alarm.cueProblems(cue: Cue): List<CueProblem> = buildList {
     if (!Cue.isValidName(cue.name)) add(CueProblem.INVALID_NAME)
     if (cues.any { it.id != cue.id && it.name == cue.name }) add(CueProblem.DUPLICATE_NAME)
-    if (cue.anchor == Anchor.DISMISSAL && cue.offsetMinutes < 0) add(CueProblem.NEGATIVE_DISMISSAL_OFFSET)
-    if (cue.anchor == Anchor.DISMISSAL && silent) add(CueProblem.DISMISSAL_ON_SILENT)
+    if (cue.anchor != Anchor.ALARM_TIME && cue.offsetMinutes < 0) add(CueProblem.NEGATIVE_OFFSET)
+    if (cue.anchor != Anchor.ALARM_TIME && silent) add(CueProblem.NEEDS_RINGING)
     if (kotlin.math.abs(cue.offsetMinutes) > Cue.MAX_OFFSET_MINUTES) add(CueProblem.OFFSET_TOO_LARGE)
     if (cue.retryWindowMinutes < 1) add(CueProblem.INVALID_RETRY_WINDOW)
 }
 
-/** In the order they are sent, as far as it is known: only the ringing tells when an alarm is dismissed. */
+/** In the order they are sent, as far as it is known: only the ringing tells whether an alarm is dismissed or missed, and when. */
 fun Alarm.cuesInOrder(): List<Cue> = cues.sortedWith(compareBy({ it.anchor }, { it.offsetMinutes }))
 
 /** The time of day an alarm-time cue is sent at. */

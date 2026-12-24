@@ -25,10 +25,11 @@ class CueStripLayoutTest {
     }
 
     @Test
-    fun `puts dismissal cues after those sent at a known time`() {
-        val layout = layout(Anchor.DISMISSAL to 0, Anchor.ALARM_TIME to 15)
+    fun `puts dismissal cues after those sent at a known time, then missed ones`() {
+        val layout = layout(Anchor.MISSED to 0, Anchor.DISMISSAL to 0, Anchor.ALARM_TIME to 15)
         assertTrue(layout.after.single() > CueStripLayout.ALARM)
         assertTrue(layout.dismissal.single() > layout.after.single())
+        assertTrue(layout.missed.single() > layout.dismissal.single())
     }
 
     @Test
