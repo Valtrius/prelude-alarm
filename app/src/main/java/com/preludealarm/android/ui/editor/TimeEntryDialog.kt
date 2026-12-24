@@ -42,45 +42,72 @@ import com.preludealarm.android.settings.TimeEntry
 import com.preludealarm.android.ui.Keypad
 import com.preludealarm.android.ui.SystemKeypadField
 import java.text.DateFormatSymbols
+import java.time.LocalTime
 
+/** Only a time that [accepts] can be confirmed. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimeEntryDialog(hour: Int, minute: Int, mode: TimeEntry, keypad: KeypadKind, onDismiss: () -> Unit, onConfirm: (hour: Int, minute: Int) -> Unit) {
+fun TimeEntryDialog(
+    time: LocalTime,
+    mode: TimeEntry,
+    keypad: KeypadKind,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalTime) -> Unit,
+    title: String? = null,
+    accepts: (LocalTime) -> Boolean = { true },
+) {
+    val heading: (@Composable () -> Unit)? = title?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } }
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     when (mode) {
         TimeEntry.DIAL -> {
-            val state = rememberTimePickerState(hour, minute, is24Hour)
+            val state = rememberTimePickerState(time.hour, time.minute, is24Hour)
+            val entered = LocalTime.of(state.hour, state.minute)
             AlertDialog(
                 onDismissRequest = onDismiss,
-                confirmButton = { TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text(stringResource(R.string.ok)) } },
+                // The platform width is too narrow for the time and the dial side by side.
+                properties = DialogProperties(usePlatformDefaultWidth = !landscape),
+                confirmButton = { TextButton(enabled = accepts(entered), onClick = { onConfirm(entered) }) { Text(stringResource(R.string.ok)) } },
                 dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+                title = heading,
                 text = { TimePicker(state) },
             )
         }
-        TimeEntry.KEYPAD -> KeypadDialog(hour, minute, is24Hour, keypad, onDismiss, onConfirm)
+        TimeEntry.KEYPAD -> KeypadDialog(time, is24Hour, keypad, onDismiss, onConfirm, heading, accepts)
     }
 }
 
 @Composable
-private fun KeypadDialog(hour: Int, minute: Int, is24Hour: Boolean, keypad: KeypadKind, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
-    val shownHour = if (is24Hour) hour else (hour % 12).let { if (it == 0) 12 else it }
-    var entry by rememberSaveable(stateSaver = KeypadTime.SAVER) { mutableStateOf(KeypadTime.showing(shownHour, minute)) }
-    var pm by rememberSaveable { mutableStateOf(hour >= 12) }
+private fun KeypadDialog(
+    time: LocalTime,
+    is24Hour: Boolean,
+    keypad: KeypadKind,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalTime) -> Unit,
+    heading: (@Composable () -> Unit)?,
+    accepts: (LocalTime) -> Boolean,
+) {
+    val shownHour = if (is24Hour) time.hour else (time.hour % 12).let { if (it == 0) 12 else it }
+    var entry by rememberSaveable(stateSaver = KeypadTime.SAVER) { mutableStateOf(KeypadTime.showing(shownHour, time.minute)) }
+    var pm by rememberSaveable { mutableStateOf(time.hour >= 12) }
     val valid = entry.isValid(is24Hour)
-    val confirm = { onConfirm(if (is24Hour) entry.hour else entry.hour % 12 + if (pm) 12 else 0, entry.minute) }
+    val entered = if (valid) LocalTime.of(if (is24Hour) entry.hour else entry.hour % 12 + if (pm) 12 else 0, entry.minute) else null
+    val accepted = entered != null && accepts(entered)
+    val confirm = { if (entered != null && accepted) onConfirm(entered) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     AlertDialog(
         onDismissRequest = onDismiss,
         // The platform width is too narrow for the time and the keys side by side.
         properties = DialogProperties(usePlatformDefaultWidth = !(landscape && keypad == KeypadKind.APP)),
-        confirmButton = { TextButton(enabled = valid, onClick = confirm) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { TextButton(enabled = accepted, onClick = confirm) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        title = heading,
         text = {
-            val time = @Composable {
+            val display = @Composable {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (keypad == KeypadKind.SYSTEM) {
-                        SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it); entry.digits }, onDone = { if (valid) confirm() }) { KeypadDisplay(entry, valid) }
+                        SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it); entry.digits }, onDone = confirm) { KeypadDisplay(entry, valid) }
                     } else {
                         KeypadDisplay(entry, valid)
                     }
@@ -94,12 +121,12 @@ private fun KeypadDialog(hour: Int, minute: Int, is24Hour: Boolean, keypad: Keyp
             }
             if (landscape) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { time() }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { display() }
                     keys(Modifier.weight(1f))
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    time()
+                    display()
                     keys(Modifier)
                 }
             }

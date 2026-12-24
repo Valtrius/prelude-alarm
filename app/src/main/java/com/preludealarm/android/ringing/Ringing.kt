@@ -7,11 +7,9 @@ import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Ring
 import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.model.SchedulerState
-import com.preludealarm.android.model.earlyRingTime
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.ui.formatDuration
-import java.time.LocalTime
 
 /** What the phone rings for, and how. */
 sealed interface Ringing {
@@ -27,8 +25,8 @@ sealed interface Ringing {
         private val early = alarm.earlyRings.firstOrNull { it.id == ring.earlyRingId }
         val options: RingingOptions get() = early?.options ?: alarm.ringingOptions
 
-        /** The time of day it was set for, before any snooze. */
-        val time: LocalTime get() = early?.let(alarm::earlyRingTime) ?: alarm.time
+        /** When it was set for, before any snooze. */
+        val setFor: Long get() = ring.alarmTime - (early?.minutesBefore ?: 0) * 60_000L
 
         override val id get() = Id(alarm.id, ring.at, timer = false)
         override val label get() = alarm.label

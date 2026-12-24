@@ -116,6 +116,13 @@
     <string name="next_alarm">Prochaine alarme : %s</string>
     <string name="pause">Pause</string>
     <string name="skipped">Occurrences ignorées</string>
+    <string name="only_on">%s seulement</string>
+    <string name="only_on_then">%1$s seulement, puis %2$s</string>
+    <string name="next_occurrences">Prochaines occurrences</string>
+    <string name="change_next_time">Changer l\'heure de la prochaine</string>
+    <string name="time_changed">Heure changée</string>
+    <string name="restore">Rétablir</string>
+    <string name="ring_on">Sonner le</string>
     <string name="skip_next">Ignorer la prochaine</string>
     <string name="skip_several">Ignorer plusieurs</string>
     <string name="skip_until">Ignorer jusqu\'au…</string>

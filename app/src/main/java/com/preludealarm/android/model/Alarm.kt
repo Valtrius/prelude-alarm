@@ -21,6 +21,9 @@ data class Alarm(
     val label: String = "",
     /** ISO day numbers, Monday = 1. Empty for an alarm that rings once. */
     val days: Set<Int> = emptySet(),
+    /** The day an alarm that rings once is for. Once that day's alarm time is past, or without one, it rings at the next opportunity. */
+    @Serializable(with = LocalDateSerializer::class)
+    val date: LocalDate? = null,
     val silent: Boolean = false,
     /** Ringtone or local audio file; null plays the system default alarm sound. */
     val soundUri: String? = null,
@@ -149,5 +152,15 @@ object LocalDateSerializer : KSerializer<LocalDate> {
         LocalDate.parse(decoder.decodeString())
     } catch (e: DateTimeParseException) {
         throw SerializationException("Not a date", e)
+    }
+}
+
+object LocalTimeSerializer : KSerializer<LocalTime> {
+    override val descriptor = PrimitiveSerialDescriptor("LocalTime", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalTime) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalTime = try {
+        LocalTime.parse(decoder.decodeString())
+    } catch (e: DateTimeParseException) {
+        throw SerializationException("Not a time", e)
     }
 }

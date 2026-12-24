@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.preludealarm.android.PreludeApp
 import com.preludealarm.android.delivery.SendFailure
 import com.preludealarm.android.model.Alarm
+import com.preludealarm.android.model.ChangedTime
 import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.Occurrence
@@ -19,9 +20,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.time.LocalTime
 
 sealed interface EditorDialog {
     data object Time : EditorDialog
+    data object NextTime : EditorDialog
+    data object RingDate : EditorDialog
     data object Label : EditorDialog
     data object Discard : EditorDialog
     data object Delete : EditorDialog
@@ -31,9 +35,9 @@ sealed interface EditorDialog {
     data class EditCue(val cue: Cue?) : EditorDialog
 }
 
-/** What the user has yet to save: the alarm, and the pause they chose, if any. */
+/** What the user has yet to save: the alarm, and the pause and changed times they chose, if any. */
 @Serializable
-private data class Draft(val alarm: Alarm, val pause: Pause? = null)
+private data class Draft(val alarm: Alarm, val pause: Pause? = null, val changedTimes: List<ChangedTime>? = null)
 
 class EditorViewModel(private val app: PreludeApp, alarmId: Long, private val savedState: SavedStateHandle) : ViewModel() {
     private val scheduler = app.scheduler
@@ -94,10 +98,39 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long, private val sa
     /** Returns the new early ring, or null if there is no room for one. */
     fun addEarlyRing(): EarlyRing? = draft.newEarlyRing()?.also { ring -> update { it.copy(earlyRings = it.earlyRings + ring) } }
 
-    fun nextOccurrence(): Occurrence? = scheduler.planner().preview(scheduled, draft, scheduler.now(), edited.pause)
+    fun nextOccurrence(): Occurrence? = preview(edited)
+
+    private fun preview(draft: Draft): Occurrence? =
+        scheduler.planner().preview(scheduled, draft.alarm, scheduler.now(), draft.pause, draft.changedTimes)
+
+    /** The time of the next occurrence if it is not the usual one. */
+    val changedTime: LocalTime?
+        get() = nextOccurrence()?.let { next -> changedTimes.firstOrNull { it.date == next.date }?.time }?.takeIf { draft.repeats && it != draft.time }
+
+    private val savedTimes: List<ChangedTime> get() = scheduled.activation(draft.id)?.changedTimes.orEmpty()
+    private val changedTimes: List<ChangedTime> get() = edited.changedTimes ?: savedTimes
+
+    /** Makes the next occurrence ring at another [time], or at the usual one. */
+    fun changeNextTime(time: LocalTime) {
+        val next = nextOccurrence() ?: return
+        edit(withTimeOn(next.date, time))
+    }
+
+    /** False for a time already past, at which the next occurrence would not ring. */
+    fun canRingNextAt(time: LocalTime): Boolean = nextOccurrence()?.let { preview(withTimeOn(it.date, time))?.date == it.date } == true
+
+    private fun withTimeOn(date: LocalDate, time: LocalTime): Draft {
+        val times = changedTimes.filter { it.date != date } + listOfNotNull(ChangedTime(date, time).takeIf { time != draft.time })
+        return edited.copy(changedTimes = times.takeIf { it != savedTimes })
+    }
+
+    /** The first day an alarm that rings once can be for. */
+    fun earliestDate(): LocalDate? = preview(edited.copy(alarm = draft.copy(date = null)))?.date
+
+    fun occurrenceOn(date: LocalDate): Occurrence? = preview(edited.copy(alarm = draft.copy(date = date)))
 
     /** The next occurrence if occurrences before [resumeOn] were skipped. */
-    fun nextOccurrence(resumeOn: LocalDate?): Occurrence? = scheduler.planner().preview(scheduled, draft, scheduler.now(), Pause(resumeOn))
+    fun nextOccurrence(resumeOn: LocalDate?): Occurrence? = preview(edited.copy(pause = Pause(resumeOn)))
 
     /** True when saving puts the next occurrence past its occurrence start, so it would send no cue. */
     fun savingSkipsCues(): Boolean = draft.cues.isNotEmpty() && nextOccurrence()?.cuesEnabled == false
@@ -118,7 +151,7 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long, private val sa
         if (leaving) return
         leaving = true
         viewModelScope.launch {
-            onSaved(scheduler.save(draft, edited.pause))
+            onSaved(scheduler.save(draft, edited.pause, edited.changedTimes))
         }
     }
 

@@ -1,6 +1,7 @@
 package com.preludealarm.android.backup
 
 import com.preludealarm.android.model.Activation
+import com.preludealarm.android.model.ChangedTime
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.Cue
@@ -13,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 class BackupTest {
     private val settings = Settings(host = "broker.local", username = "prelude", password = "secret", device = "pixel")
@@ -23,8 +25,8 @@ class BackupTest {
     )
     private val backup = Backup(
         exportedAt = 1_000,
-        alarms = listOf(alarm),
-        activations = listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28))),
+        alarms = listOf(alarm, Alarm(id = 5, hour = 4, minute = 45, date = LocalDate.of(2026, 12, 31))),
+        activations = listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28), changedTimes = listOf(ChangedTime(LocalDate.of(2026, 12, 29), LocalTime.of(6, 5))))),
         pinnedTimers = listOf(RecentTimer(240_000, "Tea")),
         settings = settings,
         resumeOn = LocalDate.of(2026, 12, 28),
@@ -70,6 +72,7 @@ class BackupTest {
         unusable.forEach { assertNull(it.toString(), Backup.decode(backup.copy(alarms = listOf(it)).encode())) }
         assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(0))).encode()))
         assertNull(Backup.decode(backup.encode().replace("2026-12-28", "2026-12-8")))
+        assertNull(Backup.decode(backup.encode().replace("06:05", "24:05")))
     }
 
     @Test

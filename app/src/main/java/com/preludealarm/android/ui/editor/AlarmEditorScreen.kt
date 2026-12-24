@@ -1,5 +1,6 @@
 package com.preludealarm.android.ui.editor
 
+import android.content.Context
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -26,9 +27,13 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,12 +78,15 @@ import com.preludealarm.android.app
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Occurrence
 import com.preludealarm.android.ui.ConfirmDialog
+import com.preludealarm.android.ui.DateDialog
 import com.preludealarm.android.ui.NameDialog
 import com.preludealarm.android.ui.ResumeDateDialog
 import com.preludealarm.android.ui.dayInitial
 import com.preludealarm.android.ui.dayName
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatTime
+import com.preludealarm.android.ui.rememberCurrentTime
+import com.preludealarm.android.ui.ringsIn
 import com.preludealarm.android.ui.showRingsIn
 import com.preludealarm.android.ui.week
 import java.time.LocalDate
@@ -127,8 +135,8 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp),
         ) {
-            Header(alarm, vm, onTime = { dialog = EditorDialog.Time }, onLabel = { dialog = EditorDialog.Label })
-            DayPicker(alarm.days, onChange = { days -> vm.update { it.copy(days = days) } })
+            Header(alarm, vm, onTime = { dialog = EditorDialog.Time }, onLabel = { dialog = EditorDialog.Label }, onDate = { dialog = EditorDialog.RingDate })
+            DayPicker(alarm.days, onChange = { days -> vm.update { it.copy(days = days, date = null) } })
 
             CueTimeline(
                 alarm = alarm,
@@ -141,20 +149,46 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
 
             if (alarm.repeats) {
                 HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SkipItem(vm, onSkipSeveral = { dialog = EditorDialog.SkipSeveral }, onSkipUntil = { dialog = EditorDialog.SkipUntil })
+                val changedTime = vm.changedTime
+                if (changedTime != null) ChangedTimeItem(vm.nextOccurrence(), onChange = { dialog = EditorDialog.NextTime }, onRestore = { vm.changeNextTime(alarm.time) })
+                NextOccurrencesItem(vm, onChangeTime = { dialog = EditorDialog.NextTime }, onSkipSeveral = { dialog = EditorDialog.SkipSeveral }, onSkipUntil = { dialog = EditorDialog.SkipUntil })
             }
         }
     }
 
     when (val current = dialog) {
         EditorDialog.Time -> TimeEntryDialog(
-            hour = alarm.hour,
-            minute = alarm.minute,
+            time = alarm.time,
             mode = vm.timeEntry,
             keypad = vm.keypad,
             onDismiss = { dialog = null },
-            onConfirm = { hour, minute -> vm.update { it.copy(hour = hour, minute = minute) }; dialog = null },
+            onConfirm = { time -> vm.update { it.copy(hour = time.hour, minute = time.minute) }; dialog = null },
         )
+        EditorDialog.NextTime -> TimeEntryDialog(
+            time = vm.changedTime ?: alarm.time,
+            mode = vm.timeEntry,
+            keypad = vm.keypad,
+            onDismiss = { dialog = null },
+            onConfirm = { vm.changeNextTime(it); dialog = null },
+            title = vm.nextOccurrence()?.let { stringResource(R.string.only_on, formatDay(context, it.date)) },
+            accepts = vm::canRingNextAt,
+        )
+        EditorDialog.RingDate -> {
+            val today = LocalDate.now()
+            DateDialog(
+                title = stringResource(R.string.ring_on),
+                confirm = stringResource(R.string.ok),
+                initial = vm.nextOccurrence()?.date ?: today,
+                earliest = vm.earliestDate() ?: today,
+                onDismiss = { dialog = null },
+                onConfirm = { date -> vm.update { it.copy(date = date) }; dialog = null },
+            ) { date ->
+                val occurrence = vm.occurrenceOn(date)
+                if (occurrence != null && !alarm.silent) {
+                    Text(ringsIn(context, occurrence.alarmTime, rememberCurrentTime()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         EditorDialog.Label -> NameDialog(
             title = stringResource(R.string.label),
             name = alarm.label,
@@ -205,7 +239,7 @@ private fun MoreMenu(onDuplicate: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabel: () -> Unit) {
+private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabel: () -> Unit, onDate: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -232,12 +266,22 @@ private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabe
             Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
         }
         val next = vm.nextOccurrence()
-        if (next != null) {
-            Text(
-                stringResource(R.string.next_occurrence, formatDay(context, next.date)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-            )
+        // As tall for a day to choose as for one that follows from the repeat days.
+        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            when {
+                next == null -> Unit
+                !alarm.repeats -> AssistChip(
+                    onClick = onDate,
+                    label = { Text(formatDay(context, next.date)) },
+                    leadingIcon = { Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                    colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = colors.onSurfaceVariant),
+                )
+                else -> Text(
+                    stringResource(R.string.next_occurrence, if (vm.changedTime != null) formatMoment(context, next) else formatDay(context, next.date)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -245,7 +289,7 @@ private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabe
 @Composable
 private fun DayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         week().forEach { day ->
@@ -268,24 +312,43 @@ private fun DayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
     }
 }
 
-/** Opens the ways to skip occurrences, and tells about the ones already skipped. */
+private fun formatMoment(context: Context, occurrence: Occurrence): String =
+    context.getString(R.string.day_at_time, formatDay(context, occurrence.date), formatTime(context, occurrence.alarmTime))
+
+/** Tells that the next occurrence is not at the usual time. */
 @Composable
-private fun SkipItem(vm: EditorViewModel, onSkipSeveral: () -> Unit, onSkipUntil: () -> Unit) {
+private fun ChangedTimeItem(next: Occurrence?, onChange: () -> Unit, onRestore: () -> Unit) {
+    if (next == null) return
+    ListItem(
+        supportingContent = { Text(formatMoment(LocalContext.current, next), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingContent = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+        trailingContent = { TextButton(onClick = onRestore) { Text(stringResource(R.string.restore)) } },
+        modifier = Modifier.clickable(onClick = onChange),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Text(stringResource(R.string.time_changed))
+    }
+}
+
+/** Opens the ways to change the time of the next occurrence or to skip some, and tells about the ones already skipped. */
+@Composable
+private fun NextOccurrencesItem(vm: EditorViewModel, onChangeTime: () -> Unit, onSkipSeveral: () -> Unit, onSkipUntil: () -> Unit) {
     val skipping = vm.resumeOn?.let { it > LocalDate.now() } == true
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         ListItem(
             supportingContent = if (skipping) ({ NextAlarmText(vm.nextOccurrence()) }) else null,
-            leadingContent = { Icon(Icons.Outlined.EventBusy, contentDescription = null) },
+            leadingContent = { Icon(if (skipping) Icons.Outlined.EventBusy else Icons.Outlined.EditCalendar, contentDescription = null) },
             trailingContent = if (skipping) ({ TextButton(onClick = { vm.resumeOn(null) }) { Text(stringResource(R.string.resume)) } }) else null,
             modifier = Modifier.clickable { open = true },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
-            Text(stringResource(if (skipping) R.string.skipped else R.string.skip_several_title))
+            Text(stringResource(if (skipping) R.string.skipped else R.string.next_occurrences))
         }
         // The menu opens from its parent's bounds: this empty one lines it up with the text.
         Box(Modifier.align(Alignment.BottomStart).padding(start = 52.dp)) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                MenuItem(Icons.Outlined.Schedule, R.string.change_next_time) { open = false; onChangeTime() }
                 MenuItem(Icons.Filled.SkipNext, R.string.skip_next) { open = false; vm.resumeOn(vm.resumeAfterSkipping(1)) }
                 MenuItem(Icons.Filled.FastForward, R.string.skip_several) { open = false; onSkipSeveral() }
                 MenuItem(Icons.Outlined.Event, R.string.skip_until) { open = false; onSkipUntil() }
