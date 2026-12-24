@@ -8,12 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.cuesInOrder
+import com.preludealarm.android.ui.dashes
 
 /**
  * Where cues and early rings stand on a line from 0 to 1. The alarm keeps the same place in every card: what comes before it
@@ -46,6 +47,9 @@ class CueStripLayout(alarm: Alarm) {
     }
 }
 
+private val BranchGap = 10.dp
+private val BranchCurve = 24.dp
+
 /** The timeline of an alarm in miniature. */
 @Composable
 fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifier = Modifier) {
@@ -53,20 +57,32 @@ fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifie
     val accent = if (active) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.7f)
     val alarmColor = if (alarm.silent) colors.outline else accent
     val layout = CueStripLayout(alarm)
-    Canvas(modifier.fillMaxWidth().height(12.dp)) {
+    val branches = layout.dismissal.isNotEmpty() && layout.missed.isNotEmpty()
+    Canvas(modifier.fillMaxWidth().height(if (branches) 12.dp + BranchGap else 12.dp)) {
         val inset = 6.dp.toPx()
-        val y = size.height / 2
-        fun point(position: Float) = Offset(inset + position * (size.width - 2 * inset), y)
+        fun point(position: Float) = Offset(inset + position * (size.width - 2 * inset), inset)
+        fun branchPoint(position: Float) = point(position) + Offset(0f, if (branches) BranchGap.toPx() else 0f)
         val line = 2.dp.toPx()
         drawLine(colors.outlineVariant, point(0f), point(1f), 1.dp.toPx())
         val lastTimed = layout.after.lastOrNull() ?: CueStripLayout.ALARM
         drawLine(accent.copy(alpha = 0.5f), point((layout.before + layout.earlyRings + CueStripLayout.ALARM).min()), point(lastTimed), line)
         layout.dismissal.ifEmpty { layout.missed }.lastOrNull()?.let {
-            drawLine(colors.outline, point(lastTimed), point(it), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+            drawLine(colors.outline, point(lastTimed), point(it), line, pathEffect = dashes())
         }
-        (layout.before + layout.after + layout.dismissal + layout.missed).forEach {
-            drawCircle(background, 4.dp.toPx(), point(it))
-            drawCircle(accent, 3.dp.toPx(), point(it), style = Stroke(line))
+        if (branches) {
+            val start = point(lastTimed)
+            val first = branchPoint(layout.missed.first())
+            val end = minOf(start.x + BranchCurve.toPx(), first.x)
+            val curve = Path().apply {
+                moveTo(start.x, start.y)
+                cubicTo((start.x + end) / 2, start.y, (start.x + end) / 2, first.y, end, first.y)
+            }
+            drawPath(curve, colors.outline, style = Stroke(line))
+            drawLine(colors.outline, Offset(end, first.y), branchPoint(layout.missed.last()), line, pathEffect = dashes())
+        }
+        ((layout.before + layout.after + layout.dismissal).map(::point) + layout.missed.map(::branchPoint)).forEach {
+            drawCircle(background, 4.dp.toPx(), it)
+            drawCircle(accent, 3.dp.toPx(), it, style = Stroke(line))
         }
         layout.earlyRings.forEach {
             if (it in layout.before) {

@@ -55,6 +55,7 @@ import com.preludealarm.android.ui.SpineWidth
 import com.preludealarm.android.ui.StepMark
 import com.preludealarm.android.ui.TimelineEdge
 import com.preludealarm.android.ui.TimelineRow
+import com.preludealarm.android.ui.branch
 import com.preludealarm.android.ui.formatDuration
 import com.preludealarm.android.ui.formatOffset
 import com.preludealarm.android.ui.formatSeconds
@@ -117,15 +118,21 @@ fun CueTimeline(alarm: Alarm, ringingOpen: Boolean, onCue: (Cue) -> Unit, onAdd:
         }
         untimed.forEachIndexed { group, (anchor, title) ->
             val sent = cues.getValue(anchor)
+            // An alarm is either dismissed or missed: with both, the second group leaves the spine before the first one.
+            val onBranch = group > 0
+            val alongBranch = group < untimed.lastIndex
             Text(
                 stringResource(title),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                // An alarm is either dismissed or missed: the second group does not follow the first one.
-                modifier = Modifier.fillMaxWidth().spine(gutter, Link.DASHED.takeIf { group == 0 }, Link.DASHED).padding(start = TimelineEdge + gutter + SpineWidth, top = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (alongBranch) Modifier.branch(gutter, starts = true) else Modifier)
+                    .spine(gutter, Link.DASHED, Link.DASHED, onBranch = onBranch)
+                    .padding(start = TimelineEdge + gutter + SpineWidth, top = 12.dp),
             )
             sent.forEachIndexed { index, cue ->
-                CueRow(alarm, cue, null, gutter, Link.DASHED, if (index < sent.lastIndex) Link.DASHED else null) { onCue(cue) }
+                CueRow(alarm, cue, null, gutter, Link.DASHED, if (index < sent.lastIndex) Link.DASHED else null, onBranch, alongBranch) { onCue(cue) }
             }
         }
         AddRow(stringResource(R.string.add_cue), gutter, onAdd)
@@ -152,9 +159,20 @@ private fun AddRow(text: String, gutter: Dp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CueRow(alarm: Alarm, cue: Cue, time: String?, gutter: Dp, above: Link?, below: Link?, onClick: () -> Unit) {
+private fun CueRow(
+    alarm: Alarm,
+    cue: Cue,
+    time: String?,
+    gutter: Dp,
+    above: Link?,
+    below: Link?,
+    onBranch: Boolean = false,
+    alongBranch: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    TimelineRow(time, gutter, above, below, StepMark(colors.primary, fill = colors.surface), Modifier.clickable(onClick = onClick)) {
+    val modifier = Modifier.clickable(onClick = onClick).then(if (alongBranch) Modifier.branch(gutter, starts = false) else Modifier)
+    TimelineRow(time, gutter, above, below, StepMark(colors.primary, fill = colors.surface), modifier, onBranch = onBranch) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(cue.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (alarm.cueProblems(cue).isNotEmpty()) {

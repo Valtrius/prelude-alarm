@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -31,6 +32,12 @@ val TimelineEdge = 16.dp
 
 /** Width kept between the times and the steps for the line that links them. */
 val SpineWidth = 40.dp
+
+/** How far the branch of what happens instead is from the spine, on the side of the times. */
+private val BranchGap = 28.dp
+
+/** How far above its first step the branch starts to leave the spine, close to the mark of the previous one. */
+private val BranchLead = 16.dp
 
 /** How the spine reaches a step: its time is known, or depends on whether the alarm is dismissed, and when. */
 enum class Link { SOLID, DASHED }
@@ -58,10 +65,11 @@ fun TimelineRow(
     mark: StepMark,
     modifier: Modifier = Modifier,
     timeStyle: TextStyle = timelineTimeStyle,
+    onBranch: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().spine(gutter, above, below, mark).heightIn(min = 48.dp).padding(horizontal = TimelineEdge, vertical = 8.dp),
+        modifier.fillMaxWidth().spine(gutter, above, below, mark, onBranch).heightIn(min = 48.dp).padding(horizontal = TimelineEdge, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (time == null) Spacer(Modifier.width(gutter)) else Text(time, style = timeStyle, modifier = Modifier.width(gutter))
@@ -70,13 +78,13 @@ fun TimelineRow(
     }
 }
 
-/** Draws the line that links a step to the previous and next ones, and the step's mark. */
+/** Draws the line that links a step to the previous and next ones, and the step's mark, on the branch rather than the spine if [onBranch]. */
 @Composable
-fun Modifier.spine(gutter: Dp, above: Link?, below: Link?, mark: StepMark? = null): Modifier {
+fun Modifier.spine(gutter: Dp, above: Link?, below: Link?, mark: StepMark? = null, onBranch: Boolean = false): Modifier {
     val solid = MaterialTheme.colorScheme.primary
     val dashed = MaterialTheme.colorScheme.outline
     return drawBehind {
-        val x = (TimelineEdge + gutter + SpineWidth / 2).toPx()
+        val x = (spineCenter(gutter) - if (onBranch) BranchGap else 0.dp).toPx()
         val middle = size.height / 2
         if (above != null) link(above, x, 0f, middle, solid, dashed)
         if (below != null) link(below, x, middle, size.height, solid, dashed)
@@ -87,10 +95,35 @@ fun Modifier.spine(gutter: Dp, above: Link?, below: Link?, mark: StepMark? = nul
     }
 }
 
+private fun spineCenter(gutter: Dp) = TimelineEdge + gutter + SpineWidth / 2
+
+/** Draws the branch where it leaves the spine if it [starts] there, or as it goes along it. */
+@Composable
+fun Modifier.branch(gutter: Dp, starts: Boolean): Modifier {
+    val color = MaterialTheme.colorScheme.outline
+    return drawBehind {
+        val spine = spineCenter(gutter).toPx()
+        val branch = spine - BranchGap.toPx()
+        if (starts) {
+            val curve = Path().apply {
+                val top = -BranchLead.toPx()
+                val middle = (top + size.height) / 2
+                moveTo(spine, top)
+                cubicTo(spine, middle, branch, middle, branch, size.height)
+            }
+            drawPath(curve, color, style = Stroke(2.dp.toPx()))
+        } else {
+            link(Link.DASHED, branch, 0f, size.height, color, color)
+        }
+    }
+}
+
+fun DrawScope.dashes(): PathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+
 fun DrawScope.link(link: Link, x: Float, from: Float, to: Float, solid: Color, dashed: Color) {
     val width = 2.dp.toPx()
     when (link) {
         Link.SOLID -> drawLine(solid.copy(alpha = 0.5f), Offset(x, from), Offset(x, to), width)
-        Link.DASHED -> drawLine(dashed, Offset(x, from), Offset(x, to), width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+        Link.DASHED -> drawLine(dashed, Offset(x, from), Offset(x, to), width, pathEffect = dashes())
     }
 }
