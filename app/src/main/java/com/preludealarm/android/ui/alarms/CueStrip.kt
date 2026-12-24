@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Anchor
 import com.preludealarm.android.model.cuesInOrder
-import com.preludealarm.android.ui.dashes
+import com.preludealarm.android.ui.drawDashed
 
 /**
  * Where cues and early rings stand on a line from 0 to 1. The alarm keeps the same place in every card: what comes before it
@@ -48,7 +48,7 @@ class CueStripLayout(alarm: Alarm) {
 }
 
 private val BranchGap = 10.dp
-private val BranchCurve = 24.dp
+private val BranchCurve = 14.dp
 
 /** The timeline of an alarm in miniature. */
 @Composable
@@ -66,19 +66,18 @@ fun CueStrip(alarm: Alarm, active: Boolean, background: Color, modifier: Modifie
         drawLine(colors.outlineVariant, point(0f), point(1f), 1.dp.toPx())
         val lastTimed = layout.after.lastOrNull() ?: CueStripLayout.ALARM
         drawLine(accent.copy(alpha = 0.5f), point((layout.before + layout.earlyRings + CueStripLayout.ALARM).min()), point(lastTimed), line)
-        layout.dismissal.ifEmpty { layout.missed }.lastOrNull()?.let {
-            drawLine(colors.outline, point(lastTimed), point(it), line, pathEffect = dashes())
-        }
+        (listOf(lastTimed) + layout.dismissal.ifEmpty { layout.missed }).map(::point).zipWithNext().forEach { (from, to) -> drawDashed(from, to, colors.outline) }
         if (branches) {
             val start = point(lastTimed)
-            val first = branchPoint(layout.missed.first())
-            val end = minOf(start.x + BranchCurve.toPx(), first.x)
-            val curve = Path().apply {
+            val missed = layout.missed.map(::branchPoint)
+            val end = minOf(start.x + BranchCurve.toPx(), missed.first().x)
+            val branch = Path().apply {
                 moveTo(start.x, start.y)
-                cubicTo((start.x + end) / 2, start.y, (start.x + end) / 2, first.y, end, first.y)
+                cubicTo((start.x + end) / 2, start.y, (start.x + end) / 2, missed.first().y, end, missed.first().y)
+                lineTo(missed.first().x, missed.first().y)
             }
-            drawPath(curve, colors.outline, style = Stroke(line))
-            drawLine(colors.outline, Offset(end, first.y), branchPoint(layout.missed.last()), line, pathEffect = dashes())
+            drawDashed(branch, colors.outline)
+            missed.zipWithNext().forEach { (from, to) -> drawDashed(from, to, colors.outline) }
         }
         ((layout.before + layout.after + layout.dismissal).map(::point) + layout.missed.map(::branchPoint)).forEach {
             drawCircle(background, 4.dp.toPx(), it)

@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** Space on both sides of a timeline. */
 val TimelineEdge = 16.dp
@@ -35,9 +37,6 @@ val SpineWidth = 40.dp
 
 /** How far the branch of what happens instead is from the spine, on the side of the times. */
 private val BranchGap = 28.dp
-
-/** How far above its first step the branch starts to leave the spine, close to the mark of the previous one. */
-private val BranchLead = 16.dp
 
 /** How the spine reaches a step: its time is known, or depends on whether the alarm is dismissed, and when. */
 enum class Link { SOLID, DASHED }
@@ -106,24 +105,33 @@ fun Modifier.branch(gutter: Dp, starts: Boolean): Modifier {
         val branch = spine - BranchGap.toPx()
         if (starts) {
             val curve = Path().apply {
-                val top = -BranchLead.toPx()
-                val middle = (top + size.height) / 2
-                moveTo(spine, top)
-                cubicTo(spine, middle, branch, middle, branch, size.height)
+                moveTo(spine, 0f)
+                cubicTo(spine, size.height / 2, branch, size.height / 2, branch, size.height)
             }
-            drawPath(curve, color, style = Stroke(2.dp.toPx()))
+            drawDashed(curve, color)
         } else {
             link(Link.DASHED, branch, 0f, size.height, color, color)
         }
     }
 }
 
-fun DrawScope.dashes(): PathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+fun DrawScope.drawDashed(path: Path, color: Color) {
+    val length = PathMeasure().apply { setPath(path, forceClosed = false) }.length
+    drawPath(path, color, style = Stroke(2.dp.toPx(), pathEffect = dashes(length)))
+}
+
+fun DrawScope.drawDashed(from: Offset, to: Offset, color: Color) =
+    drawLine(color, from, to, 2.dp.toPx(), pathEffect = dashes((to - from).getDistance()))
+
+/** Fitted to [length] to begin and end halfway through a dash, so that lines that follow one another look like a single one. */
+private fun DrawScope.dashes(length: Float): PathEffect {
+    val period = (length / (length / 8.dp.toPx()).roundToInt().coerceAtLeast(1)).coerceAtLeast(1f)
+    return PathEffect.dashPathEffect(floatArrayOf(period / 2, period / 2), phase = period / 4)
+}
 
 fun DrawScope.link(link: Link, x: Float, from: Float, to: Float, solid: Color, dashed: Color) {
-    val width = 2.dp.toPx()
     when (link) {
-        Link.SOLID -> drawLine(solid.copy(alpha = 0.5f), Offset(x, from), Offset(x, to), width)
-        Link.DASHED -> drawLine(dashed, Offset(x, from), Offset(x, to), width, pathEffect = dashes())
+        Link.SOLID -> drawLine(solid.copy(alpha = 0.5f), Offset(x, from), Offset(x, to), 2.dp.toPx())
+        Link.DASHED -> drawDashed(Offset(x, from), Offset(x, to), dashed)
     }
 }
