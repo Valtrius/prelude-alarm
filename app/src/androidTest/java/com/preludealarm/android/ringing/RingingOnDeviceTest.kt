@@ -25,6 +25,7 @@ import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.mqtt.FakeBroker
 import com.preludealarm.android.mqtt.confirmationTopic
 import com.preludealarm.android.notify.Notifications
+import com.preludealarm.android.schedule.AlarmEdit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -224,7 +225,7 @@ class RingingOnDeviceTest {
         runBlocking {
             val alarm = Alarm(id = 0, hour = time.hour, minute = time.minute, soundUri = sound.toString(), snoozeMinutes = 2, wakeUpCheckMinutes = wakeUpCheckMinutes, cues = cues)
             val earlyRings = if (earlyRingMinutes > 0) listOf(EarlyRing(1, earlyRingMinutes, alarm.ringingOptions)) else emptyList()
-            app.scheduler.save(alarm.copy(earlyRings = earlyRings))
+            app.scheduler.save(AlarmEdit(alarm.copy(earlyRings = earlyRings)))
         }
         return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }

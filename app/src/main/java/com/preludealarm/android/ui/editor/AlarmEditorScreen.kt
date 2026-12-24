@@ -120,7 +120,7 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
                     if (!vm.isNew) MoreMenu(onDuplicate = vm::duplicate, onDelete = { dialog = EditorDialog.Delete })
                     Button(
                         enabled = vm.canSave,
-                        onClick = { if (vm.savingSkipsCues()) dialog = EditorDialog.CuesSkipped else save() },
+                        onClick = { if (vm.preview.skipsCues) dialog = EditorDialog.CuesSkipped else save() },
                         modifier = Modifier.padding(end = 8.dp),
                     ) { Text(stringResource(R.string.save)) }
                 },
@@ -149,8 +149,8 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
 
             if (alarm.repeats) {
                 HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                val changedTime = vm.changedTime
-                if (changedTime != null) ChangedTimeItem(vm.nextOccurrence(), onChange = { dialog = EditorDialog.NextTime }, onRestore = { vm.changeNextTime(alarm.time) })
+                val changedTime = vm.preview.changedTime
+                if (changedTime != null) ChangedTimeItem(vm.preview.next, onChange = { dialog = EditorDialog.NextTime }, onRestore = { vm.changeNextTime(alarm.time) })
                 NextOccurrencesItem(vm, onChangeTime = { dialog = EditorDialog.NextTime }, onSkipSeveral = { dialog = EditorDialog.SkipSeveral }, onSkipUntil = { dialog = EditorDialog.SkipUntil })
             }
         }
@@ -165,25 +165,25 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
             onConfirm = { time -> vm.update { it.copy(hour = time.hour, minute = time.minute) }; dialog = null },
         )
         EditorDialog.NextTime -> TimeEntryDialog(
-            time = vm.changedTime ?: alarm.time,
+            time = vm.preview.changedTime ?: alarm.time,
             mode = vm.timeEntry,
             keypad = vm.keypad,
             onDismiss = { dialog = null },
             onConfirm = { vm.changeNextTime(it); dialog = null },
-            title = vm.nextOccurrence()?.let { stringResource(R.string.only_on, formatDay(context, it.date)) },
-            accepts = vm::canRingNextAt,
+            title = vm.preview.next?.let { stringResource(R.string.only_on, formatDay(context, it.date)) },
+            accepts = { vm.preview.canRingNextAt(it) },
         )
         EditorDialog.RingDate -> {
             val today = LocalDate.now()
             DateDialog(
                 title = stringResource(R.string.ring_on),
                 confirm = stringResource(R.string.ok),
-                initial = vm.nextOccurrence()?.date ?: today,
-                earliest = vm.earliestDate() ?: today,
+                initial = vm.preview.next?.date ?: today,
+                earliest = vm.preview.earliestDate ?: today,
                 onDismiss = { dialog = null },
                 onConfirm = { date -> vm.update { it.copy(date = date) }; dialog = null },
             ) { date ->
-                val occurrence = vm.occurrenceOn(date)
+                val occurrence = vm.preview.nextIfDated(date)
                 if (occurrence != null && !alarm.silent) {
                     Text(ringsIn(context, occurrence.alarmTime, rememberCurrentTime()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -208,10 +208,10 @@ fun AlarmEditorScreen(alarmId: Long, onDone: () -> Unit) {
         EditorDialog.SkipUntil -> ResumeDateDialog(
             title = stringResource(R.string.skip_until_title),
             confirm = stringResource(R.string.skip),
-            current = vm.resumeOn,
+            current = vm.preview.resumeOn,
             onDismiss = { dialog = null },
             onConfirm = { vm.resumeOn(it); dialog = null },
-        ) { resumeOn -> NextAlarmText(vm.nextOccurrence(resumeOn)) }
+        ) { resumeOn -> NextAlarmText(vm.preview.nextIfPaused(resumeOn)) }
         is EditorDialog.EditCue -> CueSheet(
             alarm = alarm,
             cue = current.cue,
@@ -265,7 +265,7 @@ private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabe
             )
             Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
         }
-        val next = vm.nextOccurrence()
+        val next = vm.preview.next
         // As tall for a day to choose as for one that follows from the repeat days.
         Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
             when {
@@ -277,7 +277,7 @@ private fun Header(alarm: Alarm, vm: EditorViewModel, onTime: () -> Unit, onLabe
                     colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = colors.onSurfaceVariant),
                 )
                 else -> Text(
-                    stringResource(R.string.next_occurrence, if (vm.changedTime != null) formatMoment(context, next) else formatDay(context, next.date)),
+                    stringResource(R.string.next_occurrence, if (vm.preview.changedTime != null) formatMoment(context, next) else formatDay(context, next.date)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )
@@ -333,11 +333,11 @@ private fun ChangedTimeItem(next: Occurrence?, onChange: () -> Unit, onRestore: 
 /** Opens the ways to change the time of the next occurrence or to skip some, and tells about the ones already skipped. */
 @Composable
 private fun NextOccurrencesItem(vm: EditorViewModel, onChangeTime: () -> Unit, onSkipSeveral: () -> Unit, onSkipUntil: () -> Unit) {
-    val skipping = vm.resumeOn?.let { it > LocalDate.now() } == true
+    val skipping = vm.preview.resumeOn?.let { it > LocalDate.now() } == true
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         ListItem(
-            supportingContent = if (skipping) ({ NextAlarmText(vm.nextOccurrence()) }) else null,
+            supportingContent = if (skipping) ({ NextAlarmText(vm.preview.next) }) else null,
             leadingContent = { Icon(if (skipping) Icons.Outlined.EventBusy else Icons.Outlined.EditCalendar, contentDescription = null) },
             trailingContent = if (skipping) ({ TextButton(onClick = { vm.resumeOn(null) }) { Text(stringResource(R.string.resume)) } }) else null,
             modifier = Modifier.clickable { open = true },
@@ -349,7 +349,7 @@ private fun NextOccurrencesItem(vm: EditorViewModel, onChangeTime: () -> Unit, o
         Box(Modifier.align(Alignment.BottomStart).padding(start = 52.dp)) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 MenuItem(Icons.Outlined.Schedule, R.string.change_next_time) { open = false; onChangeTime() }
-                MenuItem(Icons.Filled.SkipNext, R.string.skip_next) { open = false; vm.resumeOn(vm.resumeAfterSkipping(1)) }
+                MenuItem(Icons.Filled.SkipNext, R.string.skip_next) { open = false; vm.resumeOn(vm.preview.resumeAfterSkipping(1)) }
                 MenuItem(Icons.Filled.FastForward, R.string.skip_several) { open = false; onSkipSeveral() }
                 MenuItem(Icons.Outlined.Event, R.string.skip_until) { open = false; onSkipUntil() }
             }
@@ -377,7 +377,7 @@ private fun NextAlarmText(next: Occurrence?, modifier: Modifier = Modifier) {
 @Composable
 private fun SkipSeveralDialog(vm: EditorViewModel, onDismiss: () -> Unit, onConfirm: (LocalDate?) -> Unit) {
     var count by rememberSaveable { mutableStateOf("2") }
-    val resumeOn = count.toIntOrNull()?.takeIf { it in 1..99 }?.let(vm::resumeAfterSkipping)
+    val resumeOn = count.toIntOrNull()?.takeIf { it in 1..99 }?.let { vm.preview.resumeAfterSkipping(it) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.skip_several_title)) },
@@ -390,7 +390,7 @@ private fun SkipSeveralDialog(vm: EditorViewModel, onDismiss: () -> Unit, onConf
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                if (resumeOn != null) NextAlarmText(vm.nextOccurrence(resumeOn))
+                if (resumeOn != null) NextAlarmText(vm.preview.nextIfPaused(resumeOn))
             }
         },
         confirmButton = { TextButton(enabled = resumeOn != null, onClick = { onConfirm(resumeOn) }) { Text(stringResource(R.string.skip)) } },
