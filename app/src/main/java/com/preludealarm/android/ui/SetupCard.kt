@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -116,7 +117,11 @@ fun SetupCard(steps: List<SetupStep>, modifier: Modifier = Modifier) {
                         Text(stringResource(step.title), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(step.reason), style = MaterialTheme.typography.bodySmall)
                     }
-                    FilledTonalButton(onClick = step.run) { Text(stringResource(step.action)) }
+                    FilledTonalButton(
+                        onClick = step.run,
+                        // The default one has the color of the card.
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    ) { Text(stringResource(step.action)) }
                 }
             }
         }
