@@ -316,8 +316,14 @@ private fun ringingSummary(alarm: Alarm): String? {
 private fun optionsSummary(options: RingingOptions): List<String> {
     val context = LocalContext.current
     return listOfNotNull(
-        options.soundTitle,
+        options.soundTitle?.let(::shortened),
         if (options.fadeInSeconds > 0) stringResource(R.string.summary_fade_in, formatSeconds(context, options.fadeInSeconds)) else null,
         stringResource(R.string.summary_snooze, formatDuration(context, options.snoozeMinutes)),
     )
 }
+
+/** A file name can be long enough to push the rest of the summary several lines down. */
+private fun shortened(name: String): String =
+    if (name.length <= MAX_SOUND_LENGTH) name else name.take(MAX_SOUND_LENGTH - 1).trimEnd { it.isWhitespace() || it.isHighSurrogate() } + "…"
+
+private const val MAX_SOUND_LENGTH = 24
