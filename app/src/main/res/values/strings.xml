@@ -301,6 +301,10 @@
     <string name="missed_alarm">Missed alarm</string>
     <string name="changes_not_saved">Changes not saved</string>
     <string name="changes_not_saved_text">Storage may be full. The latest changes will be lost if the phone restarts.</string>
+    <string name="alarms_unreadable">Your alarms could not be read</string>
+    <string name="timers_unreadable">Your timers could not be read</string>
+    <string name="settings_unreadable">Your settings could not be read</string>
+    <string name="unreadable_text">Set them up again, or import a backup.</string>
     <string name="cue_not_delivered">Cue not delivered</string>
     <string name="cue_not_delivered_text">%s could not be published</string>
     <string name="cue_not_delivered_reason">%1$s: %2$s</string>

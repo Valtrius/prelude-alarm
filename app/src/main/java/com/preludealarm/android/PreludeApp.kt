@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
+import androidx.annotation.StringRes
 import com.preludealarm.android.delivery.CueDelivery
 import com.preludealarm.android.delivery.WakeUpConfirmations
 import com.preludealarm.android.delivery.cueNames
@@ -51,11 +52,11 @@ class PreludeApp : Application() {
     val publishLog by lazy { store("log.json", ListSerializer(LogEntry.serializer())) { emptyList() } }
 
     val scheduler by lazy {
-        Scheduler(this, store("scheduler.json", ActivationsSerializer(SchedulerState.serializer())) { SchedulerState() }, publishLog)
+        Scheduler(this, store("scheduler.json", ActivationsSerializer(SchedulerState.serializer()), R.string.alarms_unreadable) { SchedulerState() }, publishLog)
     }
 
     val timers by lazy {
-        Timers(this, store("timers.json", PinnedTimersSerializer(TimerState.serializer(), "pinned")) { TimerState() }, sendCues = scheduler::send)
+        Timers(this, store("timers.json", PinnedTimersSerializer(TimerState.serializer(), "pinned"), R.string.timers_unreadable) { TimerState() }, sendCues = scheduler::send)
     }
 
     val stopwatch by lazy {
@@ -97,13 +98,19 @@ class PreludeApp : Application() {
     }
 
     val settings by lazy {
-        store("settings.json", Settings.serializer()) {
+        store("settings.json", Settings.serializer(), R.string.settings_unreadable) {
             Settings(device = Settings.deviceFrom(AndroidSettings.Global.getString(contentResolver, AndroidSettings.Global.DEVICE_NAME) ?: Build.MODEL))
         }
     }
 
-    private fun <T> store(name: String, serializer: KSerializer<T>, default: () -> T) =
-        JsonFileStore(File(deviceStorage, name), serializer, onUnsaved = { Notifications.unsaved(this) }, default)
+    /** Tells about unreadable data with the title [unreadable], or not at all when the user would not miss it. */
+    private fun <T> store(name: String, serializer: KSerializer<T>, @StringRes unreadable: Int? = null, default: () -> T) = JsonFileStore(
+        File(deviceStorage, name),
+        serializer,
+        onUnsaved = { Notifications.unsaved(this) },
+        onUnreadable = { if (unreadable != null) Notifications.unreadable(this, unreadable) },
+        default,
+    )
 
     override fun onCreate() {
         super.onCreate()

@@ -302,6 +302,10 @@
     <string name="missed_alarm">Alarme manquée</string>
     <string name="changes_not_saved">Modifications non enregistrées</string>
     <string name="changes_not_saved_text">Le stockage est peut-être plein. Les dernières modifications seront perdues si le téléphone redémarre.</string>
+    <string name="alarms_unreadable">Vos alarmes n\'ont pas pu être lues</string>
+    <string name="timers_unreadable">Vos minuteurs n\'ont pas pu être lus</string>
+    <string name="settings_unreadable">Vos réglages n\'ont pas pu être lus</string>
+    <string name="unreadable_text">Configurez-les de nouveau, ou importez une sauvegarde.</string>
     <string name="cue_not_delivered">Signal non envoyé</string>
     <string name="cue_not_delivered_text">%s n\'a pas pu être publié</string>
     <string name="cue_not_delivered_reason">%1$s : %2$s</string>

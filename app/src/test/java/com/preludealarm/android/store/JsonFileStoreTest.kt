@@ -18,8 +18,9 @@ class JsonFileStoreTest {
     val folder = TemporaryFolder()
 
     private var unsaved = 0
+    private var unreadable = 0
 
-    private fun store(file: File) = JsonFileStore(file, String.serializer(), onUnsaved = { unsaved++ }) { "default" }
+    private fun store(file: File) = JsonFileStore(file, String.serializer(), onUnsaved = { unsaved++ }, onUnreadable = { unreadable++ }) { "default" }
 
     @Test
     fun `an update is read back by the next process`() = runBlocking {
@@ -29,6 +30,7 @@ class JsonFileStoreTest {
         assertEquals("first, second", store(file).state.value)
         assertEquals(listOf("value.json"), file.parentFile!!.list()!!.toList())
         assertEquals(0, unsaved)
+        assertEquals(0, unreadable)
     }
 
     @Test
@@ -65,9 +67,10 @@ class JsonFileStoreTest {
     }
 
     @Test
-    fun `an unreadable file is kept aside`() {
+    fun `an unreadable file is told about and kept aside`() {
         val file = folder.newFile("value.json").apply { writeText("{") }
         assertEquals("default", store(file).state.value)
+        assertEquals(1, unreadable)
         assertEquals("{", File(folder.root, "value.json.unreadable").readText())
     }
 }
