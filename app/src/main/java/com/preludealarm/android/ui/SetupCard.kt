@@ -1,4 +1,4 @@
-package com.preludealarm.android.ui.alarms
+package com.preludealarm.android.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -46,13 +46,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 
-private data class SetupStep(val icon: ImageVector, @StringRes val title: Int, @StringRes val reason: Int, @StringRes val action: Int, val run: () -> Unit)
+class SetupStep(val icon: ImageVector, @StringRes val title: Int, @StringRes val reason: Int, @StringRes val action: Int, val run: () -> Unit)
 
-/** Lists what still keeps alarms or cues from working reliably, or from being heard. */
+/** What still keeps alarms, timers or cues from working reliably, or from being heard. */
 // Distributed outside the Play Store; cues need to run while the phone sleeps.
 @SuppressLint("BatteryLife")
 @Composable
-fun SetupCard(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit) {
+fun rememberSetupSteps(needsSound: Boolean, needsBroker: Boolean, needsBattery: Boolean, onSettings: () -> Unit): List<SetupStep> {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -64,7 +64,7 @@ fun SetupCard(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit)
         refresh++
     }
 
-    val steps = remember(refresh, needsBroker, needsSound) {
+    return remember(refresh, needsSound, needsBroker, needsBattery) {
         buildList {
             val notifications = context.getSystemService(NotificationManager::class.java)
             if (!notifications.areNotificationsEnabled()) {
@@ -77,7 +77,7 @@ fun SetupCard(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit)
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri(context)))
                 })
             }
-            if (!context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)) {
+            if (needsBattery && !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)) {
                 add(SetupStep(Icons.Outlined.BatteryAlert, R.string.setup_battery, R.string.setup_battery_reason, R.string.disable) {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri(context)))
                 })
@@ -100,10 +100,12 @@ fun SetupCard(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit)
             }
         }
     }
-    if (steps.isEmpty()) return
+}
 
+@Composable
+fun SetupCard(steps: List<SetupStep>, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(vertical = 8.dp)) {

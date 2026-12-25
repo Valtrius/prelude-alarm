@@ -83,11 +83,13 @@ import com.preludealarm.android.schedule.Condition.Status
 import com.preludealarm.android.schedule.PauseOfAll
 import com.preludealarm.android.schedule.earlyDismissal
 import com.preludealarm.android.schedule.overview
+import com.preludealarm.android.ui.SetupCard
 import com.preludealarm.android.ui.UpdateCard
 import com.preludealarm.android.ui.formatDay
 import com.preludealarm.android.ui.formatDays
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.rememberCurrentTime
+import com.preludealarm.android.ui.rememberSetupSteps
 import com.preludealarm.android.ui.ringsIn
 import com.preludealarm.android.ui.showRingsIn
 import com.preludealarm.android.ui.summarizeCues
@@ -299,7 +301,8 @@ private fun NextRing(at: Long) {
 private fun Notices(needsBroker: Boolean, needsSound: Boolean, onSettings: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         UpdateCard(includeSkipped = false)
-        SetupCard(needsBroker = needsBroker, needsSound = needsSound, onSettings = onSettings)
+        val steps = rememberSetupSteps(needsSound, needsBroker, needsBattery = true, onSettings)
+        if (steps.isNotEmpty()) SetupCard(steps)
     }
 }
 

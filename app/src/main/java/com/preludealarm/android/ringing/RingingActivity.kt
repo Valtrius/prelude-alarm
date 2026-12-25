@@ -45,6 +45,7 @@ import com.preludealarm.android.ui.theme.Cream
 import com.preludealarm.android.ui.theme.PreludeTheme
 import com.preludealarm.android.ui.rememberCurrentTime
 import com.preludealarm.android.ui.rememberTimeSinceBoot
+import com.preludealarm.android.ui.timerName
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Replay
@@ -78,7 +79,7 @@ class RingingActivity : ComponentActivity() {
                         },
                         label = when (ringing) {
                             is Ringing.OfAlarm -> alarmLabel(ringing, now)
-                            is Ringing.OfTimer -> ringing.label.ifBlank { stringResource(R.string.timer) }
+                            is Ringing.OfTimer -> timerName(LocalContext.current, ringing.timer)
                         },
                         ringing = ringing,
                         onAction = { action -> lifecycleScope.launch { perform(action, ringing.id.of) } },

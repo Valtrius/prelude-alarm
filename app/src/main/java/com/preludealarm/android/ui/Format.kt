@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import com.preludealarm.android.R
+import com.preludealarm.android.timer.Timer
 import java.text.DecimalFormatSymbols
 import java.time.DayOfWeek
 import java.time.Instant
@@ -92,6 +93,12 @@ fun formatSeconds(context: Context, seconds: Int): String {
         if (rest > 0 || seconds == 0) context.getString(R.string.duration_seconds, rest) else null,
     ).joinToString(" ")
 }
+
+fun formatTimerDuration(context: Context, millis: Long): String = formatSeconds(context, (millis / 1000).toInt())
+
+/** Its label, or what tells it from the others without one. */
+fun timerName(context: Context, timer: Timer): String =
+    timer.label.ifBlank { "${context.getString(R.string.timer)} · ${formatTimerDuration(context, timer.duration)}" }
 
 /** Such as "01:02.45". */
 fun formatElapsed(millis: Long): String {
