@@ -19,10 +19,11 @@ data class Timer(
     /** What progress is measured against: the duration and the minutes added to it. */
     val length: Long = duration,
     val cue: TimerCue? = null,
+    val sound: TimerSound? = null,
     /** The pinned timer it was started from, which may have changed or be gone since. */
     val pinnedId: String? = null,
 ) {
-    val asRecent: RecentTimer get() = RecentTimer(duration, label, cue)
+    val asRecent: RecentTimer get() = RecentTimer(duration, label, cue, sound)
 
     /** Negative once the timer has ended. */
     fun remaining(now: Long): Long = if (phase == TimerPhase.PAUSED) pausedRemaining else endsAt - now
@@ -33,13 +34,17 @@ data class Timer(
 enum class TimerPhase { RUNNING, PAUSED, RINGING, FINISHED }
 
 @Serializable
-data class RecentTimer(val duration: Long, val label: String = "", val cue: TimerCue? = null)
+data class RecentTimer(val duration: Long, val label: String = "", val cue: TimerCue? = null, val sound: TimerSound? = null)
 
 /** The cue a timer sends each time it ends. */
 @Serializable
 data class TimerCue(val name: String, val retryWindowMinutes: Int = Cue.DEFAULT_RETRY_WINDOW_MINUTES) {
     val isValid: Boolean get() = Cue.isValidName(name) && retryWindowMinutes > 0
 }
+
+/** What a timer rings with instead of the default timer sound. */
+@Serializable
+data class TimerSound(val uri: String, val title: String? = null)
 
 @Serializable
 data class TimerState(
@@ -116,7 +121,7 @@ data class TimerState(
     }
 
     private fun start(started: RecentTimer, pinnedId: String?, now: Long): TimerState {
-        val timer = Timer(lastId + 1, started.duration, started.label, endsAt = now + started.duration, cue = started.cue, pinnedId = pinnedId)
+        val timer = Timer(lastId + 1, started.duration, started.label, endsAt = now + started.duration, cue = started.cue, sound = started.sound, pinnedId = pinnedId)
         return copy(timers = listOf(timer) + timers, lastId = timer.id).withRecent(started)
     }
 

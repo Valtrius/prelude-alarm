@@ -11,10 +11,10 @@ import kotlinx.serialization.json.contentOrNull
 
 /** Its [id] never changes, unlike the rest, and is never given to another one. */
 @Serializable
-data class PinnedTimer(val id: String, val duration: Long, val label: String = "", val cue: TimerCue? = null) {
-    constructor(id: String, timer: RecentTimer) : this(id, timer.duration, timer.label, timer.cue)
+data class PinnedTimer(val id: String, val duration: Long, val label: String = "", val cue: TimerCue? = null, val sound: TimerSound? = null) {
+    constructor(id: String, timer: RecentTimer) : this(id, timer.duration, timer.label, timer.cue, timer.sound)
 
-    val asRecent: RecentTimer get() = RecentTimer(duration, label, cue)
+    val asRecent: RecentTimer get() = RecentTimer(duration, label, cue, sound)
 }
 
 /**

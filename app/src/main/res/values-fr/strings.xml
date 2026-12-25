@@ -79,7 +79,6 @@
     <string name="timer">Minuteur</string>
     <string name="new_timer">Nouveau minuteur</string>
     <string name="edit_timer">Modifier le minuteur</string>
-    <string name="add_timer_cue">Ajouter un signal à la fin</string>
     <string name="cue_at_timer_end">À la fin du minuteur</string>
     <string name="delete_timer">Supprimer le minuteur</string>
     <string name="timer_deleted">Minuteur supprimé</string>
@@ -147,6 +146,7 @@
     <string name="not_sent">Non envoyé : %s</string>
     <string name="sound">Sonnerie</string>
     <string name="default_alarm_sound">Sonnerie d\'alarme par défaut</string>
+    <string name="default_timer_sound">Sonnerie de minuteur par défaut</string>
     <string name="ringtone">Sonnerie…</string>
     <string name="audio_file">Fichier audio…</string>
     <string name="vibrate">Vibreur</string>

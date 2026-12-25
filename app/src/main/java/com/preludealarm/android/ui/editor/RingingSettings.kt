@@ -1,14 +1,6 @@
 package com.preludealarm.android.ui.editor
 
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.media.RingtoneManager
-import android.net.Uri
-import android.provider.OpenableColumns
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,10 +13,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Snooze
@@ -32,8 +22,6 @@ import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -160,27 +148,11 @@ private fun MinutesBeforeDialog(minutes: Int, taken: Set<Int>, onDismiss: () -> 
 
 @Composable
 private fun SoundItem(options: RingingOptions, update: ((RingingOptions) -> RingingOptions) -> Unit) {
-    val context = LocalContext.current
-    val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-        val uri = result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-        if (uri == null || uri == Settings.System.DEFAULT_ALARM_ALERT_URI) {
-            update { it.copy(soundUri = null, soundTitle = null) }
-        } else {
-            val title = RingtoneManager.getRingtone(context, uri)?.getTitle(context)
-            update { it.copy(soundUri = uri.toString(), soundTitle = title) }
-        }
-    }
-    val filePicker = rememberLauncherForActivityResult(OpenLocalDocument) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        update { it.copy(soundUri = uri.toString(), soundTitle = displayName(context, uri)) }
-    }
+    val default = stringResource(R.string.default_alarm_sound)
     var soundMenu by rememberSaveable { mutableStateOf(false) }
-
     Box {
         ListItem(
-            supportingContent = { Text(options.soundTitle ?: stringResource(R.string.default_alarm_sound)) },
+            supportingContent = { Text(options.soundTitle ?: default) },
             leadingContent = { Icon(Icons.Outlined.MusicNote, contentDescription = null) },
             modifier = Modifier.clickable { soundMenu = true },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -189,26 +161,15 @@ private fun SoundItem(options: RingingOptions, update: ((RingingOptions) -> Ring
         }
         // The menu opens from its parent's bounds: this empty one keeps it at the end of the row.
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp)) {
-            DropdownMenu(expanded = soundMenu, onDismissRequest = { soundMenu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.default_alarm_sound)) }, leadingIcon = { Icon(Icons.Outlined.Alarm, contentDescription = null) }, onClick = {
-                    soundMenu = false
-                    update { it.copy(soundUri = null, soundTitle = null) }
-                })
-                DropdownMenuItem(text = { Text(stringResource(R.string.ringtone)) }, leadingIcon = { Icon(Icons.Outlined.NotificationsActive, contentDescription = null) }, onClick = {
-                    soundMenu = false
-                    ringtonePicker.launch(
-                        Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, options.soundUri?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
-                    )
-                })
-                DropdownMenuItem(text = { Text(stringResource(R.string.audio_file)) }, leadingIcon = { Icon(Icons.Outlined.AudioFile, contentDescription = null) }, onClick = {
-                    soundMenu = false
-                    filePicker.launch(arrayOf("audio/*"))
-                })
-            }
+            SoundMenu(
+                expanded = soundMenu,
+                onDismiss = { soundMenu = false },
+                uri = options.soundUri,
+                defaultName = default,
+                defaultIcon = Icons.Outlined.Alarm,
+                defaultUri = Settings.System.DEFAULT_ALARM_ALERT_URI,
+                onChoose = { uri, title -> update { it.copy(soundUri = uri, soundTitle = title) } },
+            )
         }
     }
 }
@@ -285,13 +246,3 @@ private fun SwitchItem(icon: ImageVector, title: String, supporting: String?, ch
         Text(title)
     }
 }
-
-/** Leaves out the files that must be downloaded, which cannot be counted on when the alarm rings. */
-private object OpenLocalDocument : ActivityResultContracts.OpenDocument() {
-    override fun createIntent(context: Context, input: Array<String>): Intent = super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-}
-
-private fun displayName(context: Context, uri: Uri): String? =
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (cursor.moveToFirst()) cursor.getString(0) else null
-    }

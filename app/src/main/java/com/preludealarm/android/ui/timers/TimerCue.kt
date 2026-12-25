@@ -29,8 +29,8 @@ import com.preludealarm.android.ui.editor.CueNameField
 import com.preludealarm.android.ui.editor.CueSheetFrame
 
 @Composable
-fun TimerCueButton(cue: TimerCue?, onClick: () -> Unit) {
-    TextButton(onClick) { IconText(Icons.Outlined.Sensors, cue?.name ?: stringResource(R.string.add_timer_cue)) }
+fun TimerCueButton(cue: TimerCue?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick, modifier) { IconText(Icons.Outlined.Sensors, cue?.name ?: stringResource(R.string.add_cue), shrinks = cue == null) }
 }
 
 @Composable
