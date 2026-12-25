@@ -262,6 +262,11 @@ object Notifications {
         notifyProblem(context, ID_UNSAVED, context.getString(R.string.changes_not_saved), context.getString(R.string.changes_not_saved_text))
     }
 
+    /** One notification per [title], since each tells about other data. */
+    fun unreadable(context: Context, @StringRes title: Int) {
+        notifyProblem(context, title, context.getString(title), context.getString(R.string.unreadable_text))
+    }
+
     /** Offers [release], or removes the notification when there is none to offer. */
     fun syncUpdate(context: Context, release: Release?) {
         val manager = context.getSystemService(NotificationManager::class.java)

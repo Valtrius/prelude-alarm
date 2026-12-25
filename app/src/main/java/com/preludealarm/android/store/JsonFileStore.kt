@@ -27,6 +27,8 @@ class JsonFileStore<T>(
     private val serializer: KSerializer<T>,
     /** Called when updates stop being saved, not for each one that is not. */
     private val onUnsaved: () -> Unit,
+    /** Called when what was saved cannot be read, which leaves the default value. */
+    private val onUnreadable: () -> Unit = {},
     default: () -> T,
 ) {
     private val mutex = Mutex()
@@ -60,6 +62,7 @@ class JsonFileStore<T>(
         val copy = File(file.path + ".unreadable")
         Log.e("JsonFileStore", "Unreadable $file, starting empty and keeping it as $copy", e)
         val _ = runCatching { file.copyTo(copy, overwrite = true) }
+        onUnreadable()
         null
     }
 
