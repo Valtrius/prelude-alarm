@@ -62,7 +62,7 @@ Each cue is published over MQTT and shows up by itself in Home Assistant, as an 
 - **Address**: Home Assistant's address on your network, such as `homeassistant.local` or `192.168.1.10`.
 - **Port**: `1883`.
 - **Username** and **Password**: the user created above.
-- **Device name**: how the phone is called in Home Assistant and in MQTT topics. Changing it later means choosing the cues again in your automations.
+- **Device name**: how the phone is called in Home Assistant and in MQTT topics. Give each phone its own: two of the same model may start with the same name, and would replace each other in Home Assistant. Changing it later means choosing the cues again in your automations.
 
 The connection is not encrypted. To send cues away from home, reach Home Assistant through a VPN such as Tailscale or WireGuard rather than opening port 1883 to the internet.
 
