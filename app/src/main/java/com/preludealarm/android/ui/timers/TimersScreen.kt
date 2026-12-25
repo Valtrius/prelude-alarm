@@ -95,8 +95,10 @@ import com.preludealarm.android.timer.Timers
 import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.NameDialog
 import com.preludealarm.android.ui.SettingsAction
+import com.preludealarm.android.ui.SetupCard
 import com.preludealarm.android.ui.formatRemaining
-import com.preludealarm.android.ui.formatSeconds
+import com.preludealarm.android.ui.formatTimerDuration
+import com.preludealarm.android.ui.rememberSetupSteps
 import com.preludealarm.android.ui.rememberTimeSinceBoot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -144,6 +146,7 @@ fun TimersScreen(onSettings: () -> Unit) {
         PinnedOrder(list, scope, saved = { pinned }, save = { order -> app.scope.launch { app.timers.arrangePinned(order) } })
     }
     LaunchedEffect(state.pinned) { pinnedOrder.onSaved() }
+    val setupSteps = rememberSetupSteps(needsSound = true, needsBroker = false, needsBattery = false, onSettings)
     val now = rememberTimeSinceBoot(ticking = state.timers.any { it.phase != TimerPhase.PAUSED })
     Scaffold(
         topBar = {
@@ -159,6 +162,9 @@ fun TimersScreen(onSettings: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (state.timers.isNotEmpty() && setupSteps.isNotEmpty()) {
+                item(key = "setup") { SetupCard(setupSteps, Modifier.animateItem()) }
+            }
             items(state.timers, key = { it.id }) { timer ->
                 TimerCard(
                     timer,
@@ -276,7 +282,7 @@ private fun RecentTimerCard(
         else -> colors.surfaceContainer
     }
     val content = if (pinned) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.7f)
-    val duration = formatSeconds(LocalContext.current, (recent.duration / 1000).toInt())
+    val duration = formatTimerDuration(LocalContext.current, recent.duration)
     Card(
         onClick = onStart,
         modifier = modifier.fillMaxWidth().then(if (order != null) Modifier.moveActions(recent, order) else Modifier),
@@ -439,7 +445,7 @@ private fun TimerCard(
 
 @Composable
 private fun TimerName(timer: Timer, onRename: () -> Unit) {
-    val duration = formatSeconds(LocalContext.current, (timer.duration / 1000).toInt())
+    val duration = formatTimerDuration(LocalContext.current, timer.duration)
     Row(
         Modifier.clickable(onClickLabel = stringResource(R.string.rename), onClick = onRename).heightIn(min = 48.dp).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -68,9 +68,9 @@
     <string name="setup_broker">Broker MQTT</string>
     <string name="setup_broker_reason">Les signaux ne partiront pas tant que le broker n\'est pas configuré.</string>
     <string name="setup_do_not_disturb">Ne pas déranger</string>
-    <string name="setup_do_not_disturb_reason">Ce mode est activé et bloque les alarmes.</string>
+    <string name="setup_do_not_disturb_reason">Ce mode est activé et bloque les alarmes et les minuteurs.</string>
     <string name="setup_volume">Volume des alarmes</string>
-    <string name="setup_volume_reason">Il est peut-être trop bas pour vous réveiller.</string>
+    <string name="setup_volume_reason">Il est peut-être trop bas pour entendre les alarmes et les minuteurs.</string>
     <string name="raise">Augmenter</string>
     <string name="allow">Autoriser</string>
     <string name="disable">Désactiver</string>
