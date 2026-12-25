@@ -16,6 +16,9 @@ class TimerStateTest {
     private fun moment(sinceBoot: Long, bootedAt: Long = this.bootedAt, boot: Int = 1) = Moment(sinceBoot, bootedAt + sinceBoot, boot)
 
     private val running = TimerState().catchUp(moment(start)).start(5 * MINUTE, "Tea", start)
+    private fun TimerState.start(duration: Long, label: String, now: Long, cue: TimerCue? = null) = start(RecentTimer(duration, label, cue), now)
+    private fun TimerState.idOf(pinned: RecentTimer) = this.pinned.single { it.asRecent == pinned }.id
+    private val TimerState.pinnedContents get() = pinned.map { it.asRecent }
     private val TimerState.only get() = timers.single()
 
     @Test
@@ -91,35 +94,37 @@ class TimerStateTest {
     fun `a pinned timer outlasts the recent ones and is not repeated among them`() {
         val tea = RecentTimer(5 * MINUTE, "Tea")
         val pinned = (1..20).fold(running.pin(tea)) { state, minutes -> state.start(minutes * MINUTE, "", start) }.start(5 * MINUTE, "Tea", start)
-        assertEquals(listOf(tea), pinned.pinned)
+        assertEquals(listOf(tea), pinned.pinnedContents)
         assertFalse(tea in pinned.recents)
+        assertEquals(pinned.pinned, pinned.pin(tea).pinned)
 
-        val unpinned = pinned.unpin(tea)
-        assertEquals(emptyList<RecentTimer>(), unpinned.pinned)
+        val unpinned = pinned.unpin(pinned.idOf(tea))
+        assertEquals(emptyList<PinnedTimer>(), unpinned.pinned)
         assertEquals(tea, unpinned.recents.first())
     }
 
     @Test
     fun `arranging the pinned timers keeps those missing from the order at the end`() {
-        val (a, b, c) = listOf("A", "B", "C").map { RecentTimer(MINUTE, it) }
-        val state = running.pin(a).pin(b).pin(c)
-        assertEquals(listOf(c, a, b), state.arrangePinned(listOf(c, a, b)).pinned)
-        assertEquals(listOf(c, a, b), state.arrangePinned(listOf(c, RecentTimer(1), a)).pinned)
+        val state = listOf("A", "B", "C").fold(running) { state, name -> state.pin(RecentTimer(MINUTE, name)) }
+        val (a, b, c) = state.pinned
+        assertEquals(listOf(c, a, b), state.arrangePinned(listOf(c.id, a.id, b.id)).pinned)
+        assertEquals(listOf(c, a, b), state.arrangePinned(listOf(c.id, "gone", a.id)).pinned)
     }
 
     @Test
     fun `replacing the pinned timers does not leave them among the recent ones`() {
-        val (a, b, c) = listOf("A", "B", "C").map { RecentTimer(MINUTE, it) }
-        val state = running.pin(a).start(MINUTE, "B", start).replacePinned(listOf(b, c, b))
+        val (a, b, c) = listOf("A", "B", "C").map { PinnedTimer(it, MINUTE, it) }
+        val state = running.pin(a.asRecent).start(MINUTE, "B", start).replacePinned(listOf(b, c))
         assertEquals(listOf(b, c), state.pinned)
-        assertFalse(b in state.recents)
+        assertFalse(b.asRecent in state.recents)
     }
 
     @Test
     fun `renaming one of the timers started from a pinned one leaves it for the others`() {
         val tea = RecentTimer(5 * MINUTE, "Tea")
         val renamed = running.pin(tea).start(5 * MINUTE, "Tea", start).rename(2, "Second tea")
-        assertEquals(listOf(tea), renamed.pinned)
+        assertEquals(listOf(tea), renamed.pinnedContents)
+        assertEquals(listOf(null, tea), renamed.timers.map { renamed.pinnedOf(it)?.asRecent })
         assertEquals(listOf(RecentTimer(5 * MINUTE, "Second tea")), renamed.recents)
     }
 
@@ -142,20 +147,61 @@ class TimerStateTest {
     fun `editing a pinned timer changes it in place and leaves the running ones`() {
         val (tea, egg, longTea) = listOf(RecentTimer(5 * MINUTE, "Tea"), RecentTimer(MINUTE, "Egg"), RecentTimer(6 * MINUTE, "Tea"))
         val pinned = running.start(6 * MINUTE, "Tea", start).pin(tea).pin(egg)
-        val edited = pinned.editPinned(tea, longTea)
-        assertEquals(listOf(longTea, egg), edited.pinned)
+        val id = pinned.idOf(tea)
+        val edited = pinned.editPinned(id, longTea)
+        assertEquals(listOf(longTea, egg), edited.pinnedContents)
+        assertEquals(pinned.pinned.map { it.id }, edited.pinned.map { it.id })
         assertFalse(longTea in edited.recents)
         assertEquals(pinned.timers, edited.timers)
-        assertEquals(listOf(egg), edited.editPinned(longTea, egg).pinned)
-        assertEquals(edited, edited.editPinned(tea, RecentTimer(2 * MINUTE)))
+        assertEquals(edited, edited.editPinned("gone", egg))
     }
 
     @Test
-    fun `renaming a timer renames its pinned one in place`() {
+    fun `a timer remains the one of its pinned one, whatever changes`() {
+        val state = running.pin(RecentTimer(5 * MINUTE, "Tea"))
+        val id = state.pinned.single().id
+        assertEquals(id, state.pinnedOf(state.only)?.id)
+
+        val edited = state.editPinned(id, RecentTimer(6 * MINUTE, "Tea", TimerCue("tea-ready")))
+        assertEquals(id, edited.pinnedOf(edited.only)?.id)
+        assertEquals(listOf(RecentTimer(6 * MINUTE, "Green tea", TimerCue("tea-ready"))), edited.rename(1, "Green tea").pinnedContents)
+        assertNull(edited.unpin(id).let { it.pinnedOf(it.only) })
+    }
+
+    @Test
+    fun `starting a pinned timer follows its changes until it is unpinned`() {
+        val asked = RecentTimer(5 * MINUTE, "Laundry")
+        val pinned = TimerState().pin(laundry)
+        val id = pinned.pinned.single().id
+        val changed = RecentTimer(6 * MINUTE, "Washing", laundry.cue)
+
+        val edited = pinned.editPinned(id, changed)
+        val started = edited.startPinned(id, orElse = asked, start)
+        assertEquals(changed, started.only.asRecent)
+        assertEquals(id, started.pinnedOf(started.only)?.id)
+        assertTrue(started.recents.isEmpty())
+        assertEquals(asked, edited.unpin(id).startPinned(id, orElse = asked, start).only.asRecent)
+    }
+
+    @Test
+    fun `a timer pinned again is the one that was unpinned`() {
+        val tea = PinnedTimer("tea", 5 * MINUTE, "Tea")
+        val unpinned = running.replacePinned(listOf(tea)).unpin("tea")
+        val again = unpinned.pin(tea.asRecent)
+        assertEquals(listOf(tea), again.pinned)
+        assertEquals(listOf(tea), again.unpin("tea").pin(tea.asRecent).pinned)
+
+        // An import may bring it back changed.
+        val imported = unpinned.replacePinned(listOf(tea.copy(label = "Green tea"))).pin(tea.asRecent)
+        assertEquals(2, imported.pinned.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun `renaming a timer renames its pinned one in place, even like another`() {
         val egg = RecentTimer(5 * MINUTE, "Egg")
         val pinned = running.pin(RecentTimer(5 * MINUTE, "Tea")).pin(egg)
-        assertEquals(listOf(RecentTimer(5 * MINUTE, "Green tea"), egg), pinned.rename(1, "Green tea").pinned)
-        assertEquals(listOf(egg), pinned.rename(1, "Egg").pinned)
+        assertEquals(listOf(RecentTimer(5 * MINUTE, "Green tea"), egg), pinned.rename(1, "Green tea").pinnedContents)
+        assertEquals(listOf(egg, egg), pinned.rename(1, "Egg").pinnedContents)
     }
 
     @Test
@@ -224,10 +270,10 @@ class TimerStateTest {
     @Test
     fun `a running timer keeps the cue it started with, and an unpinned one its own`() {
         val pinned = withCue.pin(laundry)
-        val edited = pinned.editPinned(laundry, laundry.copy(cue = TimerCue("dryer")))
+        val edited = pinned.editPinned(pinned.idOf(laundry), laundry.copy(cue = TimerCue("dryer")))
         assertEquals(listOf("laundry-done"), edited.catchUp(moment(start + 5 * MINUTE)).dueCues.map { it.cueName })
         assertEquals(setOf("laundry-done", "dryer"), edited.cueNames)
-        assertEquals(listOf(laundry), pinned.unpin(laundry).recents)
+        assertEquals(listOf(laundry), pinned.unpin(pinned.idOf(laundry)).recents)
     }
 
     @Test

@@ -7,7 +7,8 @@ import com.preludealarm.android.model.LocalDateSerializer
 import com.preludealarm.android.model.isValid
 import com.preludealarm.android.schedule.AlarmSet
 import com.preludealarm.android.settings.Settings
-import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.PinnedTimer
+import com.preludealarm.android.timer.PinnedTimersSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -18,7 +19,7 @@ data class Backup(
     val exportedAt: Long,
     val alarms: List<Alarm>,
     val activations: List<Activation>,
-    val pinnedTimers: List<RecentTimer>,
+    val pinnedTimers: List<PinnedTimer>,
     val settings: Settings,
     /** The resume date given to every repeating alarm at once. */
     @Serializable(with = LocalDateSerializer::class)
@@ -34,14 +35,15 @@ data class Backup(
         return settings.copy(password = if (sameAccount) current.password else "")
     }
 
-    private val isValid: Boolean get() = alarms.all { it.isUsable() } && pinnedTimers.all { it.duration > 0 && it.cue?.isValid != false }
+    private val isValid: Boolean get() = alarms.all { it.isUsable() } &&
+        pinnedTimers.all { it.duration > 0 && it.cue?.isValid != false } && pinnedTimers.distinctBy { it.id }.size == pinnedTimers.size
 
     companion object {
         private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
         /** Null when [text] is not a backup, or was edited into one the app cannot use. */
         fun decode(text: String): Backup? = try {
-            JSON.decodeFromString(ActivationsSerializer(serializer()), text).takeIf { it.isValid }
+            JSON.decodeFromString(ActivationsSerializer(PinnedTimersSerializer(serializer(), "pinnedTimers")), text).takeIf { it.isValid }
         } catch (_: IllegalArgumentException) {
             null
         }

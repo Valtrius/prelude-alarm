@@ -24,7 +24,8 @@ class Timers(
     private val renderMutex = Mutex()
     private val cueMutex = Mutex()
 
-    suspend fun start(timer: RecentTimer) = change { start(timer.duration, timer.label, it, timer.cue) }
+    suspend fun start(timer: RecentTimer) = change { start(timer, it) }
+    suspend fun startPinned(id: String, orElse: RecentTimer) = change { startPinned(id, orElse, it) }
     suspend fun pause(id: Long) = change { pause(id, it) }
     suspend fun resume(id: Long) = change { resume(id, it) }
     suspend fun reset(id: Long) = change { reset(id) }
@@ -34,10 +35,10 @@ class Timers(
     suspend fun remove(id: Long) = change { remove(id) }
     suspend fun restore(timer: Timer) = change { restore(timer) }
     suspend fun pin(recent: RecentTimer) = change { pin(recent) }
-    suspend fun unpin(recent: RecentTimer) = change { unpin(recent) }
-    suspend fun editPinned(old: RecentTimer, new: RecentTimer) = change { editPinned(old, new) }
-    suspend fun arrangePinned(order: List<RecentTimer>) = change { arrangePinned(order) }
-    suspend fun replacePinned(pinned: List<RecentTimer>) = change { replacePinned(pinned) }
+    suspend fun unpin(id: String) = change { unpin(id) }
+    suspend fun editPinned(id: String, new: RecentTimer) = change { editPinned(id, new) }
+    suspend fun arrangePinned(order: List<String>) = change { arrangePinned(order) }
+    suspend fun replacePinned(pinned: List<PinnedTimer>) = change { replacePinned(pinned) }
     suspend fun forget(recent: RecentTimer) = change { forget(recent) }
     suspend fun reconcile() = change { this }
 

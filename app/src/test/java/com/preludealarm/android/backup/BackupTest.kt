@@ -8,6 +8,7 @@ import com.preludealarm.android.model.Cue
 import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.settings.Settings
+import com.preludealarm.android.timer.PinnedTimer
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.timer.TimerCue
 import org.junit.Assert.assertEquals
@@ -28,7 +29,7 @@ class BackupTest {
         exportedAt = 1_000,
         alarms = listOf(alarm, Alarm(id = 5, hour = 4, minute = 45, date = LocalDate.of(2026, 12, 31))),
         activations = listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28), changedTimes = listOf(ChangedTime(LocalDate.of(2026, 12, 29), LocalTime.of(6, 5))))),
-        pinnedTimers = listOf(RecentTimer(240_000, "Tea"), RecentTimer(2_700_000, "Laundry", TimerCue("laundry-done", 30))),
+        pinnedTimers = listOf(PinnedTimer("1", 240_000, "Tea"), PinnedTimer("2", 2_700_000, "Laundry", TimerCue("laundry-done", 30))),
         settings = settings,
         resumeOn = LocalDate.of(2026, 12, 28),
     )
@@ -45,10 +46,11 @@ class BackupTest {
         val text = """{"exportedAt":1000,"alarms":[
             {"id":4,"hour":6,"minute":30,"days":[1],"enabled":true,"resumeOn":"2026-12-28","dismissedEarly":null},
             {"id":5,"hour":7,"minute":0,"enabled":false,"resumeOn":null,"dismissedEarly":null}
-        ],"pinnedTimers":[],"settings":{}}"""
+        ],"pinnedTimers":[{"duration":240000,"label":"Tea"}],"settings":{}}"""
         val decoded = Backup.decode(text)!!
         assertEquals(listOf(Alarm(4, 6, 30, days = setOf(1)), Alarm(5, 7, 0)), decoded.alarms)
         assertEquals(listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28))), decoded.activations)
+        assertEquals(listOf(RecentTimer(240_000, "Tea")), decoded.pinnedTimers.map { it.asRecent })
     }
 
     @Test
@@ -71,8 +73,9 @@ class BackupTest {
             alarm.copy(cues = listOf(Cue(1, "Not a topic", Anchor.ALARM_TIME, 0))),
         )
         unusable.forEach { assertNull(it.toString(), Backup.decode(backup.copy(alarms = listOf(it)).encode())) }
-        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(0))).encode()))
-        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(1_000, cue = TimerCue("Not a topic")))).encode()))
+        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(PinnedTimer("1", 0))).encode()))
+        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(PinnedTimer("1", 1_000, cue = TimerCue("Not a topic")))).encode()))
+        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(PinnedTimer("1", 1_000), PinnedTimer("1", 2_000))).encode()))
         assertNull(Backup.decode(backup.encode().replace("2026-12-28", "2026-12-8")))
         assertNull(Backup.decode(backup.encode().replace("06:05", "24:05")))
     }

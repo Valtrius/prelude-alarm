@@ -140,7 +140,7 @@ class ReadmeScreenshots {
         val laundry = RecentTimer(45 * 60_000L, "Laundry")
         app.timers.pin(RecentTimer(4 * 60_000L, "Tea"))
         app.timers.pin(laundry)
-        app.timers.editPinned(laundry, laundry.copy(cue = TimerCue("laundry-done")))
+        app.timers.editPinned(app.timers.state.value.pinned.last().id, laundry.copy(cue = TimerCue("laundry-done")))
         app.timers.start(RecentTimer(25 * 60_000L, "Bread"))
         app.timers.start(RecentTimer(9 * 60_000L, "Pasta"))
         app.timers.pause(5)

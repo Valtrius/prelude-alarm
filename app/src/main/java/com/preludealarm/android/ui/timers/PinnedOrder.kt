@@ -10,47 +10,46 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.PinnedTimer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
-/** Identifies a pinned or recent timer in the list. */
-val RecentTimer.key: String get() = "$duration $cue $label"
 
 /** The order of the pinned timers of [list], which dragging one changes before it is saved. */
 @Stable
 class PinnedOrder(
     private val list: LazyListState,
     private val scope: CoroutineScope,
-    private val saved: () -> List<RecentTimer>,
-    private val save: (List<RecentTimer>) -> Unit,
+    private val saved: () -> List<PinnedTimer>,
+    private val save: (ids: List<String>) -> Unit,
 ) {
-    private var order by mutableStateOf<List<RecentTimer>?>(null)
-    private var dragged by mutableStateOf<RecentTimer?>(null)
+    private var order by mutableStateOf<List<String>?>(null)
+    private var dragged by mutableStateOf<String?>(null)
 
     /** Where the dragged card is in the list, whatever its place in the order. */
     private var top by mutableFloatStateOf(0f)
     private var job: Job? = null
 
-    /** A timer may have been renamed, pinned or unpinned since the order was changed. */
-    val timers: List<RecentTimer> get() = order?.takeIf { it.toSet() == saved().toSet() } ?: saved()
+    val timers: List<PinnedTimer> get() = saved().associateBy { it.id }.let { timers -> ids.map(timers::getValue) }
 
-    fun isDragged(timer: RecentTimer) = timer == dragged
+    /** A timer may have been pinned or unpinned since the order was changed. */
+    private val ids: List<String> get() = saved().map { it.id }.let { saved -> order?.takeIf { it.toSet() == saved.toSet() } ?: saved }
+
+    fun isDragged(timer: PinnedTimer) = timer.id == dragged
 
     /** How far the dragged card is from its place. */
     fun offset(): Float = dragged?.let(::itemOf)?.let { top - it.offset } ?: 0f
 
-    fun start(timer: RecentTimer) {
-        val item = itemOf(timer) ?: return
-        order = timers
-        dragged = timer
+    fun start(timer: PinnedTimer) {
+        val item = itemOf(timer.id) ?: return
+        order = ids
+        dragged = timer.id
         top = item.offset.toFloat()
         job?.cancel()
         job = scope.launch {
             while (true) {
                 withFrameNanos { }
-                scrollAtEdges(timer)
+                scrollAtEdges(timer.id)
             }
         }
     }
@@ -61,17 +60,17 @@ class PinnedOrder(
     }
 
     fun drop() {
-        val timer = dragged ?: return
-        save(timers)
+        val id = dragged ?: return
+        save(ids)
         job?.cancel()
         job = scope.launch {
-            itemOf(timer)?.let { item -> animate(top, item.offset.toFloat()) { value, _ -> top = value } }
+            itemOf(id)?.let { item -> animate(top, item.offset.toFloat()) { value, _ -> top = value } }
             dragged = null
-            if (order == saved()) order = null
+            if (order == saved().map { it.id }) order = null
         }
     }
 
-    fun move(timer: RecentTimer, by: Int) = save(timers.moved(timer, timers.indexOf(timer) + by))
+    fun move(timer: PinnedTimer, by: Int) = save(ids.moved(timer.id, ids.indexOf(timer.id) + by))
 
     /** The saved order takes over again, unless a card is still being moved. */
     fun onSaved() {
@@ -79,32 +78,32 @@ class PinnedOrder(
     }
 
     private fun reorder() {
-        val timer = dragged ?: return
-        val item = itemOf(timer) ?: return
+        val id = dragged ?: return
+        val item = itemOf(id) ?: return
         val middle = (top + item.size / 2f).toInt()
-        val current = timers
+        val current = ids
         val target = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key != item.key && middle in it.offset until it.offset + it.size } ?: return
-        val to = current.indexOfFirst { it.key == target.key }
+        val to = current.indexOfFirst { it == target.key }
         // Until the list is laid out again after a change, the target would be taken for a new one.
-        if (to < 0 || (to > current.indexOf(timer)) != (target.index > item.index)) return
-        order = current.moved(timer, to)
+        if (to < 0 || (to > current.indexOf(id)) != (target.index > item.index)) return
+        order = current.moved(id, to)
         // Otherwise the list follows its first visible item when that one moves.
         list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
     }
 
-    private suspend fun scrollAtEdges(timer: RecentTimer) {
-        val item = itemOf(timer) ?: return
+    private suspend fun scrollAtEdges(id: String) {
+        val item = itemOf(id) ?: return
         val bottom = list.layoutInfo.run { viewportEndOffset - afterContentPadding }
         val beyond = when {
-            top < 0 && (timer != timers.first() || item.offset < 0) -> top
-            top + item.size > bottom && (timer != timers.last() || item.offset + item.size > bottom) -> top + item.size - bottom
+            top < 0 && (id != ids.first() || item.offset < 0) -> top
+            top + item.size > bottom && (id != ids.last() || item.offset + item.size > bottom) -> top + item.size - bottom
             else -> return
         }
         list.scrollBy((beyond * SCROLL_RATIO).coerceIn(-MAX_SCROLL, MAX_SCROLL))
         reorder()
     }
 
-    private fun itemOf(timer: RecentTimer): LazyListItemInfo? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == timer.key }
+    private fun itemOf(id: String): LazyListItemInfo? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }
 
     private companion object {
         /** Per frame, in pixels. */
@@ -113,4 +112,4 @@ class PinnedOrder(
     }
 }
 
-private fun List<RecentTimer>.moved(timer: RecentTimer, to: Int): List<RecentTimer> = (this - timer).toMutableList().apply { add(to, timer) }
+private fun List<String>.moved(id: String, to: Int): List<String> = (this - id).toMutableList().apply { add(to, id) }
