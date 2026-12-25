@@ -2,6 +2,7 @@ package com.preludealarm.android.ringing
 
 import android.content.Context
 import androidx.annotation.StringRes
+import com.preludealarm.android.BuildConfig
 import com.preludealarm.android.R
 import com.preludealarm.android.model.Alarm
 import com.preludealarm.android.model.Ring
@@ -37,7 +38,8 @@ sealed interface Ringing {
     data class OfTimer(val timer: Timer) : Ringing {
         override val id get() = Id(timer.id, timer.endsAt, timer = true)
         override val label get() = timer.label
-        override val sound get() = Sound(uri = null, vibrate = true, fadeInSeconds = 0)
+        // From AOSP DeskClock, Apache License 2.0.
+        override val sound get() = Sound("android.resource://${BuildConfig.APPLICATION_ID}/${R.raw.timer_expire}", vibrate = true, fadeInSeconds = 0)
         override val actions get() = listOf(RingingAction.ADD_MINUTE, RingingAction.RESTART, RingingAction.STOP)
     }
 
