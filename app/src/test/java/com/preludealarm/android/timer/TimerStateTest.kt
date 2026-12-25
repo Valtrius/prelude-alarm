@@ -139,6 +139,18 @@ class TimerStateTest {
     }
 
     @Test
+    fun `editing a pinned timer changes it in place and leaves the running ones`() {
+        val (tea, egg, longTea) = listOf(RecentTimer(5 * MINUTE, "Tea"), RecentTimer(MINUTE, "Egg"), RecentTimer(6 * MINUTE, "Tea"))
+        val pinned = running.start(6 * MINUTE, "Tea", start).pin(tea).pin(egg)
+        val edited = pinned.editPinned(tea, longTea)
+        assertEquals(listOf(longTea, egg), edited.pinned)
+        assertFalse(longTea in edited.recents)
+        assertEquals(pinned.timers, edited.timers)
+        assertEquals(listOf(egg), edited.editPinned(longTea, egg).pinned)
+        assertEquals(edited, edited.editPinned(tea, RecentTimer(2 * MINUTE)))
+    }
+
+    @Test
     fun `renaming a timer renames its pinned one in place`() {
         val egg = RecentTimer(5 * MINUTE, "Egg")
         val pinned = running.pin(RecentTimer(5 * MINUTE, "Tea")).pin(egg)

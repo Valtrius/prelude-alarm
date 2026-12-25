@@ -78,6 +78,7 @@
 
     <string name="timer">Minuteur</string>
     <string name="new_timer">Nouveau minuteur</string>
+    <string name="edit_timer">Modifier le minuteur</string>
     <string name="delete_timer">Supprimer le minuteur</string>
     <string name="timer_deleted">Minuteur supprimé</string>
     <string name="undo">Annuler</string>
