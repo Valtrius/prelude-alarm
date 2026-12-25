@@ -9,6 +9,7 @@ import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.TimerCue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,7 +28,7 @@ class BackupTest {
         exportedAt = 1_000,
         alarms = listOf(alarm, Alarm(id = 5, hour = 4, minute = 45, date = LocalDate.of(2026, 12, 31))),
         activations = listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28), changedTimes = listOf(ChangedTime(LocalDate.of(2026, 12, 29), LocalTime.of(6, 5))))),
-        pinnedTimers = listOf(RecentTimer(240_000, "Tea")),
+        pinnedTimers = listOf(RecentTimer(240_000, "Tea"), RecentTimer(2_700_000, "Laundry", TimerCue("laundry-done", 30))),
         settings = settings,
         resumeOn = LocalDate.of(2026, 12, 28),
     )
@@ -71,6 +72,7 @@ class BackupTest {
         )
         unusable.forEach { assertNull(it.toString(), Backup.decode(backup.copy(alarms = listOf(it)).encode())) }
         assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(0))).encode()))
+        assertNull(Backup.decode(backup.copy(pinnedTimers = listOf(RecentTimer(1_000, cue = TimerCue("Not a topic")))).encode()))
         assertNull(Backup.decode(backup.encode().replace("2026-12-28", "2026-12-8")))
         assertNull(Backup.decode(backup.encode().replace("06:05", "24:05")))
     }

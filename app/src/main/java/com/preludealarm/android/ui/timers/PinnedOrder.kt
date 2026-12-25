@@ -16,7 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Identifies a pinned or recent timer in the list. */
-val RecentTimer.key: String get() = "$duration $label"
+val RecentTimer.key: String get() = "$duration $cue $label"
 
 /** The order of the pinned timers of [list], which dragging one changes before it is saved. */
 @Stable

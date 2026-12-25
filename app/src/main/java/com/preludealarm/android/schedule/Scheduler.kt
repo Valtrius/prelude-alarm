@@ -87,6 +87,9 @@ class Scheduler(
         change { state, now -> confirmUp(state).then { Transition(dismissEarly(it, alarmId, now, cancelledCues)) } to Unit }
     suspend fun reconcile() = change { state, _ -> Transition(state) to Unit }
 
+    /** Publishes cues that no alarm planned. Asking again for the same ones does nothing while they wait. */
+    suspend fun send(jobs: List<CueJob>) = change { state, _ -> Transition(state.copy(jobs = (state.jobs + jobs).distinctBy { it.id })) to Unit }
+
     override suspend fun claimDue(): ClaimedCues = change { state, now ->
         val (next, claimed) = claimDue(state, now)
         Transition(next) to claimed

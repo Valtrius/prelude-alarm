@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -34,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,8 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.preludealarm.android.R
+import com.preludealarm.android.delivery.SendFailure
+import com.preludealarm.android.model.Cue
 import com.preludealarm.android.settings.KeypadKind
+import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.TimerCue
 import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.Keypad
 import com.preludealarm.android.ui.NameDialog
@@ -85,22 +91,29 @@ fun TimerSetupScreen(
     )
 }
 
-/** Changes the duration and the name of a [pinned] timer. */
+/** Changes the duration, the name and the cue of a [pinned] timer. */
 @Composable
 fun PinnedTimerScreen(
     pinned: RecentTimer,
-    keypad: KeypadKind,
+    settings: Settings,
+    knownCueNames: List<String>,
     onSave: (RecentTimer) -> Unit,
     onUnpin: () -> Unit,
+    onSendTest: (RecentTimer, (SendFailure?) -> Unit) -> Unit,
     onClose: () -> Unit,
 ) {
     val entry = rememberSaveable(stateSaver = DurationEntry.SAVER) { mutableStateOf(DurationEntry.showing(pinned.duration)) }
     var label by rememberSaveable { mutableStateOf(pinned.label) }
     var naming by rememberSaveable { mutableStateOf(false) }
+    // Empty without a cue.
+    var cueName by rememberSaveable { mutableStateOf(pinned.cue?.name.orEmpty()) }
+    var retryWindow by rememberSaveable { mutableIntStateOf(pinned.cue?.retryWindowMinutes ?: Cue.DEFAULT_RETRY_WINDOW_MINUTES) }
+    val cue = if (cueName.isEmpty()) null else TimerCue(cueName, retryWindow)
+    var editingCue by rememberSaveable { mutableStateOf(false) }
     DurationScreen(
         title = stringResource(R.string.edit_timer),
         entry = entry,
-        keypad = keypad,
+        keypad = settings.keypad,
         onClose = onClose,
         actions = {
             IconButton(onClick = onUnpin) {
@@ -109,13 +122,35 @@ fun PinnedTimerScreen(
         },
         confirmIcon = Icons.Filled.Check,
         confirmText = stringResource(R.string.save),
-        onConfirm = { onSave(RecentTimer(entry.value.millis, label)) },
+        onConfirm = { onSave(RecentTimer(entry.value.millis, label, cue)) },
         name = {
             val hint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             val style = MaterialTheme.typography.titleLarge
             EditableName(label.ifBlank { stringResource(R.string.name) }, onEdit = { naming = true }, if (label.isBlank()) style.copy(color = hint) else style)
         },
+        cue = {
+            // Of no use to those without Home Assistant.
+            if (cue != null || settings.isConnectionConfigured) TimerCueButton(cue, onClick = { editingCue = true })
+        },
     )
+    if (editingCue) {
+        TimerCueSheet(
+            cue = cue,
+            knownNames = knownCueNames,
+            device = settings.device,
+            onDismiss = { editingCue = false },
+            onSave = {
+                cueName = it.name
+                retryWindow = it.retryWindowMinutes
+                editingCue = false
+            },
+            onDelete = {
+                cueName = ""
+                editingCue = false
+            },
+            onSendTest = { tested, onResult -> onSendTest(RecentTimer(entry.value.millis, label, tested), onResult) },
+        )
+    }
     if (naming) {
         NameDialog(
             title = stringResource(R.string.name),
@@ -141,6 +176,7 @@ private fun DurationScreen(
     confirmText: String,
     onConfirm: () -> Unit,
     name: @Composable () -> Unit = {},
+    cue: @Composable () -> Unit = {},
 ) {
     var entry by entry
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -158,14 +194,15 @@ private fun DurationScreen(
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
         val canConfirm = entry.millis > 0
-        val duration = @Composable { modifier: Modifier ->
+        val duration = @Composable { modifier: Modifier, alone: Boolean ->
             Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                name()
+                if (!alone) name()
                 if (keypad == KeypadKind.SYSTEM) {
                     SystemKeypadField(entry.digits, onEdit = { entry = entry.edit(it); entry.digits }, onDone = { if (canConfirm) onConfirm() }, Modifier.weight(1f)) { DurationDisplay(entry) }
                 } else {
                     DurationDisplay(entry, Modifier.weight(1f))
                 }
+                if (!alone) cue()
             }
         }
         val confirm = @Composable {
@@ -179,18 +216,18 @@ private fun DurationScreen(
         when {
             // The system keyboard leaves room for little more than a line.
             landscape && keypad == KeypadKind.SYSTEM -> Row(content, horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                duration(Modifier.weight(1f))
+                BoxWithConstraints(Modifier.weight(1f)) { duration(Modifier, maxHeight < 140.dp) }
                 Box(Modifier.weight(1f)) { confirm() }
             }
             landscape -> Row(content, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    duration(Modifier.weight(1f))
+                    duration(Modifier.weight(1f), false)
                     confirm()
                 }
                 keys(Modifier.weight(1f).fillMaxHeight())
             }
             else -> Column(content, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                duration(Modifier.weight(1f))
+                duration(Modifier.weight(1f), false)
                 if (keypad == KeypadKind.APP) {
                     Box(Modifier.weight(3f), contentAlignment = Alignment.BottomCenter) { keys(Modifier.heightIn(max = 380.dp)) }
                 }

@@ -46,14 +46,14 @@ The user being known to be up, which ends the wake-up check. It never dismisses 
 ## Timers
 
 **Timer**:
-A countdown of a chosen duration that rings when it ends. It is independent from alarms, gives way to one that rings at the same time, and carries no cues.
+A countdown of a chosen duration that rings when it ends. It is independent from alarms, gives way to one that rings at the same time, and carries no cues but the one it may send when it ends.
 _Avoid_: Countdown
 
 **Finished timer**:
 A timer that stopped ringing on its own, without being stopped by the user.
 
 **Recent timer**:
-The duration and name of a timer started lately, offered to start it again. A pinned one stays until the user unpins it.
+The duration, name and cue of a timer started lately, offered to start it again. A pinned one stays until the user unpins it, and is where a cue is given to a timer.
 _Avoid_: Preset, favorite
 
 ## Ringing
@@ -71,7 +71,7 @@ _Avoid_: Split
 ## Cues
 
 **Cue**:
-A message the phone publishes to Home Assistant at an offset from an anchor of an occurrence. Its name designates a Home Assistant action and may be shared by several alarms.
+A message the phone publishes to Home Assistant at an offset from an anchor of an occurrence, or when a timer ends. Its name designates a Home Assistant action and may be shared by several alarms and timers.
 _Avoid_: Trigger (reserved for Home Assistant automation triggers), event, action, hook
 
 **Anchor**:

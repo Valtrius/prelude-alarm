@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.content.Context
 import com.preludealarm.android.clock.Moment
+import com.preludealarm.android.model.CueJob
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.ringing.RingingService
 import com.preludealarm.android.store.JsonFileStore
@@ -14,11 +15,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Applies changes to the persisted timers, then brings AlarmManager, notifications and ringing in line with them. */
-class Timers(private val context: Context, private val store: JsonFileStore<TimerState>) {
+class Timers(
+    private val context: Context,
+    private val store: JsonFileStore<TimerState>,
+    private val sendCues: suspend (List<CueJob>) -> Unit,
+) {
     val state: StateFlow<TimerState> = store.state
     private val renderMutex = Mutex()
+    private val cueMutex = Mutex()
 
-    suspend fun start(duration: Long, label: String) = change { start(duration, label, it) }
+    suspend fun start(timer: RecentTimer) = change { start(timer.duration, timer.label, it, timer.cue) }
     suspend fun pause(id: Long) = change { pause(id, it) }
     suspend fun resume(id: Long) = change { resume(id, it) }
     suspend fun reset(id: Long) = change { reset(id) }
@@ -45,6 +51,15 @@ class Timers(private val context: Context, private val store: JsonFileStore<Time
         after.filterNot { it.id in before.map(Timer::id) }.forEach { Notifications.timerFinished(context, it) }
         before.filterNot { it.id in after.map(Timer::id) }.forEach { Notifications.cancelTimerFinished(context, it) }
         render()
+        sendDueCues()
+    }
+
+    /** Only forgets the cues once they are saved elsewhere: if the app is killed in between, one is sent twice rather than never. */
+    private suspend fun sendDueCues() = cueMutex.withLock {
+        val due = store.state.value.dueCues
+        if (due.isEmpty()) return@withLock
+        sendCues(due)
+        store.update { it.copy(dueCues = it.dueCues - due.toSet()) }
     }
 
     // USE_EXACT_ALARM is granted at install and cannot be revoked.

@@ -34,7 +34,7 @@ data class Backup(
         return settings.copy(password = if (sameAccount) current.password else "")
     }
 
-    private val isValid: Boolean get() = alarms.all { it.isUsable() } && pinnedTimers.all { it.duration > 0 }
+    private val isValid: Boolean get() = alarms.all { it.isUsable() } && pinnedTimers.all { it.duration > 0 && it.cue?.isValid != false }
 
     companion object {
         private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }

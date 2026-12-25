@@ -1,7 +1,10 @@
 package com.preludealarm.android.timer
 
 import com.preludealarm.android.clock.Moment
+import com.preludealarm.android.model.Cue
+import com.preludealarm.android.model.CueJob
 import kotlinx.serialization.Serializable
+import java.util.UUID
 import kotlin.math.abs
 
 @Serializable
@@ -15,8 +18,9 @@ data class Timer(
     val pausedRemaining: Long = 0,
     /** What progress is measured against: the duration and the minutes added to it. */
     val length: Long = duration,
+    val cue: TimerCue? = null,
 ) {
-    val asRecent: RecentTimer get() = RecentTimer(duration, label)
+    val asRecent: RecentTimer get() = RecentTimer(duration, label, cue)
 
     /** Negative once the timer has ended. */
     fun remaining(now: Long): Long = if (phase == TimerPhase.PAUSED) pausedRemaining else endsAt - now
@@ -27,7 +31,13 @@ data class Timer(
 enum class TimerPhase { RUNNING, PAUSED, RINGING, FINISHED }
 
 @Serializable
-data class RecentTimer(val duration: Long, val label: String = "")
+data class RecentTimer(val duration: Long, val label: String = "", val cue: TimerCue? = null)
+
+/** The cue a timer sends each time it ends. */
+@Serializable
+data class TimerCue(val name: String, val retryWindowMinutes: Int = Cue.DEFAULT_RETRY_WINDOW_MINUTES) {
+    val isValid: Boolean get() = Cue.isValidName(name) && retryWindowMinutes > 0
+}
 
 @Serializable
 data class TimerState(
@@ -39,7 +49,11 @@ data class TimerState(
     val boot: Int = 0,
     /** Wall time of the [boot] the timers' times are measured from. */
     val bootedAt: Long = 0,
+    /** Those of the timers that ended, until the queue that publishes them has them. */
+    val dueCues: List<CueJob> = emptyList(),
 ) {
+    val cueNames: Set<String> get() = (timers.map { it.cue } + (pinned + recents).map { it.cue }).mapNotNullTo(mutableSetOf()) { it?.name }
+
     /** The timer to show as ringing, the first that ended. */
     val ringing: Timer? get() = timers.filter { it.phase == TimerPhase.RINGING }.minByOrNull { it.endsAt }
 
@@ -64,7 +78,7 @@ data class TimerState(
         val shift = if (boot == moment.boot) 0 else bootedAt - currentBoot
         // Both clocks are not read at the same instant: a small difference is not a clock change.
         val sameBoot = boot == moment.boot && abs(bootedAt - currentBoot) < CLOCK_JITTER
-        return copy(
+        val caughtUp = copy(
             boot = moment.boot,
             bootedAt = if (sameBoot) bootedAt else currentBoot,
             timers = timers.map { timer ->
@@ -78,11 +92,18 @@ data class TimerState(
                 }
             },
         )
+        val ended = timers.zip(caughtUp.timers).filter { (before, after) -> before.phase == TimerPhase.RUNNING && after.phase != TimerPhase.RUNNING }
+        return caughtUp.copy(dueCues = dueCues + ended.mapNotNull { (_, timer) -> timer.cue?.let { caughtUp.cueJob(timer, it) } })
     }
 
-    fun start(duration: Long, label: String, now: Long): TimerState {
-        val timer = Timer(lastId + 1, duration, label, endsAt = now + duration)
-        return copy(timers = listOf(timer) + timers, lastId = timer.id).withRecent(RecentTimer(duration, label))
+    private fun cueJob(timer: Timer, cue: TimerCue): CueJob {
+        val end = endOf(timer)
+        return CueJob(UUID.randomUUID().toString(), CueJob.NO_ALARM, end, timer.label, cue.name, fireAt = end, deadline = end + cue.retryWindowMinutes * MINUTE)
+    }
+
+    fun start(duration: Long, label: String, now: Long, cue: TimerCue? = null): TimerState {
+        val timer = Timer(lastId + 1, duration, label, endsAt = now + duration, cue = cue)
+        return copy(timers = listOf(timer) + timers, lastId = timer.id).withRecent(timer.asRecent)
     }
 
     fun pause(id: Long, now: Long) = change(id) {

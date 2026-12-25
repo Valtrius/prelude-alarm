@@ -26,6 +26,8 @@ import com.preludealarm.android.mqtt.FakeBroker
 import com.preludealarm.android.mqtt.confirmationTopic
 import com.preludealarm.android.notify.Notifications
 import com.preludealarm.android.schedule.AlarmEdit
+import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.TimerCue
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -197,12 +199,26 @@ class RingingOnDeviceTest {
     @Test
     fun timerRingsUntilStopped() {
         device.sleep()
-        runBlocking { app.timers.start(2_000, "Tea") }
+        runBlocking { app.timers.start(RecentTimer(2_000, "Tea")) }
 
         await("the timer to ring") { app.timers.state.value.ringing != null }
         awaitSound(playing = true)
         press(RingingAction.STOP)
         awaitSilence()
+    }
+
+    @Test
+    fun timerSendsItsCueWhenItEnds() = withBroker { broker ->
+        device.sleep()
+        runBlocking { app.timers.start(RecentTimer(3_000, "Laundry", TimerCue("laundry-done"))) }
+        assertTrue(broker.published.none { it.topic == "prelude/test/laundry-done" })
+
+        awaitCue(broker, "laundry-done")
+        awaitSound(playing = true)
+        press(RingingAction.STOP)
+        awaitSilence()
+        await("the cue to be handed over") { app.timers.state.value.dueCues.isEmpty() && app.scheduler.state.value.jobs.isEmpty() }
+        await("the delivery to end") { notifications.activeNotifications.none { it.id == Notifications.ID_DELIVERY } }
     }
 
     private fun awaitCue(broker: FakeBroker, name: String) = await("the cue $name") { broker.published.any { it.topic == "prelude/test/$name" } }

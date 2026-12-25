@@ -108,11 +108,12 @@ data class WakeUpCheck(
     val cuesEnabled: Boolean = true,
 )
 
-/** A cue of a planned, dismissed or missed occurrence, waiting for its time or for the broker. */
+/** A cue of a planned, dismissed or missed occurrence, or of a timer that ended, waiting for its time or for the broker. */
 @Serializable
 data class CueJob(
     /** Also the published message id, kept across retries so automations can drop duplicates. */
     val id: String,
+    /** [NO_ALARM] for a timer, whose end and label stand for those of an alarm. */
     val alarmId: Long,
     val occurrenceAlarmTime: Long,
     val alarmLabel: String,
@@ -123,4 +124,8 @@ data class CueJob(
     val nextAttemptAt: Long = fireAt,
     /** Why the last attempt failed. */
     val failure: SendFailure? = null,
-)
+) {
+    companion object {
+        const val NO_ALARM = 0L
+    }
+}
