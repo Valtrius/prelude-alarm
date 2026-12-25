@@ -41,7 +41,7 @@ class ClockRequestActivity : Activity() {
 
     private fun startTimer() {
         val seconds = intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0)
-        if (seconds !in 1..MAX_TIMER_SECONDS) return open(AlarmClock.ACTION_SHOW_TIMERS)
+        if (seconds < 1) return open(AlarmClock.ACTION_SHOW_TIMERS)
         val label = label
         app.scope.launch { app.timers.start(seconds * 1000L, label) }
         if (!skipUi) open(AlarmClock.ACTION_SHOW_TIMERS)
@@ -95,10 +95,6 @@ class ClockRequestActivity : Activity() {
             .setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
     )
-
-    private companion object {
-        const val MAX_TIMER_SECONDS = 24 * 60 * 60
-    }
 }
 
 /** ISO day numbers of days numbered as in [java.util.Calendar], from Sunday = 1. */
