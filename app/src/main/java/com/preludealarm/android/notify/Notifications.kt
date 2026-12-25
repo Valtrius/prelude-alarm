@@ -31,7 +31,7 @@ import com.preludealarm.android.ui.MainActivity
 import com.preludealarm.android.ui.formatElapsed
 import com.preludealarm.android.ui.formatRemaining
 import com.preludealarm.android.ui.formatTime
-import com.preludealarm.android.ui.formatTimerDuration
+import com.preludealarm.android.ui.labelOrDuration
 import com.preludealarm.android.ui.timerName
 import com.preludealarm.android.update.Release
 import com.preludealarm.android.update.SkipReceiver
@@ -79,7 +79,7 @@ object Notifications {
     fun ringing(context: Context, ringing: Ringing?): Notification {
         val (title, text) = when (ringing) {
             is Ringing.OfAlarm -> formatTime(context, ringing.setFor) to ringing.label.ifBlank { null }
-            is Ringing.OfTimer -> context.getString(R.string.timer_finished) to labelOrDuration(context, ringing.timer)
+            is Ringing.OfTimer -> context.getString(R.string.timer_finished) to labelOrDuration(context, ringing.timer.asRecent)
             null -> context.getString(R.string.alarm) to null
         }
         val fullScreen = PendingIntent.getActivity(
@@ -236,10 +236,8 @@ object Notifications {
     /** Reports a timer that stopped ringing on its own. */
     fun timerFinished(context: Context, timer: Timer) {
         val id = FINISHED_TIMER_BASE + timer.id.toInt()
-        notifyProblem(context, id, context.getString(R.string.timer_finished), labelOrDuration(context, timer), R.drawable.ic_timer, MainActivity.showTimers(context))
+        notifyProblem(context, id, context.getString(R.string.timer_finished), labelOrDuration(context, timer.asRecent), R.drawable.ic_timer, MainActivity.showTimers(context))
     }
-
-    private fun labelOrDuration(context: Context, timer: Timer): String = timer.label.ifBlank { formatTimerDuration(context, timer.duration) }
 
     fun cancelTimerFinished(context: Context, timer: Timer) {
         context.getSystemService(NotificationManager::class.java).cancel(FINISHED_TIMER_BASE + timer.id.toInt())

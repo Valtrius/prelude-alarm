@@ -109,6 +109,7 @@ import com.preludealarm.android.ui.formatDateTime
 import com.preludealarm.android.ui.formatRemaining
 import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.formatTimerDuration
+import com.preludealarm.android.ui.labelAndDuration
 import com.preludealarm.android.ui.rememberSetupSteps
 import com.preludealarm.android.ui.rememberTimeSinceBoot
 import kotlinx.coroutines.CoroutineScope
@@ -127,9 +128,13 @@ fun TimersScreen(onSettings: () -> Unit) {
     val list = rememberLazyListState()
     var lastSeen by rememberSaveable { mutableLongStateOf(state.lastId) }
     LaunchedEffect(state.lastId) {
-        // The list keeps its position, which would leave the timer just started above it.
-        if (state.lastId != lastSeen) list.animateScrollToItem(0)
+        if (state.lastId == lastSeen) return@LaunchedEffect
         lastSeen = state.lastId
+        // It may have been started from outside the app, and is the one to show.
+        adding = false
+        edited = null
+        // The list keeps its position, which would leave the timer just started above it.
+        list.animateScrollToItem(0)
     }
 
     val empty = state.timers.isEmpty() && state.pinned.isEmpty() && state.recents.isEmpty()
@@ -550,6 +555,5 @@ private fun EndTime(endsAt: Long, remaining: Long, modifier: Modifier = Modifier
 
 @Composable
 private fun TimerName(timer: Timer, onRename: () -> Unit) {
-    val duration = formatTimerDuration(LocalContext.current, timer.duration)
-    EditableName(if (timer.label.isBlank()) duration else "${timer.label} · $duration", onRename)
+    EditableName(labelAndDuration(LocalContext.current, timer.asRecent), onRename)
 }

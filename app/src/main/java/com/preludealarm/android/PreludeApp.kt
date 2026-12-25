@@ -23,6 +23,7 @@ import com.preludealarm.android.stopwatch.StopwatchState
 import com.preludealarm.android.store.JsonFileStore
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.timer.Timers
+import com.preludealarm.android.timer.syncTimerShortcuts
 import com.preludealarm.android.update.UpdateCheck
 import com.preludealarm.android.update.UpdateJob
 import com.preludealarm.android.update.Updater
@@ -106,6 +107,7 @@ class PreludeApp : Application() {
         scope.launch { scheduler.reconcile() }
         scope.launch { timers.reconcile() }
         scope.launch { stopwatch.reconcile() }
+        scope.launch { timers.state.map { it.pinned }.distinctUntilChanged().collect { syncTimerShortcuts(this@PreludeApp, it) } }
         scope.launch { scheduler.state.map { it.cueNames to it.hasWakeUpCheck }.distinctUntilChanged().collect { cueDelivery.announce() } }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
