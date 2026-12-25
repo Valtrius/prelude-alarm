@@ -120,7 +120,7 @@ data class TimerState(
         return when (old) {
             // The others started from it keep it.
             in renamed.timers.map { it.asRecent } -> renamed.withRecent(new)
-            in pinned -> renamed.copy(pinned = pinned.map { if (it == old) new else it }.distinct(), recents = recents - new)
+            in pinned -> renamed.editPinned(old, new)
             else -> renamed.copy(recents = recents - old).withRecent(new)
         }
     }
@@ -128,6 +128,9 @@ data class TimerState(
     fun pin(recent: RecentTimer) = copy(pinned = pinned - recent + recent, recents = recents - recent)
 
     fun unpin(recent: RecentTimer) = copy(pinned = pinned - recent).withRecent(recent)
+
+    fun editPinned(old: RecentTimer, new: RecentTimer) =
+        if (old in pinned) copy(pinned = pinned.map { if (it == old) new else it }.distinct(), recents = recents - new) else this
 
     /** Pinned timers missing from [order] go to the end. */
     fun arrangePinned(order: List<RecentTimer>) = copy(pinned = order.filter { it in pinned } + (pinned - order.toSet()))

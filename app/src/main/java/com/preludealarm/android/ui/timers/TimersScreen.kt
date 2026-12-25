@@ -4,7 +4,6 @@ import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -76,7 +75,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -121,6 +122,7 @@ fun TimersScreen(onSettings: () -> Unit) {
     val settings by app.settings.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     var renamed by rememberSaveable { mutableStateOf<Long?>(null) }
+    var edited by rememberSaveable { mutableStateOf<String?>(null) }
 
     val list = rememberLazyListState()
     var lastSeen by rememberSaveable { mutableLongStateOf(state.lastId) }
@@ -142,6 +144,25 @@ fun TimersScreen(onSettings: () -> Unit) {
             },
             onClose = if (empty) null else close,
             onSettings = onSettings,
+        )
+        return
+    }
+
+    state.pinned.firstOrNull { it.key == edited }?.let { timer ->
+        val close = { edited = null }
+        BackHandler(onBack = close)
+        PinnedTimerScreen(
+            timer,
+            keypad = settings.keypad,
+            onSave = { new ->
+                app.scope.launch { app.timers.editPinned(timer, new) }
+                close()
+            },
+            onUnpin = {
+                app.scope.launch { app.timers.unpin(timer) }
+                close()
+            },
+            onClose = close,
         )
         return
     }
@@ -208,14 +229,25 @@ fun TimersScreen(onSettings: () -> Unit) {
             }
             section(R.string.pinned, pinnedOrder.timers) { timer ->
                 val dragged = pinnedOrder.isDragged(timer)
-                RecentTimerCard(
-                    timer,
-                    pinned = true,
-                    order = pinnedOrder.takeIf { state.pinned.size > 1 },
-                    onStart = { start(timer) },
-                    onPin = { setPinned(timer, it) },
+                SwipeAway(
+                    Icons.Outlined.PushPin,
+                    MaterialTheme.colorScheme.secondaryContainer,
+                    MaterialTheme.colorScheme.onSecondaryContainer,
+                    onSwiped = { setPinned(timer, false) },
                     modifier = if (dragged) Modifier.zIndex(1f).graphicsLayer { translationY = pinnedOrder.offset() } else Modifier.animateItem(),
-                )
+                ) {
+                    RecentTimerCard(
+                        timer,
+                        pinned = true,
+                        order = pinnedOrder.takeIf { state.pinned.size > 1 },
+                        onStart = { start(timer) },
+                        action = {
+                            IconButton(onClick = { edited = timer.key }) {
+                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.edit_timer))
+                            }
+                        },
+                    )
+                }
             }
             section(R.string.recent, state.recents) { timer ->
                 val delete = {
@@ -223,7 +255,14 @@ fun TimersScreen(onSettings: () -> Unit) {
                     Unit
                 }
                 SwipeToDelete(delete, Modifier.animateItem()) {
-                    RecentTimerCard(timer, pinned = false, order = null, onStart = { start(timer) }, onPin = { setPinned(timer, it) }, modifier = Modifier.deleteAction(delete))
+                    RecentTimerCard(
+                        timer,
+                        pinned = false,
+                        order = null,
+                        onStart = { start(timer) },
+                        action = { PinButton(pinned = false, onPin = { setPinned(timer, it) }) },
+                        modifier = Modifier.deleteAction(delete),
+                    )
                 }
             }
         }
@@ -257,25 +296,39 @@ private fun LazyListScope.section(@StringRes title: Int, timers: List<RecentTime
 
 @Composable
 private fun SwipeToDelete(onDelete: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // Each theme has only one of them in a strong red.
+    val (red, onRed) = if (isSystemInDarkTheme()) colors.errorContainer to colors.onErrorContainer else colors.error to colors.onError
+    SwipeAway(Icons.Outlined.Delete, red, onRed, onDelete, modifier, content)
+}
+
+/** [icon] shows behind [content], on [color] once letting go calls [onSwiped]. */
+@Composable
+private fun SwipeAway(
+    icon: ImageVector,
+    color: Color,
+    onColor: Color,
+    onSwiped: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
     // Not saved: a timer deleted then started again would come back swiped away.
     val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it / 2 }) }
     SwipeToDismissBox(
         state = state,
         backgroundContent = {
             val colors = MaterialTheme.colorScheme
-            // Each theme has only one of them in a strong red.
-            val (red, onRed) = if (isSystemInDarkTheme()) colors.errorContainer to colors.onErrorContainer else colors.error to colors.onError
             // The target changes halfway, like the threshold above.
-            val deletes = state.targetValue != SwipeToDismissBoxValue.Settled
+            val leaves = state.targetValue != SwipeToDismissBoxValue.Settled
             Box(
-                Modifier.fillMaxSize().background(if (deletes) red else colors.surfaceContainerHighest, CardDefaults.shape).padding(horizontal = 20.dp),
+                Modifier.fillMaxSize().background(if (leaves) color else colors.surfaceContainerHighest, CardDefaults.shape).padding(horizontal = 20.dp),
                 contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
-                Icon(Icons.Outlined.Delete, contentDescription = null, tint = if (deletes) onRed else colors.onSurfaceVariant)
+                Icon(icon, contentDescription = null, tint = if (leaves) onColor else colors.onSurfaceVariant)
             }
         },
         modifier = modifier,
-        onDismiss = { onDelete() },
+        onDismiss = { onSwiped() },
         content = content,
     )
 }
@@ -295,7 +348,7 @@ private fun RecentTimerCard(
     /** Null when there is nothing to reorder it with. */
     order: PinnedOrder?,
     onStart: () -> Unit,
-    onPin: (Boolean) -> Unit,
+    action: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -324,7 +377,7 @@ private fun RecentTimerCard(
                 Text(duration, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1)
                 Text(recent.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
-            PinButton(pinned, onPin)
+            action()
             if (order != null) DragHandle(recent, order) else Spacer(Modifier.width(4.dp))
         }
     }
@@ -498,18 +551,5 @@ private fun EndTime(endsAt: Long, remaining: Long, modifier: Modifier = Modifier
 @Composable
 private fun TimerName(timer: Timer, onRename: () -> Unit) {
     val duration = formatTimerDuration(LocalContext.current, timer.duration)
-    Row(
-        Modifier.clickable(onClickLabel = stringResource(R.string.rename), onClick = onRename).heightIn(min = 48.dp).padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            if (timer.label.isBlank()) duration else "${timer.label} · $duration",
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    EditableName(if (timer.label.isBlank()) duration else "${timer.label} · $duration", onRename)
 }
