@@ -45,6 +45,9 @@ data class TimerState(
 
     val finished: List<Timer> get() = timers.filter { it.phase == TimerPhase.FINISHED }
 
+    /** When [timer] ends, in wall time. */
+    fun endOf(timer: Timer): Long = bootedAt + timer.endsAt
+
     /** When a timer ends or stops ringing on its own. */
     val nextChange: Long?
         get() = timers.mapNotNull {
@@ -134,6 +137,9 @@ data class TimerState(
     fun forget(recent: RecentTimer) = copy(recents = recents - recent)
 
     fun remove(id: Long) = copy(timers = timers.filterNot { it.id == id })
+
+    /** Brings back a removed [timer] at its place, as if it had never stopped counting. */
+    fun restore(timer: Timer) = copy(timers = (remove(timer.id).timers + timer).sortedByDescending { it.id })
 
     /** Replacing the app kills it for a few seconds, which delays a timer ringing or about to. */
     fun needsAppWithin(margin: Long, now: Long): Boolean =

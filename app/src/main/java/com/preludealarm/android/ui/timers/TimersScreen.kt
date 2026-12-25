@@ -1,5 +1,6 @@
 package com.preludealarm.android.ui.timers
 
+import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreTime
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +54,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -74,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -81,6 +88,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,7 +104,9 @@ import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.NameDialog
 import com.preludealarm.android.ui.SettingsAction
 import com.preludealarm.android.ui.SetupCard
+import com.preludealarm.android.ui.formatDateTime
 import com.preludealarm.android.ui.formatRemaining
+import com.preludealarm.android.ui.formatTime
 import com.preludealarm.android.ui.formatTimerDuration
 import com.preludealarm.android.ui.rememberSetupSteps
 import com.preludealarm.android.ui.rememberTimeSinceBoot
@@ -141,6 +151,18 @@ fun TimersScreen(onSettings: () -> Unit) {
         Unit
     }
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val deleted = stringResource(R.string.timer_deleted)
+    val undo = stringResource(R.string.undo)
+    val delete = { timer: Timer ->
+        app.scope.launch { app.timers.remove(timer.id) }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val answer = snackbar.showSnackbar(deleted, undo, duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) app.scope.launch { app.timers.restore(timer) }
+        }
+        Unit
+    }
     val pinned by rememberUpdatedState(state.pinned)
     val pinnedOrder = remember(list) {
         PinnedOrder(list, scope, saved = { pinned }, save = { order -> app.scope.launch { app.timers.arrangePinned(order) } })
@@ -152,6 +174,7 @@ fun TimersScreen(onSettings: () -> Unit) {
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.timer)) }, actions = { SettingsAction(onSettings) })
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             FloatingActionButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_timer)) }
         },
@@ -169,11 +192,13 @@ fun TimersScreen(onSettings: () -> Unit) {
                 TimerCard(
                     timer,
                     now,
+                    endsAt = state.endOf(timer),
                     app.timers,
                     app.scope,
                     pinned = timer.asRecent in state.pinned,
                     onPin = { setPinned(timer.asRecent, it) },
                     onRename = { renamed = timer.id },
+                    onDelete = { delete(timer) },
                     modifier = Modifier.animateItem(),
                 )
             }
@@ -363,11 +388,14 @@ private fun PinButton(pinned: Boolean, onPin: (Boolean) -> Unit) {
 private fun TimerCard(
     timer: Timer,
     now: Long,
+    /** In wall time. Unused unless it runs. */
+    endsAt: Long,
     timers: Timers,
     scope: CoroutineScope,
     pinned: Boolean,
     onPin: (Boolean) -> Unit,
     onRename: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ended = timer.phase == TimerPhase.RINGING || timer.phase == TimerPhase.FINISHED
@@ -388,18 +416,22 @@ private fun TimerCard(
                     Icon(Icons.Filled.Replay, contentDescription = stringResource(R.string.restart))
                 }
             } else {
-                IconButton(onClick = { scope.launch { timers.remove(timer.id) } }) {
+                IconButton(onClick = onDelete) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.delete_timer))
                 }
             }
         }
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                formatRemaining(remaining),
-                fontSize = 56.sp,
-                fontWeight = FontWeight.Light,
-                color = if (timer.phase == TimerPhase.PAUSED) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    formatRemaining(remaining),
+                    fontSize = 56.sp,
+                    fontWeight = FontWeight.Light,
+                    color = if (timer.phase == TimerPhase.PAUSED) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.alignBy(LastBaseline),
+                )
+                if (timer.phase == TimerPhase.RUNNING) EndTime(endsAt, remaining, Modifier.weight(1f).alignBy(LastBaseline))
+            }
             if (!ended) {
                 LinearProgressIndicator(
                     progress = { (remaining.toFloat() / timer.length).coerceIn(0f, 1f) },
@@ -440,6 +472,26 @@ private fun TimerCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EndTime(endsAt: Long, remaining: Long, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Outlined.NotificationsActive,
+            contentDescription = stringResource(R.string.rings_at),
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            // The time alone is enough to tell the day within a day.
+            if (remaining < DateUtils.DAY_IN_MILLIS) formatTime(context, endsAt) else formatDateTime(context, endsAt),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

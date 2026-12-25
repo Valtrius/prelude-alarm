@@ -26,6 +26,7 @@ class Timers(private val context: Context, private val store: JsonFileStore<Time
     suspend fun addMinute(id: Long) = change { addMinute(id, it) }
     suspend fun rename(id: Long, label: String) = change { rename(id, label) }
     suspend fun remove(id: Long) = change { remove(id) }
+    suspend fun restore(timer: Timer) = change { restore(timer) }
     suspend fun pin(recent: RecentTimer) = change { pin(recent) }
     suspend fun unpin(recent: RecentTimer) = change { unpin(recent) }
     suspend fun arrangePinned(order: List<RecentTimer>) = change { arrangePinned(order) }

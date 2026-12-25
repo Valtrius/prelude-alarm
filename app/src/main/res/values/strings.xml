@@ -78,6 +78,9 @@
     <string name="timer">Timer</string>
     <string name="new_timer">New timer</string>
     <string name="delete_timer">Delete timer</string>
+    <string name="timer_deleted">Timer deleted</string>
+    <string name="undo">Undo</string>
+    <string name="rings_at">Rings at</string>
     <string name="rename">Rename</string>
     <string name="pin">Pin</string>
     <string name="unpin">Unpin</string>
