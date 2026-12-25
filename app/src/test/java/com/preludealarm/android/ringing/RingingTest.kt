@@ -6,6 +6,7 @@ import com.preludealarm.android.model.EarlyRing
 import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.schedule.Planner
+import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.timer.TimerState.Companion.MINUTE
 import org.junit.Assert.assertEquals
@@ -24,7 +25,7 @@ class RingingTest {
     private val ringingAlarm = planner.reconcile(planned, alarmTime).state
 
     private fun timers(sinceBoot: Long, change: TimerState.() -> TimerState = { this }) = TimerState().catchUp(Moment(0, 0, 1))
-        .start(1 * MINUTE, "Tea", 0).start(2 * MINUTE, "Eggs", 0).catchUp(Moment(sinceBoot, sinceBoot, 1)).change()
+        .start(RecentTimer(1 * MINUTE, "Tea"), 0).start(RecentTimer(2 * MINUTE, "Eggs"), 0).catchUp(Moment(sinceBoot, sinceBoot, 1)).change()
 
     @Test
     fun `nothing rings before its time`() {

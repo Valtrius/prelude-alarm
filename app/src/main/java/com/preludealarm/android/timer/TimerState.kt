@@ -19,6 +19,8 @@ data class Timer(
     /** What progress is measured against: the duration and the minutes added to it. */
     val length: Long = duration,
     val cue: TimerCue? = null,
+    /** The pinned timer it was started from, which may have changed or be gone since. */
+    val pinnedId: String? = null,
 ) {
     val asRecent: RecentTimer get() = RecentTimer(duration, label, cue)
 
@@ -43,7 +45,9 @@ data class TimerCue(val name: String, val retryWindowMinutes: Int = Cue.DEFAULT_
 data class TimerState(
     val timers: List<Timer> = emptyList(),
     /** Kept until unpinned, unlike [recents] which make room for the next ones. */
-    val pinned: List<RecentTimer> = emptyList(),
+    val pinned: List<PinnedTimer> = emptyList(),
+    /** The last ones unpinned, so that pinning one again gives it back to its shortcut. */
+    val unpinned: List<PinnedTimer> = emptyList(),
     val recents: List<RecentTimer> = emptyList(),
     val lastId: Long = 0,
     val boot: Int = 0,
@@ -52,12 +56,14 @@ data class TimerState(
     /** Those of the timers that ended, until the queue that publishes them has them. */
     val dueCues: List<CueJob> = emptyList(),
 ) {
-    val cueNames: Set<String> get() = (timers.map { it.cue } + (pinned + recents).map { it.cue }).mapNotNullTo(mutableSetOf()) { it?.name }
+    val cueNames: Set<String> get() = (timers.map { it.cue } + pinned.map { it.cue } + recents.map { it.cue }).mapNotNullTo(mutableSetOf()) { it?.name }
 
     /** The timer to show as ringing, the first that ended. */
     val ringing: Timer? get() = timers.filter { it.phase == TimerPhase.RINGING }.minByOrNull { it.endsAt }
 
     val finished: List<Timer> get() = timers.filter { it.phase == TimerPhase.FINISHED }
+
+    fun pinnedOf(timer: Timer): PinnedTimer? = pinned.firstOrNull { it.id == timer.pinnedId }
 
     /** When [timer] ends, in wall time. */
     fun endOf(timer: Timer): Long = bootedAt + timer.endsAt
@@ -101,9 +107,17 @@ data class TimerState(
         return CueJob(UUID.randomUUID().toString(), CueJob.NO_ALARM, end, timer.label, cue.name, fireAt = end, deadline = end + cue.retryWindowMinutes * MINUTE)
     }
 
-    fun start(duration: Long, label: String, now: Long, cue: TimerCue? = null): TimerState {
-        val timer = Timer(lastId + 1, duration, label, endsAt = now + duration, cue = cue)
-        return copy(timers = listOf(timer) + timers, lastId = timer.id).withRecent(timer.asRecent)
+    fun start(timer: RecentTimer, now: Long): TimerState = start(timer, pinned.firstOrNull { it.asRecent == timer }?.id, now)
+
+    /** Starts a pinned timer as it is by now, or [orElse] if it is no longer pinned. */
+    fun startPinned(id: String, orElse: RecentTimer, now: Long): TimerState {
+        val timer = pinned.firstOrNull { it.id == id } ?: return start(orElse, now)
+        return start(timer.asRecent, id, now)
+    }
+
+    private fun start(started: RecentTimer, pinnedId: String?, now: Long): TimerState {
+        val timer = Timer(lastId + 1, started.duration, started.label, endsAt = now + started.duration, cue = started.cue, pinnedId = pinnedId)
+        return copy(timers = listOf(timer) + timers, lastId = timer.id).withRecent(started)
     }
 
     fun pause(id: Long, now: Long) = change(id) {
@@ -133,30 +147,55 @@ data class TimerState(
         }
     }
 
+    /** Also renames the pinned timer it was started from, unless others were too. */
     fun rename(id: Long, label: String): TimerState {
-        val timer = timers.firstOrNull { it.id == id } ?: return this
+        val timer = timers.firstOrNull { it.id == id && it.label != label } ?: return this
         val old = timer.asRecent
         val new = old.copy(label = label)
         val renamed = change(id) { it.copy(label = label) }
-        return when (old) {
-            // The others started from it keep it.
-            in renamed.timers.map { it.asRecent } -> renamed.withRecent(new)
-            in pinned -> renamed.editPinned(old, new)
+        val others = timers - timer
+        val source = pinnedOf(timer)
+        return when {
+            source != null && others.any { it.pinnedId == source.id } -> renamed.change(id) { it.copy(pinnedId = null) }.withRecent(new)
+            source != null -> renamed.editPinned(source.id, source.asRecent.copy(label = label))
+            others.any { it.asRecent == old } -> renamed.withRecent(new)
             else -> renamed.copy(recents = recents - old).withRecent(new)
         }
     }
 
-    fun pin(recent: RecentTimer) = copy(pinned = pinned - recent + recent, recents = recents - recent)
+    /** Pins a [recent] timer, unless one like it already is, with those started from it. */
+    fun pin(recent: RecentTimer): TimerState {
+        val existing = pinned.firstOrNull { it.asRecent == recent }
+        val pin = existing ?: unpinned.firstOrNull { it.asRecent == recent } ?: PinnedTimer(UUID.randomUUID().toString(), recent)
+        return copy(
+            timers = timers.map { if (it.asRecent == recent && pinnedOf(it) == null) it.copy(pinnedId = pin.id) else it },
+            pinned = if (existing == null) pinned + pin else pinned,
+            unpinned = unpinned - pin,
+            recents = recents - recent,
+        )
+    }
 
-    fun unpin(recent: RecentTimer) = copy(pinned = pinned - recent).withRecent(recent)
+    fun unpin(id: String): TimerState {
+        val timer = pinned.firstOrNull { it.id == id } ?: return this
+        return copy(pinned = pinned - timer, unpinned = (listOf(timer) + unpinned).take(MAX_RECENTS)).withRecent(timer.asRecent)
+    }
 
-    fun editPinned(old: RecentTimer, new: RecentTimer) =
-        if (old in pinned) copy(pinned = pinned.map { if (it == old) new else it }.distinct(), recents = recents - new) else this
+    /** The timers started from it stay as they are. */
+    fun editPinned(id: String, new: RecentTimer): TimerState {
+        if (pinned.none { it.id == id }) return this
+        return copy(pinned = pinned.map { if (it.id == id) PinnedTimer(id, new) else it }, recents = recents - new)
+    }
 
-    /** Pinned timers missing from [order] go to the end. */
-    fun arrangePinned(order: List<RecentTimer>) = copy(pinned = order.filter { it in pinned } + (pinned - order.toSet()))
+    /** Takes the ids in their new order. Pinned timers missing from it go to the end. */
+    fun arrangePinned(order: List<String>): TimerState {
+        val arranged = order.mapNotNull { id -> pinned.firstOrNull { it.id == id } }
+        return copy(pinned = arranged + (pinned - arranged.toSet()))
+    }
 
-    fun replacePinned(pinned: List<RecentTimer>) = copy(pinned = pinned.distinct(), recents = recents - pinned.toSet())
+    fun replacePinned(pinned: List<PinnedTimer>): TimerState {
+        val ids = pinned.mapTo(mutableSetOf()) { it.id }
+        return copy(pinned = pinned, unpinned = unpinned.filterNot { it.id in ids }, recents = recents - pinned.map { it.asRecent }.toSet())
+    }
 
     fun forget(recent: RecentTimer) = copy(recents = recents - recent)
 
@@ -172,7 +211,7 @@ data class TimerState(
     private fun change(id: Long, transform: (Timer) -> Timer) = copy(timers = timers.map { if (it.id == id) transform(it) else it })
 
     private fun withRecent(recent: RecentTimer) =
-        if (recent in pinned) this else copy(recents = (listOf(recent) + (recents - recent)).take(MAX_RECENTS))
+        if (pinned.any { it.asRecent == recent }) this else copy(recents = (listOf(recent) + (recents - recent)).take(MAX_RECENTS))
 
     companion object {
         const val MINUTE = 60_000L

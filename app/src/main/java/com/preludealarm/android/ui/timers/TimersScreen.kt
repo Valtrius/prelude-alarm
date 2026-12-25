@@ -98,6 +98,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.preludealarm.android.R
 import com.preludealarm.android.app
+import com.preludealarm.android.timer.PinnedTimer
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.timer.Timer
 import com.preludealarm.android.timer.TimerPhase
@@ -155,19 +156,19 @@ fun TimersScreen(onSettings: () -> Unit) {
         return
     }
 
-    state.pinned.firstOrNull { it.key == edited }?.let { timer ->
+    state.pinned.firstOrNull { it.id == edited }?.let { timer ->
         val close = { edited = null }
         BackHandler(onBack = close)
         PinnedTimerScreen(
-            timer,
+            timer.asRecent,
             settings,
             knownCueNames = app.cueNames.sorted(),
             onSave = { new ->
-                app.scope.launch { app.timers.editPinned(timer, new) }
+                app.scope.launch { app.timers.editPinned(timer.id, new) }
                 close()
             },
             onUnpin = {
-                app.scope.launch { app.timers.unpin(timer) }
+                app.scope.launch { app.timers.unpin(timer.id) }
                 close()
             },
             onSendTest = { tested, onResult ->
@@ -178,8 +179,12 @@ fun TimersScreen(onSettings: () -> Unit) {
         return
     }
 
-    val setPinned = { recent: RecentTimer, pinned: Boolean ->
-        app.scope.launch { if (pinned) app.timers.pin(recent) else app.timers.unpin(recent) }
+    val pin = { recent: RecentTimer ->
+        app.scope.launch { app.timers.pin(recent) }
+        Unit
+    }
+    val unpin = { timer: PinnedTimer ->
+        app.scope.launch { app.timers.unpin(timer.id) }
         Unit
     }
     val snackbar = remember { SnackbarHostState() }
@@ -220,46 +225,43 @@ fun TimersScreen(onSettings: () -> Unit) {
                 item(key = "setup") { SetupCard(setupSteps, Modifier.animateItem()) }
             }
             items(state.timers, key = { it.id }) { timer ->
+                val source = state.pinnedOf(timer)
                 TimerCard(
                     timer,
                     now,
                     endsAt = state.endOf(timer),
                     app.timers,
                     app.scope,
-                    pinned = timer.asRecent in state.pinned,
-                    onPin = { setPinned(timer.asRecent, it) },
+                    pinned = source != null,
+                    onPin = { if (source == null) pin(timer.asRecent) else unpin(source) },
                     onRename = { renamed = timer.id },
                     onDelete = { delete(timer) },
                     modifier = Modifier.animateItem(),
                 )
             }
-            val start = { recent: RecentTimer ->
-                app.scope.launch { app.timers.start(recent) }
-                Unit
-            }
-            section(R.string.pinned, pinnedOrder.timers) { timer ->
+            section(R.string.pinned, pinnedOrder.timers, key = { it.id }) { timer ->
                 val dragged = pinnedOrder.isDragged(timer)
                 SwipeAway(
                     Icons.Outlined.PushPin,
                     MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.colorScheme.onSecondaryContainer,
-                    onSwiped = { setPinned(timer, false) },
+                    onSwiped = { unpin(timer) },
                     modifier = if (dragged) Modifier.zIndex(1f).graphicsLayer { translationY = pinnedOrder.offset() } else Modifier.animateItem(),
                 ) {
                     RecentTimerCard(
-                        timer,
-                        pinned = true,
+                        timer.asRecent,
+                        pinned = timer,
                         order = pinnedOrder.takeIf { state.pinned.size > 1 },
-                        onStart = { start(timer) },
+                        onStart = { app.scope.launch { app.timers.startPinned(timer.id, orElse = timer.asRecent) } },
                         action = {
-                            IconButton(onClick = { edited = timer.key }) {
+                            IconButton(onClick = { edited = timer.id }) {
                                 Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.edit_timer))
                             }
                         },
                     )
                 }
             }
-            section(R.string.recent, state.recents) { timer ->
+            section(R.string.recent, state.recents, key = { "${it.duration} ${it.cue} ${it.label}" }) { timer ->
                 val delete = {
                     app.scope.launch { app.timers.forget(timer) }
                     Unit
@@ -267,10 +269,10 @@ fun TimersScreen(onSettings: () -> Unit) {
                 SwipeToDelete(delete, Modifier.animateItem()) {
                     RecentTimerCard(
                         timer,
-                        pinned = false,
+                        pinned = null,
                         order = null,
-                        onStart = { start(timer) },
-                        action = { PinButton(pinned = false, onPin = { setPinned(timer, it) }) },
+                        onStart = { app.scope.launch { app.timers.start(timer) } },
+                        action = { PinButton(pinned = false, onClick = { pin(timer) }) },
                         modifier = Modifier.deleteAction(delete),
                     )
                 }
@@ -291,7 +293,7 @@ fun TimersScreen(onSettings: () -> Unit) {
     }
 }
 
-private fun LazyListScope.section(@StringRes title: Int, timers: List<RecentTimer>, card: @Composable LazyItemScope.(RecentTimer) -> Unit) {
+private fun <T> LazyListScope.section(@StringRes title: Int, timers: List<T>, key: (T) -> String, card: @Composable LazyItemScope.(T) -> Unit) {
     if (timers.isEmpty()) return
     item(key = title) {
         Text(
@@ -301,7 +303,7 @@ private fun LazyListScope.section(@StringRes title: Int, timers: List<RecentTime
             modifier = Modifier.animateItem().padding(start = 4.dp, top = 12.dp),
         )
     }
-    items(timers, key = { it.key }) { card(it) }
+    items(timers, key) { card(it) }
 }
 
 @Composable
@@ -354,7 +356,8 @@ private fun Modifier.deleteAction(onDelete: () -> Unit): Modifier {
 @Composable
 private fun RecentTimerCard(
     recent: RecentTimer,
-    pinned: Boolean,
+    /** Null for one that is not. */
+    pinned: PinnedTimer?,
     /** Null when there is nothing to reorder it with. */
     order: PinnedOrder?,
     onStart: () -> Unit,
@@ -362,24 +365,24 @@ private fun RecentTimerCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dragged = order?.isDragged(recent) == true
+    val dragged = pinned != null && order?.isDragged(pinned) == true
     val container = when {
         // In the dark theme the shadow does not show.
         dragged -> colors.surfaceContainerHigh
-        pinned -> colors.surfaceContainerLowest
+        pinned != null -> colors.surfaceContainerLowest
         else -> colors.surfaceContainer
     }
-    val content = if (pinned) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.7f)
+    val content = if (pinned != null) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.7f)
     val duration = formatTimerDuration(LocalContext.current, recent.duration)
     Card(
         onClick = onStart,
-        modifier = modifier.fillMaxWidth().then(if (order != null) Modifier.moveActions(recent, order) else Modifier),
+        modifier = modifier.fillMaxWidth().then(if (pinned != null && order != null) Modifier.moveActions(pinned, order) else Modifier),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
         elevation = CardDefaults.cardElevation(defaultElevation = if (dragged) 8.dp else 0.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).then(if (order != null) Modifier.dragToReorder(recent, order, afterLongPress = true) else Modifier).heightIn(min = 64.dp).padding(start = 16.dp),
+                Modifier.weight(1f).then(if (pinned != null && order != null) Modifier.dragToReorder(pinned, order, afterLongPress = true) else Modifier).heightIn(min = 64.dp).padding(start = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -393,13 +396,13 @@ private fun RecentTimerCard(
                 }
             }
             action()
-            if (order != null) DragHandle(recent, order) else Spacer(Modifier.width(4.dp))
+            if (pinned != null && order != null) DragHandle(pinned, order) else Spacer(Modifier.width(4.dp))
         }
     }
 }
 
 @Composable
-private fun DragHandle(timer: RecentTimer, order: PinnedOrder) {
+private fun DragHandle(timer: PinnedTimer, order: PinnedOrder) {
     // Without its own taps, touching the handle would start the timer.
     val taps = Modifier.pointerInput(Unit) { detectTapGestures { } }
     Box(Modifier.size(48.dp).dragToReorder(timer, order, afterLongPress = false).then(taps), contentAlignment = Alignment.Center) {
@@ -409,7 +412,7 @@ private fun DragHandle(timer: RecentTimer, order: PinnedOrder) {
 
 /** Reorders without dragging, for the accessibility services. */
 @Composable
-private fun Modifier.moveActions(timer: RecentTimer, order: PinnedOrder): Modifier {
+private fun Modifier.moveActions(timer: PinnedTimer, order: PinnedOrder): Modifier {
     val up = stringResource(R.string.move_up)
     val down = stringResource(R.string.move_down)
     val index = order.timers.indexOf(timer)
@@ -422,7 +425,7 @@ private fun Modifier.moveActions(timer: RecentTimer, order: PinnedOrder): Modifi
 }
 
 @Composable
-private fun Modifier.dragToReorder(timer: RecentTimer, order: PinnedOrder, afterLongPress: Boolean): Modifier {
+private fun Modifier.dragToReorder(timer: PinnedTimer, order: PinnedOrder, afterLongPress: Boolean): Modifier {
     val haptics = LocalHapticFeedback.current
     return pointerInput(timer, order) {
         val start = { _: Offset ->
@@ -442,8 +445,8 @@ private fun Modifier.dragToReorder(timer: RecentTimer, order: PinnedOrder, after
 }
 
 @Composable
-private fun PinButton(pinned: Boolean, onPin: (Boolean) -> Unit) {
-    IconButton(onClick = { onPin(!pinned) }) {
+private fun PinButton(pinned: Boolean, onClick: () -> Unit) {
+    IconButton(onClick) {
         if (pinned) {
             Icon(Icons.Filled.PushPin, contentDescription = stringResource(R.string.unpin), tint = MaterialTheme.colorScheme.primary)
         } else {
@@ -461,7 +464,7 @@ private fun TimerCard(
     timers: Timers,
     scope: CoroutineScope,
     pinned: Boolean,
-    onPin: (Boolean) -> Unit,
+    onPin: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,

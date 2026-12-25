@@ -45,10 +45,8 @@ class ClockRequestActivity : Activity() {
         if (seconds < 1) return open(AlarmClock.ACTION_SHOW_TIMERS)
         val asked = RecentTimer(seconds * 1000L, label)
         val app = app
-        val pinned = app.timers.state.value.pinned
-            .firstOrNull { it.duration == asked.duration && it.label == asked.label }
-            .takeIf { intent.getBooleanExtra(EXTRA_PINNED, false) }
-        app.scope.launch { app.timers.start(pinned ?: asked) }
+        val pinnedId = intent.getStringExtra(EXTRA_PINNED_ID)
+        app.scope.launch { if (pinnedId == null) app.timers.start(asked) else app.timers.startPinned(pinnedId, orElse = asked) }
         if (!skipUi) open(AlarmClock.ACTION_SHOW_TIMERS)
     }
 
@@ -103,7 +101,7 @@ class ClockRequestActivity : Activity() {
 
     companion object {
         /** Asks for a pinned timer, with its cue. A timer asked for otherwise never sends one, even if it looks the same. */
-        const val EXTRA_PINNED = "com.preludealarm.android.PINNED"
+        const val EXTRA_PINNED_ID = "com.preludealarm.android.PINNED_ID"
     }
 }
 

@@ -21,6 +21,7 @@ import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.stopwatch.Stopwatch
 import com.preludealarm.android.stopwatch.StopwatchState
 import com.preludealarm.android.store.JsonFileStore
+import com.preludealarm.android.timer.PinnedTimersSerializer
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.timer.Timers
 import com.preludealarm.android.timer.syncTimerShortcuts
@@ -54,7 +55,7 @@ class PreludeApp : Application() {
     }
 
     val timers by lazy {
-        Timers(this, store("timers.json", TimerState.serializer()) { TimerState() }, sendCues = scheduler::send)
+        Timers(this, store("timers.json", PinnedTimersSerializer(TimerState.serializer(), "pinned")) { TimerState() }, sendCues = scheduler::send)
     }
 
     val stopwatch by lazy {
