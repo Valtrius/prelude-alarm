@@ -21,8 +21,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectIndexed
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -88,22 +96,26 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
 
     private suspend fun playUntilFailure(mediaPlayer: MediaPlayer, sound: Ringing.Sound, startedAt: Long) = coroutineScope {
         val failure = CompletableDeferred<Unit>()
+        val fadeInMillis = sound.fadeInSeconds * 1000L
         player = mediaPlayer
         mediaPlayer.setOnErrorListener { _, what, extra ->
             Log.w("AlarmPlayer", "Playback failed ($what, $extra)")
             failure.complete(Unit)
         }
         val effects = launch {
+            // Any earlier, it would wake at once what the fade-in wakes gently.
+            if (sound.vibrate) launch { delay(startedAt + fadeInMillis - SystemClock.elapsedRealtime()); vibrate() }
             try {
-                fadeIn(mediaPlayer, sound.fadeInSeconds * 1000L, startedAt)
+                combine(fadeIn(fadeInMillis, startedAt), inCall) { level, inCall -> if (inCall) level * IN_CALL_LEVEL else level }
+                    .collectIndexed { index, level ->
+                        mediaPlayer.setVolume(level, level)
+                        if (index == 0) mediaPlayer.start()
+                    }
             } catch (e: IllegalStateException) {
                 if (e is CancellationException) throw e
                 Log.w("AlarmPlayer", "Playback failed", e)
                 failure.complete(Unit)
-                return@launch
             }
-            // Any earlier, it would wake at once what the fade-in wakes gently.
-            if (sound.vibrate) vibrate()
         }
         failure.await()
         effects.cancel()
@@ -130,21 +142,24 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
         VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
     )
 
-    /** Counted from when it [startedAt], so that a sound replacing one that failed goes on from the same volume. */
-    private suspend fun fadeIn(mediaPlayer: MediaPlayer, length: Long, startedAt: Long) {
-        fun level(): Float {
+    /** The volume, counted from when it [startedAt], so that a sound replacing one that failed goes on from the same one. */
+    private fun fadeIn(length: Long, startedAt: Long): Flow<Float> = flow {
+        while (true) {
             val elapsed = SystemClock.elapsedRealtime() - startedAt
-            return if (elapsed >= length) 1f else (elapsed.toFloat() / length).let { it * it }
-        }
-        var level = level()
-        mediaPlayer.setVolume(level, level)
-        mediaPlayer.start()
-        while (level < 1f) {
+            if (elapsed >= length) break
+            emit((elapsed.toFloat() / length).let { it * it })
             delay(100)
-            level = level()
-            mediaPlayer.setVolume(level, level)
         }
+        emit(1f)
     }
+
+    /** Whether the user is on a call, with the phone or another app. */
+    private val inCall: Flow<Boolean> = callbackFlow {
+        val listener = AudioManager.OnModeChangedListener { trySend(it) }
+        audioManager.addOnModeChangedListener(context.mainExecutor, listener)
+        trySend(audioManager.mode)
+        awaitClose { audioManager.removeOnModeChangedListener(listener) }
+    }.map { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }.distinctUntilChanged()
 
     /** Last resort when no sound file can be read, such as before the first unlock after a reboot. */
     private suspend fun beep() {
@@ -161,5 +176,8 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
 
     private companion object {
         const val LOAD_TIMEOUT = 5_000L
+
+        /** The phone may be against the user's ear. */
+        const val IN_CALL_LEVEL = 0.125f
     }
 }
