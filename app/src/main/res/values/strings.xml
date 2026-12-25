@@ -78,7 +78,6 @@
     <string name="timer">Timer</string>
     <string name="new_timer">New timer</string>
     <string name="edit_timer">Edit timer</string>
-    <string name="add_timer_cue">Add a cue at the end</string>
     <string name="cue_at_timer_end">When the timer ends</string>
     <string name="delete_timer">Delete timer</string>
     <string name="timer_deleted">Timer deleted</string>
@@ -146,6 +145,7 @@
     <string name="not_sent">Not sent: %s</string>
     <string name="sound">Sound</string>
     <string name="default_alarm_sound">Default alarm sound</string>
+    <string name="default_timer_sound">Default timer sound</string>
     <string name="ringtone">Ringtone…</string>
     <string name="audio_file">Audio file…</string>
     <string name="vibrate">Vibrate</string>

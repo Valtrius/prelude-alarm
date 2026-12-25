@@ -39,7 +39,7 @@ sealed interface Ringing {
         override val id get() = Id(timer.id, timer.endsAt, timer = true)
         override val label get() = timer.label
         // From AOSP DeskClock, Apache License 2.0.
-        override val sound get() = Sound("android.resource://${BuildConfig.APPLICATION_ID}/${R.raw.timer_expire}", vibrate = true, fadeInSeconds = 0)
+        override val sound get() = Sound(timer.sound?.uri, vibrate = true, fadeInSeconds = 0, fallback = "android.resource://${BuildConfig.APPLICATION_ID}/${R.raw.timer_expire}")
         override val actions get() = listOf(RingingAction.ADD_MINUTE, RingingAction.RESTART, RingingAction.STOP)
     }
 
@@ -51,7 +51,8 @@ sealed interface Ringing {
 
     data class Id(val of: Long, val since: Long, val timer: Boolean)
 
-    data class Sound(val uri: String?, val vibrate: Boolean, val fadeInSeconds: Int)
+    /** Its [fallback] is what plays instead of the default alarm sound when there is no [uri], or when it cannot be played. */
+    data class Sound(val uri: String?, val vibrate: Boolean, val fadeInSeconds: Int, val fallback: String? = null)
 }
 
 enum class RingingAction(@StringRes val label: Int) {

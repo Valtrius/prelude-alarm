@@ -261,7 +261,7 @@ fun TimersScreen(onSettings: () -> Unit) {
                     )
                 }
             }
-            section(R.string.recent, state.recents, key = { "${it.duration} ${it.cue} ${it.label}" }) { timer ->
+            section(R.string.recent, state.recents, key = { "${it.duration} ${it.cue} ${it.sound} ${it.label}" }) { timer ->
                 val delete = {
                     app.scope.launch { app.timers.forget(timer) }
                     Unit

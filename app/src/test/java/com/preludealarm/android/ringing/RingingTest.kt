@@ -7,10 +7,12 @@ import com.preludealarm.android.model.RingingOptions
 import com.preludealarm.android.model.SchedulerState
 import com.preludealarm.android.schedule.Planner
 import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.TimerSound
 import com.preludealarm.android.timer.TimerState
 import com.preludealarm.android.timer.TimerState.Companion.MINUTE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
@@ -59,6 +61,15 @@ class RingingTest {
         assertEquals("Work", ringing(ringingAlarm, timers)?.label)
         assertEquals(timer, ringing(planner.snooze(ringingAlarm, 1, alarmTime), timers))
         assertEquals(timer, ringing(planner.dismiss(ringingAlarm, 1, alarmTime), timers))
+    }
+
+    @Test
+    fun `a timer rings with its own sound, or the timers' one`() {
+        fun soundOf(timer: RecentTimer) = ringing(planned, TimerState().catchUp(Moment(0, 0, 1)).start(timer, 0).catchUp(Moment(MINUTE, MINUTE, 1)))!!.sound
+        val default = soundOf(RecentTimer(MINUTE, "Tea"))
+        assertNull(default.uri)
+        assertNotNull(default.fallback)
+        assertEquals(default.copy(uri = "content://birds"), soundOf(RecentTimer(MINUTE, "Tea", sound = TimerSound("content://birds", "Birds"))))
     }
 
     @Test

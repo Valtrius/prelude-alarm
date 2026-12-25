@@ -11,6 +11,7 @@ import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.timer.PinnedTimer
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.timer.TimerCue
+import com.preludealarm.android.timer.TimerSound
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,7 +30,7 @@ class BackupTest {
         exportedAt = 1_000,
         alarms = listOf(alarm, Alarm(id = 5, hour = 4, minute = 45, date = LocalDate.of(2026, 12, 31))),
         activations = listOf(Activation(4, resumeOn = LocalDate.of(2026, 12, 28), changedTimes = listOf(ChangedTime(LocalDate.of(2026, 12, 29), LocalTime.of(6, 5))))),
-        pinnedTimers = listOf(PinnedTimer("1", 240_000, "Tea"), PinnedTimer("2", 2_700_000, "Laundry", TimerCue("laundry-done", 30))),
+        pinnedTimers = listOf(PinnedTimer("1", 240_000, "Tea"), PinnedTimer("2", 2_700_000, "Laundry", TimerCue("laundry-done", 30), TimerSound("content://birds", "Birds"))),
         settings = settings,
         resumeOn = LocalDate.of(2026, 12, 28),
     )

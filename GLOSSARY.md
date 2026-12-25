@@ -53,10 +53,10 @@ _Avoid_: Countdown
 A timer that stopped ringing on its own, without being stopped by the user.
 
 **Recent timer**:
-The duration, name and cue of a timer started lately, offered to start it again. Two with the same ones are the same.
+The duration, name, cue and sound of a timer started lately, offered to start it again. Two with the same ones are the same.
 
 **Pinned timer**:
-A timer to start again that stays until the user unpins it, and is where a cue is given to a timer. It remains the same one whatever is changed about it. The timers already started from it keep the duration and cue they started with.
+A timer to start again that stays until the user unpins it, and is where a cue or a sound is given to a timer. It remains the same one whatever is changed about it. The timers already started from it keep the duration, cue and sound they started with.
 _Avoid_: Preset, favorite
 
 ## Ringing

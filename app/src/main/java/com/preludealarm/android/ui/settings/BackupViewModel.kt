@@ -60,7 +60,9 @@ class BackupViewModel(private val app: PreludeApp) : ViewModel() {
         val alarms = backup.alarms.map { alarm ->
             alarm.with(playable(alarm.ringingOptions)).copy(earlyRings = alarm.earlyRings.map { it.copy(options = playable(it.options)) })
         }
-        pending = PendingImport(backup.copy(alarms = alarms), backup.settingsOver(app.settings.state.value), soundsMissing = alarms != backup.alarms)
+        val pinnedTimers = backup.pinnedTimers.map { timer -> timer.copy(sound = timer.sound?.takeIf { isPlayable(it.uri, it.title) }) }
+        val playable = backup.copy(alarms = alarms, pinnedTimers = pinnedTimers)
+        pending = PendingImport(playable, backup.settingsOver(app.settings.state.value), soundsMissing = playable != backup)
     }
 
     fun clearResult() {
@@ -83,12 +85,16 @@ class BackupViewModel(private val app: PreludeApp) : ViewModel() {
         }
     }
 
-    /** On another phone, the same address can be missing or lead to another sound. */
     private fun playable(options: RingingOptions): RingingOptions {
-        val uri = options.soundUri?.toUri() ?: return options
-        val found = app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission } ||
-            RingtoneManager.getRingtone(app, uri)?.getTitle(app) == options.soundTitle
-        return if (found) options else options.copy(soundUri = null, soundTitle = null)
+        val uri = options.soundUri ?: return options
+        return if (isPlayable(uri, options.soundTitle)) options else options.copy(soundUri = null, soundTitle = null)
+    }
+
+    /** On another phone, the same address can be missing or lead to another sound. */
+    private fun isPlayable(sound: String, title: String?): Boolean {
+        val uri = sound.toUri()
+        return app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission } ||
+            RingtoneManager.getRingtone(app, uri)?.getTitle(app) == title
     }
 
     private fun write(file: Uri, text: String): Boolean = try {

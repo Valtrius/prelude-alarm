@@ -173,7 +173,7 @@ class TimerStateTest {
         val asked = RecentTimer(5 * MINUTE, "Laundry")
         val pinned = TimerState().pin(laundry)
         val id = pinned.pinned.single().id
-        val changed = RecentTimer(6 * MINUTE, "Washing", laundry.cue)
+        val changed = RecentTimer(6 * MINUTE, "Washing", laundry.cue, TimerSound("content://birds", "Birds"))
 
         val edited = pinned.editPinned(id, changed)
         val started = edited.startPinned(id, orElse = asked, start)

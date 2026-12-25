@@ -61,6 +61,7 @@ import com.preludealarm.android.settings.KeypadKind
 import com.preludealarm.android.settings.Settings
 import com.preludealarm.android.timer.RecentTimer
 import com.preludealarm.android.timer.TimerCue
+import com.preludealarm.android.timer.TimerSound
 import com.preludealarm.android.ui.IconText
 import com.preludealarm.android.ui.Keypad
 import com.preludealarm.android.ui.NameDialog
@@ -91,7 +92,7 @@ fun TimerSetupScreen(
     )
 }
 
-/** Changes the duration, the name and the cue of a [pinned] timer. */
+/** Changes a [pinned] timer. */
 @Composable
 fun PinnedTimerScreen(
     pinned: RecentTimer,
@@ -110,6 +111,10 @@ fun PinnedTimerScreen(
     var retryWindow by rememberSaveable { mutableIntStateOf(pinned.cue?.retryWindowMinutes ?: Cue.DEFAULT_RETRY_WINDOW_MINUTES) }
     val cue = if (cueName.isEmpty()) null else TimerCue(cueName, retryWindow)
     var editingCue by rememberSaveable { mutableStateOf(false) }
+    // Null with the default sound.
+    var soundUri by rememberSaveable { mutableStateOf(pinned.sound?.uri) }
+    var soundTitle by rememberSaveable { mutableStateOf(pinned.sound?.title) }
+    val sound = soundUri?.let { TimerSound(it, soundTitle) }
     DurationScreen(
         title = stringResource(R.string.edit_timer),
         entry = entry,
@@ -122,15 +127,18 @@ fun PinnedTimerScreen(
         },
         confirmIcon = Icons.Filled.Check,
         confirmText = stringResource(R.string.save),
-        onConfirm = { onSave(RecentTimer(entry.value.millis, label, cue)) },
+        onConfirm = { onSave(RecentTimer(entry.value.millis, label, cue, sound)) },
         name = {
             val hint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             val style = MaterialTheme.typography.titleLarge
             EditableName(label.ifBlank { stringResource(R.string.name) }, onEdit = { naming = true }, if (label.isBlank()) style.copy(color = hint) else style)
         },
-        cue = {
+        options = {
+            // A name can be long: it leaves the other button the room it needs, or half of it when both have one.
+            val rest = Modifier.weight(1f, fill = false)
+            TimerSoundButton(sound, onChoose = { uri, title -> soundUri = uri; soundTitle = title }, if (sound != null) rest else Modifier)
             // Of no use to those without Home Assistant.
-            if (cue != null || settings.isConnectionConfigured) TimerCueButton(cue, onClick = { editingCue = true })
+            if (cue != null || settings.isConnectionConfigured) TimerCueButton(cue, onClick = { editingCue = true }, if (cue != null || sound == null) rest else Modifier)
         },
     )
     if (editingCue) {
@@ -176,7 +184,7 @@ private fun DurationScreen(
     confirmText: String,
     onConfirm: () -> Unit,
     name: @Composable () -> Unit = {},
-    cue: @Composable () -> Unit = {},
+    options: @Composable RowScope.() -> Unit = {},
 ) {
     var entry by entry
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -202,7 +210,7 @@ private fun DurationScreen(
                 } else {
                     DurationDisplay(entry, Modifier.weight(1f))
                 }
-                if (!alone) cue()
+                if (!alone) Row(content = options)
             }
         }
         val confirm = @Composable {

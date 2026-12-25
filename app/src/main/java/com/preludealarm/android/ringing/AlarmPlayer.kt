@@ -49,12 +49,13 @@ class AlarmPlayer(private val context: Context, private val scope: CoroutineScop
     private var player: MediaPlayer? = null
     private var playing: Job? = null
 
-    /** Plays [sound], or the default alarm sound when it has none, or when it cannot be loaded or fails. */
+    /** Plays [sound], or its fallback then the default alarm sound when it has none, or when it cannot be loaded or fails. */
     fun start(sound: Ringing.Sound) {
         stop()
         audioManager.requestAudioFocus(focus)
         val candidates = listOfNotNull(
             sound.uri?.let(Uri::parse),
+            sound.fallback?.let(Uri::parse),
             RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM),
             Settings.System.DEFAULT_ALARM_ALERT_URI,
         )
