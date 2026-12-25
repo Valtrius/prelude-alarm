@@ -147,6 +147,21 @@ class TimerStateTest {
     }
 
     @Test
+    fun `a removed timer comes back at its place, still counting`() {
+        val state = running.start(3 * MINUTE, "", start).start(MINUTE, "", start)
+        val restored = state.remove(2).restore(state.timers[1])
+        assertEquals(state.timers, restored.timers)
+        assertEquals(TimerPhase.RINGING, restored.catchUp(moment(start + 3 * MINUTE)).timers[1].phase)
+    }
+
+    @Test
+    fun `the end follows a change of the phone's clock`() {
+        assertEquals(bootedAt + start + 5 * MINUTE, running.endOf(running.only))
+        val changed = running.catchUp(moment(start + MINUTE, bootedAt = bootedAt + 60 * MINUTE))
+        assertEquals(bootedAt + start + 65 * MINUTE, changed.endOf(changed.only))
+    }
+
+    @Test
     fun `only a timer ringing or about to needs the app`() {
         assertTrue(running.needsAppWithin(5 * MINUTE, start + 1))
         assertFalse(running.needsAppWithin(5 * MINUTE, start))

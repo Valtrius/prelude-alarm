@@ -79,6 +79,9 @@
     <string name="timer">Minuteur</string>
     <string name="new_timer">Nouveau minuteur</string>
     <string name="delete_timer">Supprimer le minuteur</string>
+    <string name="timer_deleted">Minuteur supprimé</string>
+    <string name="undo">Annuler</string>
+    <string name="rings_at">Sonne à</string>
     <string name="rename">Renommer</string>
     <string name="pin">Épingler</string>
     <string name="unpin">Désépingler</string>
