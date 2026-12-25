@@ -200,6 +200,7 @@ class RingingOnDeviceTest {
         runBlocking { app.timers.start(2_000, "Tea") }
 
         await("the timer to ring") { app.timers.state.value.ringing != null }
+        awaitSound(playing = true)
         press(RingingAction.STOP)
         awaitSilence()
     }
