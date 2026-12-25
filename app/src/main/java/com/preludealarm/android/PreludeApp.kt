@@ -54,7 +54,7 @@ class PreludeApp : Application() {
     }
 
     val timers by lazy {
-        Timers(this, store("timers.json", TimerState.serializer()) { TimerState() })
+        Timers(this, store("timers.json", TimerState.serializer()) { TimerState() }, sendCues = scheduler::send)
     }
 
     val stopwatch by lazy {
@@ -65,11 +65,14 @@ class PreludeApp : Application() {
 
     val ringingNow: Ringing? get() = ringing(scheduler.state.value, timers.state.value)
 
+    /** Cues of the same name share one topic, whether alarms or timers send them. */
+    val cueNames: Set<String> get() = scheduler.state.value.cueNames + timers.state.value.cueNames
+
     val cueDelivery by lazy {
         CueDelivery(
             queue = scheduler,
             settings = { settings.state.value },
-            cueNames = { scheduler.state.value.cueNames },
+            cueNames = { cueNames },
             hasWakeUpCheck = { scheduler.state.value.hasWakeUpCheck },
             log = publishLog,
             announced = store("announced.json", Announcement.serializer().nullable) { null },
@@ -108,7 +111,7 @@ class PreludeApp : Application() {
         scope.launch { timers.reconcile() }
         scope.launch { stopwatch.reconcile() }
         scope.launch { timers.state.map { it.pinned }.distinctUntilChanged().collect { syncTimerShortcuts(this@PreludeApp, it) } }
-        scope.launch { scheduler.state.map { it.cueNames to it.hasWakeUpCheck }.distinctUntilChanged().collect { cueDelivery.announce() } }
+        scope.launch { combine(scheduler.state, timers.state) { alarms, timers -> alarms.cueNames + timers.cueNames to alarms.hasWakeUpCheck }.distinctUntilChanged().collect { cueDelivery.announce() } }
         scope.launch { if (updater.enabled) UpdateJob.schedule(this@PreludeApp) }
     }
 }

@@ -78,6 +78,8 @@
     <string name="timer">Timer</string>
     <string name="new_timer">New timer</string>
     <string name="edit_timer">Edit timer</string>
+    <string name="add_timer_cue">Add a cue at the end</string>
+    <string name="cue_at_timer_end">When the timer ends</string>
     <string name="delete_timer">Delete timer</string>
     <string name="timer_deleted">Timer deleted</string>
     <string name="undo">Undo</string>

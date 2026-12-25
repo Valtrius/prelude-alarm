@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -125,6 +126,7 @@ fun TimersScreen(onSettings: () -> Unit) {
     var renamed by rememberSaveable { mutableStateOf<Long?>(null) }
     var edited by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var lastSeen by rememberSaveable { mutableLongStateOf(state.lastId) }
     LaunchedEffect(state.lastId) {
@@ -144,7 +146,7 @@ fun TimersScreen(onSettings: () -> Unit) {
         TimerSetupScreen(
             keypad = settings.keypad,
             onStart = { duration ->
-                app.scope.launch { app.timers.start(duration, "") }
+                app.scope.launch { app.timers.start(RecentTimer(duration)) }
                 adding = false
             },
             onClose = if (empty) null else close,
@@ -158,7 +160,8 @@ fun TimersScreen(onSettings: () -> Unit) {
         BackHandler(onBack = close)
         PinnedTimerScreen(
             timer,
-            keypad = settings.keypad,
+            settings,
+            knownCueNames = app.cueNames.sorted(),
             onSave = { new ->
                 app.scope.launch { app.timers.editPinned(timer, new) }
                 close()
@@ -166,6 +169,9 @@ fun TimersScreen(onSettings: () -> Unit) {
             onUnpin = {
                 app.scope.launch { app.timers.unpin(timer) }
                 close()
+            },
+            onSendTest = { tested, onResult ->
+                scope.launch { onResult(tested.cue?.let { app.cueDelivery.sendTest(tested.label, it.name) }) }
             },
             onClose = close,
         )
@@ -176,7 +182,6 @@ fun TimersScreen(onSettings: () -> Unit) {
         app.scope.launch { if (pinned) app.timers.pin(recent) else app.timers.unpin(recent) }
         Unit
     }
-    val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val deleted = stringResource(R.string.timer_deleted)
     val undo = stringResource(R.string.undo)
@@ -229,7 +234,7 @@ fun TimersScreen(onSettings: () -> Unit) {
                 )
             }
             val start = { recent: RecentTimer ->
-                app.scope.launch { app.timers.start(recent.duration, recent.label) }
+                app.scope.launch { app.timers.start(recent) }
                 Unit
             }
             section(R.string.pinned, pinnedOrder.timers) { timer ->
@@ -380,7 +385,12 @@ private fun RecentTimerCard(
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.start))
                 Text(duration, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1)
-                Text(recent.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (recent.label.isNotEmpty()) {
+                        Text(recent.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    }
+                    if (recent.cue != null) Icon(Icons.Outlined.Sensors, contentDescription = recent.cue.name, modifier = Modifier.size(16.dp))
+                }
             }
             action()
             if (order != null) DragHandle(recent, order) else Spacer(Modifier.width(4.dp))

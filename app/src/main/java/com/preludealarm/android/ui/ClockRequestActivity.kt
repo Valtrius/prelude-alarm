@@ -10,6 +10,7 @@ import com.preludealarm.android.app
 import com.preludealarm.android.schedule.AlarmSearch
 import com.preludealarm.android.schedule.Condition
 import com.preludealarm.android.schedule.condition
+import com.preludealarm.android.timer.RecentTimer
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
@@ -42,8 +43,12 @@ class ClockRequestActivity : Activity() {
     private fun startTimer() {
         val seconds = intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0)
         if (seconds < 1) return open(AlarmClock.ACTION_SHOW_TIMERS)
-        val label = label
-        app.scope.launch { app.timers.start(seconds * 1000L, label) }
+        val asked = RecentTimer(seconds * 1000L, label)
+        val app = app
+        val pinned = app.timers.state.value.pinned
+            .firstOrNull { it.duration == asked.duration && it.label == asked.label }
+            .takeIf { intent.getBooleanExtra(EXTRA_PINNED, false) }
+        app.scope.launch { app.timers.start(pinned ?: asked) }
         if (!skipUi) open(AlarmClock.ACTION_SHOW_TIMERS)
     }
 
@@ -95,6 +100,11 @@ class ClockRequestActivity : Activity() {
             .setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
     )
+
+    companion object {
+        /** Asks for a pinned timer, with its cue. A timer asked for otherwise never sends one, even if it looks the same. */
+        const val EXTRA_PINNED = "com.preludealarm.android.PINNED"
+    }
 }
 
 /** ISO day numbers of days numbered as in [java.util.Calendar], from Sunday = 1. */

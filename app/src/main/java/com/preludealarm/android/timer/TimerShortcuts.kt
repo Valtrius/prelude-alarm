@@ -17,7 +17,9 @@ fun syncTimerShortcuts(context: Context, pinned: List<RecentTimer>) {
     // Shortcuts are out of reach before the first unlock, but survive a reboot.
     if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return
     val manager = context.getSystemService(ShortcutManager::class.java)
-    manager.dynamicShortcuts = pinned.take(manager.maxShortcutCountPerActivity).mapIndexed { rank, timer ->
+    // Two may only differ by their cue, which a shortcut does not show.
+    val distinct = pinned.distinctBy { it.duration to it.label }
+    manager.dynamicShortcuts = distinct.take(manager.maxShortcutCountPerActivity).mapIndexed { rank, timer ->
         ShortcutInfo.Builder(context, "timer ${timer.duration} ${timer.label}")
             .setShortLabel(labelOrDuration(context, timer))
             .setLongLabel(labelAndDuration(context, timer))
@@ -27,7 +29,8 @@ fun syncTimerShortcuts(context: Context, pinned: List<RecentTimer>) {
                 Intent(context, ClockRequestActivity::class.java)
                     .setAction(AlarmClock.ACTION_SET_TIMER)
                     .putExtra(AlarmClock.EXTRA_LENGTH, (timer.duration / 1000).toInt())
-                    .putExtra(AlarmClock.EXTRA_MESSAGE, timer.label),
+                    .putExtra(AlarmClock.EXTRA_MESSAGE, timer.label)
+                    .putExtra(ClockRequestActivity.EXTRA_PINNED, true),
             )
             .build()
     }

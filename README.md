@@ -70,17 +70,18 @@ Then add a cue to an alarm, for instance `heating` 45 min before alarm time. **S
 
 ### 3. Automation, in Home Assistant
 
-The phone is listed in **Settings › Devices & services › MQTT**, with an event for each cue of its alarms. In a new automation:
+The phone is listed in **Settings › Devices & services › MQTT**, with an event for each of its cues. In a new automation:
 
 1. Add the trigger **Event received** and choose the cue as its target.
 2. Set **Event type** to `sent`. Tests have the type `test`: add it to try the actions for real.
 3. Add the actions.
 
-- Alarms with a cue of the same name share one event, so one automation serves them all.
+- Cues of the same name share one event, so one automation serves them all.
 - A cue can rarely arrive twice: prefer actions that are harmless when repeated, like `turn_on` rather than `toggle`.
 - A cue sent **If missed** lets Home Assistant take over when nobody stops the alarm, for instance by turning on every light.
+- A pinned timer can send a cue when it ends: add it with the pencil of the timer.
 - Cues are also sent away from home. For an action meant for home only, add a condition on the phone's presence.
-- A cue no alarm has any more disappears from Home Assistant, and comes back under the same name if you add it again.
+- A cue that is no longer used disappears from Home Assistant, and comes back under the same name if you add it again.
 
 ### Tell the phone that you are up
 
@@ -102,7 +103,7 @@ It needs no condition on the time: the button only counts from the alarm's own t
 
 ### Without the event
 
-To use the MQTT message itself, for instance to read the alarm's label or when Home Assistant has no **Event received** trigger, trigger on the topic `prelude/<device>/<cue name>`. **Home Assistant automation**, in the cue editor, gives an automation to copy: in Home Assistant, create an automation, open **⋮ › Edit in YAML**, paste it and add its actions.
+To use the MQTT message itself, for instance to read the label of the alarm or timer, or when Home Assistant has no **Event received** trigger, trigger on the topic `prelude/<device>/<cue name>`. **Home Assistant automation**, in the cue editor, gives an automation to copy: in Home Assistant, create an automation, open **⋮ › Edit in YAML**, paste it and add its actions.
 
 ```yaml
 alias: "Prelude: heating"
@@ -126,7 +127,7 @@ The payload is available as `trigger.payload_json`:
 | --- | --- |
 | `event_type` | `sent`, or `test` for a test |
 | `id` | Unique per sending, the same on a duplicate delivery |
-| `alarm` | Alarm label |
+| `alarm` | Label of the alarm or timer |
 | `cue` | Cue name |
 | `scheduled_at` | Time the cue was due, such as `2026-12-21T06:15:00+01:00` |
 | `test` | `true` for a test |

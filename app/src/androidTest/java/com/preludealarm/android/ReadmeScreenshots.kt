@@ -30,6 +30,7 @@ import com.preludealarm.android.ringing.RingingContent
 import com.preludealarm.android.schedule.AlarmEdit
 import com.preludealarm.android.schedule.earlyDismissal
 import com.preludealarm.android.timer.RecentTimer
+import com.preludealarm.android.timer.TimerCue
 import com.preludealarm.android.ui.MainActivity
 import com.preludealarm.android.ui.alarms.AlarmListScreen
 import com.preludealarm.android.ui.alarms.EarlyDismissalSheet
@@ -133,12 +134,15 @@ class ReadmeScreenshots {
 
     private suspend fun seedTimers() {
         listOf(RecentTimer(45 * 60_000L, "Laundry"), RecentTimer(20 * 60_000L), RecentTimer(4 * 60_000L, "Tea")).forEachIndexed { index, timer ->
-            app.timers.start(timer.duration, timer.label)
+            app.timers.start(timer)
             app.timers.remove(index + 1L)
         }
+        val laundry = RecentTimer(45 * 60_000L, "Laundry")
         app.timers.pin(RecentTimer(4 * 60_000L, "Tea"))
-        app.timers.start(25 * 60_000L, "Bread")
-        app.timers.start(9 * 60_000L, "Pasta")
+        app.timers.pin(laundry)
+        app.timers.editPinned(laundry, laundry.copy(cue = TimerCue("laundry-done")))
+        app.timers.start(RecentTimer(25 * 60_000L, "Bread"))
+        app.timers.start(RecentTimer(9 * 60_000L, "Pasta"))
         app.timers.pause(5)
     }
 

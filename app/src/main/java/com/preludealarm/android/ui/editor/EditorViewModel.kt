@@ -67,9 +67,8 @@ class EditorViewModel(private val app: PreludeApp, alarmId: Long, private val sa
 
     val device get() = app.settings.state.value.device
 
-    /** Names used by cues of every alarm, so one Home Assistant action keeps one topic. */
-    val knownCueNames: List<String>
-        get() = scheduled.alarms.flatMap { it.cues }.map { it.name }.distinct().sorted()
+    /** Names used by every cue, so one Home Assistant action keeps one topic. */
+    val knownCueNames: List<String> get() = app.cueNames.sorted()
 
     fun update(transform: (Alarm) -> Alarm) {
         edit(edited.copy(alarm = transform(draft)))

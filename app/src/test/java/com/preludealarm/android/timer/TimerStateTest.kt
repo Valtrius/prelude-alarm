@@ -180,4 +180,60 @@ class TimerStateTest {
         assertFalse(running.pause(1, start + 1).needsAppWithin(5 * MINUTE, start + 1))
         assertTrue(running.catchUp(moment(start + 6 * MINUTE)).needsAppWithin(0, start + 6 * MINUTE))
     }
+
+    private val laundry = RecentTimer(5 * MINUTE, "Laundry", TimerCue("laundry-done", retryWindowMinutes = 30))
+    private val withCue = TimerState().catchUp(moment(start)).start(laundry.duration, laundry.label, start, laundry.cue)
+    private val TimerState.cueTimes get() = dueCues.map { it.cueName to it.fireAt }
+
+    @Test
+    fun `sends its cue once, when it ends`() {
+        val end = start + 5 * MINUTE
+        assertTrue(withCue.catchUp(moment(end - 1)).dueCues.isEmpty())
+
+        val ended = withCue.catchUp(moment(end)).catchUp(moment(end + MINUTE)).catchUp(moment(end + RING_LIMIT))
+        val cue = ended.dueCues.single()
+        assertEquals("laundry-done" to bootedAt + end, cue.cueName to cue.fireAt)
+        assertEquals("Laundry" to bootedAt + end + 30 * MINUTE, cue.alarmLabel to cue.deadline)
+        assertTrue(running.catchUp(moment(end)).dueCues.isEmpty())
+    }
+
+    @Test
+    fun `its cue follows the end when it moves`() {
+        val resumed = withCue.pause(1, start + MINUTE).resume(1, start + 60 * MINUTE).addMinute(1, start + 60 * MINUTE)
+        val end = start + 65 * MINUTE
+        assertTrue(resumed.catchUp(moment(end - 1)).dueCues.isEmpty())
+        val ringing = resumed.catchUp(moment(end))
+        assertEquals(listOf("laundry-done" to bootedAt + end), ringing.cueTimes)
+
+        val again = ringing.copy(dueCues = emptyList()).addMinute(1, end + MINUTE).catchUp(moment(end + 2 * MINUTE))
+        assertEquals(listOf("laundry-done" to bootedAt + end + 2 * MINUTE), again.cueTimes)
+    }
+
+    @Test
+    fun `a timer deleted before it ends sends nothing`() {
+        assertTrue(withCue.remove(1).catchUp(moment(start + 60 * MINUTE)).dueCues.isEmpty())
+    }
+
+    @Test
+    fun `a cue whose time passed while the phone was off keeps its time`() {
+        val rebooted = withCue.catchUp(moment(MINUTE, bootedAt = bootedAt + start + 20 * MINUTE, boot = 2))
+        assertEquals(TimerPhase.FINISHED, rebooted.only.phase)
+        assertEquals(listOf("laundry-done" to bootedAt + start + 5 * MINUTE), rebooted.cueTimes)
+    }
+
+    @Test
+    fun `a running timer keeps the cue it started with, and an unpinned one its own`() {
+        val pinned = withCue.pin(laundry)
+        val edited = pinned.editPinned(laundry, laundry.copy(cue = TimerCue("dryer")))
+        assertEquals(listOf("laundry-done"), edited.catchUp(moment(start + 5 * MINUTE)).dueCues.map { it.cueName })
+        assertEquals(setOf("laundry-done", "dryer"), edited.cueNames)
+        assertEquals(listOf(laundry), pinned.unpin(laundry).recents)
+    }
+
+    @Test
+    fun `the same duration and name without the cue is another timer`() {
+        val plain = withCue.pin(laundry).start(laundry.duration, laundry.label, start)
+        assertEquals(listOf(laundry.copy(cue = null)), plain.recents)
+        assertNull(plain.timers.first().cue)
+    }
 }
